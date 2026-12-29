@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="554" viewBox="0 0 1080 554" role="img" aria-labelledby="title desc">
+<!-- 叶国栋 · 开源软件与实时系统教育部工程研究中心 · SPDX-License-Identifier: MIT -->
+<title id="title">Silesia · Compressed size and bytes per lookup</title>
+<desc id="desc">128 KiB blocks. Size includes every block. Lookups count only ANS blocks.</desc>
+<style>
+text{font-family:"Segoe UI",Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+.mono{font-family:Consolas,"DejaVu Sans Mono",monospace}
+</style>
+<rect width="1080" height="554" rx="18" fill="#f2f7f9"/>
+<text x="28" y="38" text-anchor="start" font-size="24" font-weight="700" fill="#132f40">Silesia</text>
+<text x="176" y="38" text-anchor="start" font-size="21" font-weight="650" fill="#2556a1">Compressed / input</text>
+<text x="616" y="38" text-anchor="start" font-size="21" font-weight="650" fill="#006b5d">Bytes per lookup</text>
+<text x="1050" y="38" text-anchor="end" font-size="20" font-weight="600" fill="#496677">128 KiB</text>
+<path d="M28 58L1052 58" fill="none" stroke="#cedde5" stroke-width="1.5"/>
+<text x="176" y="83" text-anchor="middle" font-size="16" font-weight="500" fill="#496677">0%</text>
+<path d="M176 93L176 528" fill="none" stroke="#d2dfe6" stroke-width="1.2"/>
+<text x="326" y="83" text-anchor="middle" font-size="16" font-weight="500" fill="#496677">50%</text>
+<path d="M326 93L326 528" fill="none" stroke="#d2dfe6" stroke-width="1.2"/>
+<text x="476" y="83" text-anchor="middle" font-size="16" font-weight="500" fill="#496677">100%</text>
+<path d="M476 93L476 528" fill="none" stroke="#d2dfe6" stroke-width="1.2"/>
+<text x="616" y="83" text-anchor="middle" font-size="16" font-weight="500" fill="#496677">0</text>
+<path d="M616 93L616 528" fill="none" stroke="#d2dfe6" stroke-width="1.2"/>
+<text x="728" y="83" text-anchor="middle" font-size="16" font-weight="500" fill="#496677">1</text>
+<path d="M728 93L728 528" fill="none" stroke="#9e6850" stroke-width="1.9" stroke-dasharray="4 5"/>
+<text x="840" y="83" text-anchor="middle" font-size="16" font-weight="500" fill="#496677">2</text>
+<path d="M840 93L840 528" fill="none" stroke="#d2dfe6" stroke-width="1.2"/>
+<text x="952" y="83" text-anchor="middle" font-size="16" font-weight="500" fill="#496677">3</text>
+<path d="M952 93L952 528" fill="none" stroke="#d2dfe6" stroke-width="1.2"/>
+<text x="28" y="119" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">nci</text>
+<rect x="176" y="105" width="91.6" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="119" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">30.53%</text>
+<path d="M616 112L911.0 112" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="911.0" cy="112" r="6.5" fill="#006b5d"/>
+<text x="1051" y="119" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">2.634</text>
+<text x="28" y="155" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">mr</text>
+<rect x="176" y="141" width="133.55" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="155" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">44.52%</text>
+<path d="M616 148L800.5 148" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="800.5" cy="148" r="6.5" fill="#006b5d"/>
+<text x="1051" y="155" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">1.647</text>
+<text x="28" y="191" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">dickens</text>
+<rect x="176" y="177" width="169.86" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="191" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">56.62%</text>
+<path d="M616 184L795.8 184" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="795.8" cy="184" r="6.5" fill="#006b5d"/>
+<text x="1051" y="191" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">1.605</text>
+<text x="28" y="227" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">reymont</text>
+<rect x="176" y="213" width="179.89" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="227" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">59.96%</text>
+<path d="M616 220L785.1 220" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="785.1" cy="220" r="6.5" fill="#006b5d"/>
+<text x="1051" y="227" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">1.509</text>
+<text x="28" y="263" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">webster</text>
+<rect x="176" y="249" width="186.06" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="263" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">62.02%</text>
+<path d="M616 256L779.1 256" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="779.1" cy="256" r="6.5" fill="#006b5d"/>
+<text x="1051" y="263" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">1.457</text>
+<text x="28" y="299" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">xml</text>
+<rect x="176" y="285" width="186.66" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="299" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">62.22%</text>
+<path d="M616 292L778.8 292" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="778.8" cy="292" r="6.5" fill="#006b5d"/>
+<text x="1051" y="299" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">1.454</text>
+<text x="28" y="335" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">samba</text>
+<rect x="176" y="321" width="200.25" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="335" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">66.75%</text>
+<path d="M616 328L765.6 328" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="765.6" cy="328" r="6.5" fill="#006b5d"/>
+<text x="1051" y="335" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">1.336</text>
+<text x="28" y="371" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">mozilla</text>
+<rect x="176" y="357" width="214.5" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="371" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">71.50%</text>
+<path d="M616 364L753.9 364" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="753.9" cy="364" r="6.5" fill="#006b5d"/>
+<text x="1051" y="371" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">1.231</text>
+<text x="28" y="407" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">ooffice</text>
+<rect x="176" y="393" width="238.78" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="407" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">79.59%</text>
+<path d="M616 400L737.3 400" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="737.3" cy="400" r="6.5" fill="#006b5d"/>
+<text x="1051" y="407" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">1.083</text>
+<text x="28" y="443" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">x-ray</text>
+<rect x="176" y="429" width="239.2" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="443" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">79.73%</text>
+<path d="M616 436L727.1 436" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="727.1" cy="436" r="6.5" fill="#006b5d"/>
+<text x="1051" y="443" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">0.992</text>
+<text x="28" y="479" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">osdb</text>
+<rect x="176" y="465" width="247.91" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="479" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">82.64%</text>
+<path d="M616 472L727.9 472" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="727.9" cy="472" r="6.5" fill="#006b5d"/>
+<text x="1051" y="479" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">0.999</text>
+<text x="28" y="515" class="mono" text-anchor="start" font-size="20" font-weight="600" fill="#132f40">sao</text>
+<rect x="176" y="501" width="279.54" height="14" rx="3" fill="#386eae"/>
+<text x="570" y="515" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#2556a1">93.18%</text>
+<path d="M616 508L725.1 508" fill="none" stroke="#73b9a4" stroke-width="3"/>
+<circle cx="725.1" cy="508" r="6.5" fill="#006b5d"/>
+<text x="1051" y="515" class="mono" text-anchor="end" font-size="19" font-weight="600" fill="#006b5d">0.974</text>
+</svg>

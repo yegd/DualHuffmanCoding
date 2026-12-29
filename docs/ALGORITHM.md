@@ -6,13 +6,47 @@ SPDX-License-Identifier: MIT
 
 # How one lookup can decode four symbols
 
-[中文首页](../README.zh-CN.md) · [File layout (中文)](FORMAT.md) · [Fixed examples](../tests/vectors/README.md)
+[中文推导](DUALITY.zh-CN.md) · [中文首页](../README.zh-CN.md) · [File layout (中文)](FORMAT.md) · [Fixed examples](../tests/vectors/README.md)
 
 Start with a tANS table of `2^B` slots. Each address is a path of `B` bits in a complete binary tree. This is a view of the state address space. A transition can consume a different number of input bits at each step.
 
 DHC assigns variable-depth prefixes to groups of states. The suffix of a short prefix can carry enough information to predict additional symbols. The decoder precomputes these transitions, then reads a single entry at runtime.
 
 ![Four transitions and the single entry they produce for the AAAB example](images/lookup.svg)
+
+
+## Two prefixes per transition
+
+Let `L = 2^B` and let `F` be a symbol's normalized frequency. A subchannel covers `2^j` state positions. Its global prefix `c` has length `k = B − j` and its symbol-side prefix `sigma` has length `ell`. The global prefix identifies the symbol and the subchannel. The symbol-side prefix identifies the subchannel within that symbol.
+
+![Global and symbol-specific prefix trees](images/prefixes.svg)
+
+With `r` the `j`-bit suffix and `u` the next `b = k − ell` input bits, a transition can be written in coordinates with the state offset removed
+
+```text
+x = (c << j) + r
+y = (((sigma << j) + r) << b) + u
+0 <= r < 2^j, 0 <= u < 2^b
+```
+
+Decoding identifies the global prefix, preserves the suffix and reads `b` bits. Encoding knows the symbol, finds the symbol-side interval, writes the low `b` bits and restores the global prefix. The implementation adds the state offset and uses its encoder state table for addressing.
+
+In the example, global prefix `10` maps to A's `00` and reads zero bits. Global prefix `00` maps to A's `1` and reads one bit. The full global prefix partition covers `L` states, and the intervals for a symbol cover `F` states.
+
+For `L/2 < F < L`, the subchannel width is at most `L − F`. Thus `j ≤ floor(log₂(L − F))` and `k ≥ ceil(−log₂(1 − F/L))`. At probability 0.8 the minimum global prefix length is three. The number of new bits is still `k − ell` and can be zero. The builder splits the dominant interval and includes every leaf in tree construction.
+
+## Zero-bit transitions
+
+The ideal information of a symbol is `−log₂ p`. The state carries information between steps, allowing the average bit cost over a sequence to be fractional. For a ¾–¼ distribution, `H₀ ≈ 0.8113` bits per symbol. Archive headers, model descriptions and terminal states also occupy space.
+
+A zero-bit transition can change the state in either direction. Detecting a cycle requires following the zero-bit edges. The [skew tests](../tests/test_skew.c) enumerate states for selected models, check zero-bit edges for cycles and search for states reachable from the encoder's initial state. These checks cover the selected models. A proof for every possible histogram remains open.
+
+The decoder advances by the declared output length of each segment. Ordinary entries emit symbols even when they read zero bits. A secondary-table redirect can emit zero bytes before entering a symbol table. The decoder checks the final state and bitstream bounds.
+
+## References
+
+- D. A. Huffman, 1952, [A Method for the Construction of Minimum-Redundancy Codes](https://doi.org/10.1109/JRPROC.1952.273898).
+- J. Duda, 2013, [Asymmetric numeral systems](https://arxiv.org/abs/1311.2540).
 
 ## A worked example
 

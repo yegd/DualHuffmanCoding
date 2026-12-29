@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="427" viewBox="0 0 1080 427" role="img" aria-labelledby="title desc">
+<!-- 叶国栋 · 开源软件与实时系统教育部工程研究中心 · SPDX-License-Identifier: MIT -->
+<title id="title">Paired prefixes and bits to read</title>
+<desc id="desc">Five global leaves map to two separate symbol trees. The difference in prefix lengths gives the read width for each row.</desc>
+<style>
+text{font-family:"Segoe UI",Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+.mono{font-family:Consolas,"DejaVu Sans Mono",monospace}
+</style>
+<rect width="1080" height="427" rx="18" fill="#f2f7f9"/>
+<text x="34" y="40" text-anchor="start" font-size="23" font-weight="700" fill="#132f40">Global prefix  G</text>
+<text x="540" y="40" text-anchor="middle" font-size="22" font-weight="650" fill="#496677">Output and bits read</text>
+<text x="1046" y="40" text-anchor="end" font-size="23" font-weight="700" fill="#132f40">Symbol prefix  S</text>
+<path d="M32 61L1048 61" fill="none" stroke="#cfdee4" stroke-width="1.5"/>
+<path d="M53 215L149 138" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="94" cy="182" r="13" fill="#f2f7f9"/>
+<text x="94" y="188" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">1</text>
+<circle cx="53" cy="215" r="5" fill="#132f40"/>
+<path d="M53 215L149 291" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="94" cy="248" r="13" fill="#f2f7f9"/>
+<text x="94" y="254" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">0</text>
+<circle cx="53" cy="215" r="5" fill="#132f40"/>
+<path d="M149 138L258 104" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="196" cy="123" r="13" fill="#f2f7f9"/>
+<text x="196" y="129" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">0</text>
+<circle cx="149" cy="138" r="5" fill="#132f40"/>
+<path d="M149 138L258 172" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="196" cy="153" r="13" fill="#f2f7f9"/>
+<text x="196" y="159" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">1</text>
+<circle cx="149" cy="138" r="5" fill="#132f40"/>
+<path d="M149 291L258 240" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="196" cy="269" r="13" fill="#f2f7f9"/>
+<text x="196" y="275" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">0</text>
+<circle cx="149" cy="291" r="5" fill="#132f40"/>
+<path d="M149 291L258 342" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="196" cy="313" r="13" fill="#f2f7f9"/>
+<text x="196" y="319" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">1</text>
+<circle cx="149" cy="291" r="5" fill="#132f40"/>
+<path d="M258 342L365 308" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="304" cy="327" r="13" fill="#f2f7f9"/>
+<text x="304" y="333" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">0</text>
+<circle cx="258" cy="342" r="5" fill="#132f40"/>
+<path d="M258 342L365 376" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="304" cy="357" r="13" fill="#f2f7f9"/>
+<text x="304" y="363" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">1</text>
+<circle cx="258" cy="342" r="5" fill="#132f40"/>
+<path d="M1013 189L903 138" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="966" cy="167" r="13" fill="#f2f7f9"/>
+<text x="966" y="173" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">0</text>
+<circle cx="1013" cy="189" r="5" fill="#132f40"/>
+<path d="M1013 189L903 240" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="966" cy="211" r="13" fill="#f2f7f9"/>
+<text x="966" y="217" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">1</text>
+<circle cx="1013" cy="189" r="5" fill="#132f40"/>
+<path d="M903 138L782 104" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="851" cy="123" r="13" fill="#f2f7f9"/>
+<text x="851" y="129" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">0</text>
+<circle cx="903" cy="138" r="5" fill="#132f40"/>
+<path d="M903 138L782 172" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="851" cy="153" r="13" fill="#f2f7f9"/>
+<text x="851" y="159" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">1</text>
+<circle cx="903" cy="138" r="5" fill="#132f40"/>
+<path d="M1013 342L903 308" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="966" cy="327" r="13" fill="#f2f7f9"/>
+<text x="966" y="333" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">0</text>
+<circle cx="1013" cy="342" r="5" fill="#132f40"/>
+<path d="M1013 342L903 376" fill="none" stroke="#7493a4" stroke-width="2.5"/>
+<circle cx="966" cy="357" r="13" fill="#f2f7f9"/>
+<text x="966" y="363" class="mono" text-anchor="middle" font-size="18" font-weight="650" fill="#496677">1</text>
+<circle cx="1013" cy="342" r="5" fill="#132f40"/>
+<circle cx="1013" cy="189" r="22" fill="#006b5d"/>
+<text x="1013" y="197" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="white">A</text>
+<circle cx="1013" cy="342" r="22" fill="#2556a1"/>
+<text x="1013" y="350" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="white">B</text>
+<path d="M258 104L782 104" fill="none" stroke="#006b5d" stroke-width="1.8" stroke-dasharray="5 5"/>
+<rect x="223" y="83" width="70" height="42" rx="9" fill="#006b5d"/>
+<text x="258" y="112" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">10</text>
+<rect x="747" y="83" width="70" height="42" rx="9" fill="#006b5d"/>
+<text x="782" y="112" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">00</text>
+<rect x="443" y="82" width="194" height="44" rx="10" fill="#d4eee6"/>
+<text x="477" y="112" class="mono" text-anchor="middle" font-size="25" font-weight="700" fill="#006b5d">A</text>
+<path d="M506 92L506 116" fill="none" stroke="#006b5d" stroke-width="1.2"/>
+<text x="570" y="111" text-anchor="middle" font-size="21" font-weight="650" fill="#006b5d">0 bits</text>
+<path d="M258 172L782 172" fill="none" stroke="#006b5d" stroke-width="1.8" stroke-dasharray="5 5"/>
+<rect x="223" y="151" width="70" height="42" rx="9" fill="#006b5d"/>
+<text x="258" y="180" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">11</text>
+<rect x="747" y="151" width="70" height="42" rx="9" fill="#006b5d"/>
+<text x="782" y="180" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">01</text>
+<rect x="443" y="150" width="194" height="44" rx="10" fill="#d4eee6"/>
+<text x="477" y="180" class="mono" text-anchor="middle" font-size="25" font-weight="700" fill="#006b5d">A</text>
+<path d="M506 160L506 184" fill="none" stroke="#006b5d" stroke-width="1.2"/>
+<text x="570" y="179" text-anchor="middle" font-size="21" font-weight="650" fill="#006b5d">0 bits</text>
+<path d="M258 240L903 240" fill="none" stroke="#006b5d" stroke-width="1.8" stroke-dasharray="5 5"/>
+<rect x="223" y="219" width="70" height="42" rx="9" fill="#006b5d"/>
+<text x="258" y="248" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">00</text>
+<rect x="868" y="219" width="70" height="42" rx="9" fill="#006b5d"/>
+<text x="903" y="248" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">1</text>
+<rect x="443" y="218" width="194" height="44" rx="10" fill="#d4eee6"/>
+<text x="477" y="248" class="mono" text-anchor="middle" font-size="25" font-weight="700" fill="#006b5d">A</text>
+<path d="M506 228L506 252" fill="none" stroke="#006b5d" stroke-width="1.2"/>
+<text x="570" y="247" text-anchor="middle" font-size="21" font-weight="650" fill="#006b5d">1 bit</text>
+<path d="M365 308L903 308" fill="none" stroke="#2556a1" stroke-width="1.8" stroke-dasharray="5 5"/>
+<rect x="330" y="287" width="70" height="42" rx="9" fill="#2556a1"/>
+<text x="365" y="316" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">010</text>
+<rect x="868" y="287" width="70" height="42" rx="9" fill="#2556a1"/>
+<text x="903" y="316" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">0</text>
+<rect x="443" y="286" width="194" height="44" rx="10" fill="#dee9fc"/>
+<text x="477" y="316" class="mono" text-anchor="middle" font-size="25" font-weight="700" fill="#2556a1">B</text>
+<path d="M506 296L506 320" fill="none" stroke="#2556a1" stroke-width="1.2"/>
+<text x="570" y="315" text-anchor="middle" font-size="21" font-weight="650" fill="#2556a1">2 bits</text>
+<path d="M365 376L903 376" fill="none" stroke="#2556a1" stroke-width="1.8" stroke-dasharray="5 5"/>
+<rect x="330" y="355" width="70" height="42" rx="9" fill="#2556a1"/>
+<text x="365" y="384" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">011</text>
+<rect x="868" y="355" width="70" height="42" rx="9" fill="#2556a1"/>
+<text x="903" y="384" class="mono" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">1</text>
+<rect x="443" y="354" width="194" height="44" rx="10" fill="#dee9fc"/>
+<text x="477" y="384" class="mono" text-anchor="middle" font-size="25" font-weight="700" fill="#2556a1">B</text>
+<path d="M506 364L506 388" fill="none" stroke="#2556a1" stroke-width="1.2"/>
+<text x="570" y="383" text-anchor="middle" font-size="21" font-weight="650" fill="#2556a1">2 bits</text>
+</svg>

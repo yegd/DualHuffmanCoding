@@ -84,3 +84,28 @@ python3 scripts/benchmark.py --exe build4k/dhc --corpus data/silesia --runs 1 --
 ```
 
 To isolate the cost of merging transitions, configure another benchmark directory with `-DDHC_BENCH_SINGLE_SYMBOL=ON` and the same compiler and block settings. Pass the two `compare_blocks` executables to [paired_lookup.py](../benchmarks/paired_lookup.py) using `--merged`, `--single`, `--corpus` and `--out`. This test runs eight measured rounds with alternating execution order.
+
+## Isolating table fusion
+
+The [single-symbol build](../benchmarks/CMakeLists.txt) disables table fusion during construction. The paired experiment alternates build order and codec order on logical CPU 2, discards one warm-up and records eight rounds. Both builds use the same block boundaries and produce equal compressed sizes. Each run verifies the restored bytes.
+
+| Block | Lookups, fusion off | Lookups, fusion on | Reduction | Decode off, MiB/s | Decode on, MiB/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 128 KiB | 216,531,227 | 150,055,209 | 30.70% | 1,077.4 | 1,314.0 |
+| 4 KiB | 206,933,268 | 205,356,592 | 0.76% | 462.2 | 487.7 |
+
+The rates are medians of full-corpus throughput. At 128 KiB the fused build was faster in all eight rounds. At 4 KiB the decoder can select its single-symbol page path, and the paired rates varied in both directions. The two medians alone do not establish a stable speedup for pages.
+
+The [128 KiB paired runs](benchmarks/ablate17.json) and [4 KiB paired runs](benchmarks/ablate12.json) include per-file times. Lookup counts for the control builds are in [128 KiB](benchmarks/scount17.json) and [4 KiB](benchmarks/scount12.json). The normal counts are in [count17.json](benchmarks/count17.json) and [count12.json](benchmarks/count12.json).
+
+For each block size, build a control using the same flags as the normal benchmark and add `-DDHC_BENCH_SINGLE_SYMBOL=ON`. Use `-DDHC_COUNT_LOOKUPS=ON` in a separate control build to count its lookups. For example
+
+```sh
+cmake -S benchmarks -B build/single17 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DDHC_DEFAULT_BLOCK_LOG2=17 -DDHC_ENABLE_X86_OPT=ON \
+  -DCMAKE_C_FLAGS=-march=native -DDHC_BENCH_SINGLE_SYMBOL=ON
+cmake --build build/single17 --parallel
+python3 benchmarks/paired_lookup.py --merged build/bench-17/compare_blocks \
+  --single build/single17/compare_blocks --corpus data/silesia \
+  --pin 2 --out build/paired17.json
+```
