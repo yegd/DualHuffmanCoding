@@ -73,6 +73,34 @@ These are five-run medians on an Intel Core Ultra 5 225H, Windows x64, GCC 15.2.
 
 ![DHC and FSE decoding throughput for each Silesia file](docs/images/silesia-decode-en.svg)
 
+### Kunpeng server · Linux AArch64
+
+On the HiSilicon AArch64 virtual machine, DHC decoded Silesia at **915.8 MiB/s** versus **436.6 MiB/s** for FSE, about **2.10×** the throughput. Encoding reached 416.7 versus 408.8 MiB/s. The server exposed two logical CPUs under QEMU. Its exact processor model was not reported.
+
+![Silesia encoding throughput on the Kunpeng server](docs/images/kunpeng-encode-en.svg)
+
+![Silesia decoding throughput on the Kunpeng server](docs/images/kunpeng-decode-en.svg)
+
+[Platform measurements, including 4 KiB and MSVC](docs/PLATFORMS.md) · [Size chart](docs/images/kunpeng-size-en.svg)
+
+### Proba80 · a highly skewed distribution
+
+On the 16 MiB Proba80 sample, the optimized Intel build decoded at **3,973 MiB/s**, about **5.78×** FSE. On the Kunpeng server the rate was **2,594 MiB/s**, about **7.08×** FSE. Both codecs produced similarly sized blocks.
+
+| Build | DHC encode | FSE encode | DHC decode | FSE decode |
+| --- | ---: | ---: | ---: | ---: |
+| Intel · GCC x86 optimized | 728.1 | 608.3 | 3,973.1 | 687.5 |
+| Intel · MSVC portable | 544.8 | 538.5 | 3,383.2 | 642.4 |
+| Kunpeng · GCC AArch64 | 420.4 | 389.6 | 2,594.0 | 366.6 |
+
+Rates are MiB/s, median of 15 measured rounds after one warm-up. The deterministic sample has a zero-order entropy of 0.9044 bits per byte. DHC produced 1,904,376 block bytes and FSE 1,897,928 bytes. The block totals exclude outer file framing.
+
+![Proba80 encode throughput across the three builds](docs/images/prob80-encode-en.svg)
+
+![Proba80 decode throughput across the three builds](docs/images/prob80-decode-en.svg)
+
+[Raw measurements and reproduction](docs/PLATFORMS.md#proba80)
+
 ### What does table fusion contribute?
 
 With fusion enabled, the default decoder reduced Silesia lookups from **216.5 million to 150.1 million**. In the paired experiment, decoding rose from **1,077.4 to 1,314.0 MiB/s**, a **22.0%** gain. Fusion was faster in all eight measured rounds. The two builds produced equal compressed sizes.
@@ -81,9 +109,7 @@ With fusion enabled, the default decoder reduced Silesia lookups from **216.5 mi
 
 On 1,610 ANS blocks, the decoder emitted **1.403 bytes per lookup** on average. Entries emitting two to four bytes accounted for 31.33% of lookups and 53.86% of output bytes. Secondary-table redirects count as zero-output lookups.
 
-### Skewed data and smaller blocks
-
-For the 16 MiB `prob80` sample, the full archive was **1,904,696 bytes**, or **0.9082 bits per input byte**, against an empirical zero-order entropy of 0.9044 bits per byte. This illustrates how state transitions can represent fractional average bit costs.
+### Smaller blocks
 
 At 4 KiB, DHC produced 61.406% of input versus FSE's 62.724%. Decode throughput was 528.4 versus 545.9 MiB/s. DHC defaults to 128 KiB for the balance shown above.
 

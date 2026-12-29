@@ -1,0 +1,54 @@
+﻿#!/usr/bin/env python3
+# 作者：叶国栋
+# 单位：开源软件与实时系统教育部工程研究中心
+# SPDX-License-Identifier: MIT
+"""Plot the checked-in 16 MiB prob80 comparisons."""
+import json
+from pathlib import Path
+from html import escape
+
+ROOT = Path(__file__).resolve().parents[1]
+PLATFORMS = [
+    ("Intel 225H · GCC", "prob80-gcc.json"),
+    ("Intel 225H · MSVC", "prob80-msvc.json"),
+    ("HiSilicon AArch64 · GCC", "prob80-kunpeng.json"),
+]
+
+
+def render(metric, lang):
+    zh = lang == "zh"
+    rows = []
+    for name, file in PLATFORMS:
+        d = json.loads((ROOT / "docs/benchmarks" / file).read_text(encoding="utf8"))
+        rows.append((name, [d["summary"][c][metric + "_MiB_s"]["median"] for c in ("dhc", "fse")]))
+    maximum = max(max(v) for _, v in rows) * 1.16
+    title = {("encode", True): "prob80 压缩吞吐量", ("decode", True): "prob80 解压吞吐量",
+             ("encode", False): "prob80 encode throughput", ("decode", False): "prob80 decode throughput"}[metric, zh]
+    svg = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="980" height="405" viewBox="0 0 980 405" role="img" aria-labelledby="title">',
+        f'<title id="title">{escape(title)}</title>',
+        '<style>text{font-family:Segoe UI,Arial,Microsoft YaHei,Noto Sans CJK SC,sans-serif;fill:#183345}</style>',
+        '<rect width="980" height="405" rx="16" fill="#f5f8fa"/>',
+        f'<text x="28" y="37" font-size="24" font-weight="700">{escape(title)}</text>',
+        f'<text x="28" y="62" font-size="14">16 MiB · 128 KiB · MiB/s · {"15 轮中位数" if zh else "15-run median"}</text>',
+        '<rect x="28" y="79" width="16" height="12" rx="2" fill="#087f8c"/><text x="51" y="90" font-size="14">DHC</text>',
+        '<rect x="112" y="79" width="16" height="12" rx="2" fill="#65758b"/><text x="135" y="90" font-size="14">FSE 0.9.0</text>',
+    ]
+    for i, (name, values) in enumerate(rows):
+        y = 118 + i * 88
+        svg.append(f'<text x="28" y="{y+22}" font-size="15" font-weight="600">{escape(name)}</text>')
+        for j, value in enumerate(values):
+            length = 590 * value / maximum
+            by = y + j * 25
+            color = ("#087f8c", "#65758b")[j]
+            svg.append(f'<rect x="250" y="{by}" width="{length:.2f}" height="19" rx="3" fill="{color}"/>')
+            svg.append(f'<text x="{257+length:.1f}" y="{by+15}" font-size="14">{value:,.1f}</text>')
+        svg.append(f'<path d="M28 {y+64} H950" stroke="#d4dfe5"/>')
+    svg.append(f'<text x="28" y="394" font-size="13">{"含建表 · 不含文件 I/O" if zh else "Table construction included · file I/O excluded"}</text></svg>')
+    return "\n".join(svg) + "\n"
+
+
+if __name__ == "__main__":
+    for metric in ("encode", "decode"):
+        for lang in ("en", "zh"):
+            (ROOT / "docs/images" / f"prob80-{metric}-{lang}.svg").write_text(render(metric, lang), encoding="utf8")

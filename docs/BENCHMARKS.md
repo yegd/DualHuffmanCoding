@@ -10,6 +10,8 @@ SPDX-License-Identifier: MIT
 
 These measurements cover all 12 [Silesia files](../tests/silesia.sha256), totaling **211,938,580 bytes**. Each file starts on its own block boundary. The corpus is excluded from the repository.
 
+For Linux AArch64 and Visual Studio measurements, see [platform results / 平台测试](PLATFORMS.md).
+
 ## Main results
 
 At 128 KiB, DHC decoded at **1,326.2 MiB/s** versus **778.5 MiB/s** for FSE, about **1.70×** the throughput. The block output ratios were 61.931% and 61.957%, respectively. Table fusion reduced lookups by 30.70% in the separate paired experiment.

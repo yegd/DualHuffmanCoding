@@ -91,4 +91,4 @@
 <text x="784.6" y="761" font-size="13">727.7</text>
 <rect x="150" y="768" width="566.17" height="15" rx="3" fill="#65758b"/>
 <text x="723.2" y="780" font-size="13">656.4</text>
-<text x="30" y="833" class="small">Median of five runs · table construction included · file I/O excluded</text></svg>
+<text x="30" y="833" class="small">Median of 5 runs · table construction included · file I/O excluded</text></svg>

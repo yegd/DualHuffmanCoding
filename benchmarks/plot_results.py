@@ -22,6 +22,9 @@ def render(data, metric, lang):
         "decode": ("Silesia 解压吞吐量", "Silesia decode throughput"),
     }
     title = titles[metric][0 if zh else 1]
+    cpu = data["cpu"]
+    block = f'{data["block_bytes"] // 1024} KiB'
+    runs = data["runs"]
     unit = "%" if metric == "size" else "MiB/s"
     lower = ("越低越好" if zh else "Lower is better") if metric == "size" else ("越高越好" if zh else "Higher is better")
     names = sorted(data["files"], key=lambda n: next(r["bytes"] for r in data["rounds"][-1]["dhc"] if r["file"] == n) / data["files"][n]["size"])
@@ -52,11 +55,11 @@ def render(data, metric, lang):
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="{height}" viewBox="0 0 1040 {height}" role="img" aria-labelledby="title desc">',
         f'<title id="title">{escape(title)}</title>',
-        f'<desc id="desc">DHC and FSE, {unit}, 128 KiB blocks, Intel Core Ultra 5 225H.</desc>',
+        f'<desc id="desc">DHC and FSE, {unit}, {escape(block)} blocks, {escape(cpu)}.</desc>',
         '<style>text{font-family:Segoe UI,Arial,Microsoft YaHei,Noto Sans CJK SC,sans-serif;fill:#183345} .small{font-size:13px;fill:#536b7c}</style>',
         f'<rect width="1040" height="{height}" rx="16" fill="#f5f8fa"/>',
         f'<text x="30" y="37" font-size="24" font-weight="700">{escape(title)}</text>',
-        f'<text x="30" y="62" class="small">128 KiB · Intel Core Ultra 5 225H · {escape(lower)} · {unit}</text>',
+        f'<text x="30" y="62" class="small">{escape(block)} · {escape(cpu)} · {escape(lower)} · {unit}</text>',
         f'<rect x="30" y="79" width="16" height="12" rx="2" fill="{COLORS[0]}"/><text x="53" y="90" font-size="14">DHC</text>',
         f'<rect x="115" y="79" width="16" height="12" rx="2" fill="{COLORS[1]}"/><text x="138" y="90" font-size="14">FSE 0.9.0</text>',
     ]
@@ -76,7 +79,7 @@ def render(data, metric, lang):
             label = f"{value:.2f}%" if metric == "size" else f"{value:,.1f}"
             svg.append(f'<rect x="{left}" y="{by}" width="{length:.2f}" height="15" rx="3" fill="{COLORS[j]}"/>')
             svg.append(f'<text x="{left+length+7:.1f}" y="{by+12}" font-size="13">{label}</text>')
-    svg.append(f'<text x="30" y="{height-15}" class="small">{"五轮中位数 · 含建表 · 不含文件 I/O" if zh else "Median of five runs · table construction included · file I/O excluded"}</text></svg>')
+    svg.append(f'<text x="30" y="{height-15}" class="small">{str(runs) + " 轮中位数 · 含建表 · 不含文件 I/O" if zh else "Median of " + str(runs) + " runs · table construction included · file I/O excluded"}</text></svg>')
     return "\n".join(svg) + "\n"
 
 
@@ -84,12 +87,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=ROOT / "docs/benchmarks/block17.json")
     parser.add_argument("--out", type=Path, default=ROOT / "docs/images")
+    parser.add_argument("--prefix", default="silesia", help="Output filename prefix")
     args = parser.parse_args()
     data = json.loads(args.input.read_text(encoding="utf8"))
     args.out.mkdir(parents=True, exist_ok=True)
     for lang in ("en", "zh"):
         for metric in ("size", "encode", "decode"):
-            (args.out / f"silesia-{metric}-{lang}.svg").write_text(render(data, metric, lang), encoding="utf8")
+            (args.out / f"{args.prefix}-{metric}-{lang}.svg").write_text(render(data, metric, lang), encoding="utf8")
 
 
 if __name__ == "__main__":

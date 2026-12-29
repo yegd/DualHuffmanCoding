@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="405" viewBox="0 0 980 405" role="img" aria-labelledby="title">
+<title id="title">prob80 encode throughput</title>
+<style>text{font-family:Segoe UI,Arial,Microsoft YaHei,Noto Sans CJK SC,sans-serif;fill:#183345}</style>
+<rect width="980" height="405" rx="16" fill="#f5f8fa"/>
+<text x="28" y="37" font-size="24" font-weight="700">prob80 encode throughput</text>
+<text x="28" y="62" font-size="14">16 MiB · 128 KiB · MiB/s · 15-run median</text>
+<rect x="28" y="79" width="16" height="12" rx="2" fill="#087f8c"/><text x="51" y="90" font-size="14">DHC</text>
+<rect x="112" y="79" width="16" height="12" rx="2" fill="#65758b"/><text x="135" y="90" font-size="14">FSE 0.9.0</text>
+<text x="28" y="140" font-size="15" font-weight="600">Intel 225H · GCC</text>
+<rect x="250" y="118" width="508.62" height="19" rx="3" fill="#087f8c"/>
+<text x="765.6" y="133" font-size="14">728.1</text>
+<rect x="250" y="143" width="424.95" height="19" rx="3" fill="#65758b"/>
+<text x="681.9" y="158" font-size="14">608.3</text>
+<path d="M28 182 H950" stroke="#d4dfe5"/>
+<text x="28" y="228" font-size="15" font-weight="600">Intel 225H · MSVC</text>
+<rect x="250" y="206" width="380.58" height="19" rx="3" fill="#087f8c"/>
+<text x="637.6" y="221" font-size="14">544.8</text>
+<rect x="250" y="231" width="376.15" height="19" rx="3" fill="#65758b"/>
+<text x="633.1" y="246" font-size="14">538.5</text>
+<path d="M28 270 H950" stroke="#d4dfe5"/>
+<text x="28" y="316" font-size="15" font-weight="600">HiSilicon AArch64 · GCC</text>
+<rect x="250" y="294" width="293.64" height="19" rx="3" fill="#087f8c"/>
+<text x="550.6" y="309" font-size="14">420.4</text>
+<rect x="250" y="319" width="272.18" height="19" rx="3" fill="#65758b"/>
+<text x="529.2" y="334" font-size="14">389.6</text>
+<path d="M28 358 H950" stroke="#d4dfe5"/>
+<text x="28" y="394" font-size="13">Table construction included · file I/O excluded</text></svg>

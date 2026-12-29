@@ -73,6 +73,34 @@ DHC（Dual Huffman Coding）把一个符号分配到多个状态区间，每个�
 
 ![Silesia 各文件 DHC 与 FSE 的解压吞吐量](docs/images/silesia-decode-zh.svg)
 
+### 鲲鹏服务器 · Linux AArch64
+
+在 HiSilicon AArch64 虚拟机上，DHC 的 Silesia 解压吞吐量为 **915.8 MiB/s**，FSE 为 **436.6 MiB/s**，约为其 **2.10 倍**。压缩吞吐量分别为 416.7 和 408.8 MiB/s。QEMU 环境暴露了两个逻辑 CPU，系统未报告具体处理器型号。
+
+![鲲鹏服务器上 Silesia 逐文件压缩吞吐量](docs/images/kunpeng-encode-zh.svg)
+
+![鲲鹏服务器上 Silesia 逐文件解压吞吐量](docs/images/kunpeng-decode-zh.svg)
+
+[平台测试详情，含 4 KiB 与 MSVC](docs/PLATFORMS.md) · [压缩率图](docs/images/kunpeng-size-zh.svg)
+
+### Proba80 · 高偏斜数据
+
+在 16 MiB Proba80 样本上，Intel GCC 优化版解压达到 **3,973 MiB/s**，约为 FSE 的 **5.78 倍**。鲲鹏服务器上达到 **2,594 MiB/s**，约为 FSE 的 **7.08 倍**。两种算法的压缩块大小接近。
+
+| 构建 | DHC 压缩 | FSE 压缩 | DHC 解压 | FSE 解压 |
+| --- | ---: | ---: | ---: | ---: |
+| Intel · GCC x86 优化 | 728.1 | 608.3 | 3,973.1 | 687.5 |
+| Intel · MSVC 便携 | 544.8 | 538.5 | 3,383.2 | 642.4 |
+| 鲲鹏 · GCC AArch64 | 420.4 | 389.6 | 2,594.0 | 366.6 |
+
+单位为 MiB/s，预热一轮后测量 15 轮取中位数。确定性样本的经验零阶熵为 0.9044 比特/字节。DHC 块合计 1,904,376 字节，FSE 为 1,897,928 字节。块合计不含外层文件封装。
+
+![三种构建的 Proba80 压缩吞吐量](docs/images/prob80-encode-zh.svg)
+
+![三种构建的 Proba80 解压吞吐量](docs/images/prob80-decode-zh.svg)
+
+[原始测量与复现方法](docs/PLATFORMS.md#proba80)
+
 ### 表项合并带来多少收益
 
 启用合并后，Silesia 的查表次数从 **2.165 亿次降至 1.501 亿次**。配对实验中，解压吞吐量从 **1,077.4 升至 1,314.0 MiB/s**，提高 **22.0%**。八轮测量均有提升，两种构建的压缩大小相同。
@@ -81,9 +109,7 @@ DHC（Dual Huffman Coding）把一个符号分配到多个状态区间，每个�
 
 在 1,610 个 ANS 块上，平均每次查表输出 **1.403 字节**。输出 2 至 4 字节的表项占查表次数的 31.33%，贡献了 53.86% 的输出字节。二级表跳转计为零输出查表。
 
-### 偏斜数据与小块
-
-16 MiB 的 `prob80` 样本生成 **1,904,696 字节**的完整归档，平均每个输入字节占 **0.9082 比特**，经验零阶熵为 0.9044 比特/字节。状态转移使平均码长可以具有小数部分。
+### 小块测试
 
 在 4 KiB 测试中，DHC 的块输出占原文 61.406%，FSE 为 62.724%。解压吞吐量分别为 528.4 和 545.9 MiB/s。DHC 默认采用 128 KiB 块。
 
