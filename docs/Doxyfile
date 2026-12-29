@@ -1,0 +1,19 @@
+# 作者：叶国栋
+# 单位：开源软件与实时系统教育部工程研究中心
+# SPDX-License-Identifier: MIT
+
+PROJECT_NAME           = DHC
+OUTPUT_DIRECTORY       = build/docs
+INPUT                  = include/dhc.h
+INPUT_ENCODING         = UTF-8
+OUTPUT_LANGUAGE        = English
+OPTIMIZE_OUTPUT_FOR_C  = YES
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = YES
+WARN_AS_ERROR          = YES
+FULL_PATH_NAMES        = NO

@@ -1,0 +1,727 @@
+/* SPDX-License-Identifier: MIT */
+/**
+ * @file dhc_subchannel.c
+ * @brief 将单字节频率归一化，再拆成可由二进制前缀表示的状态区间。
+ * @author 叶国栋
+ * @par 单位
+ * 开源软件与实时系统教育部工程研究中心
+ *
+ * 量化后的频率 F 是符号在 2^B 个状态中所占的位置数。一个 Sub 的
+ * 区间大小为 2^j，属于同一符号的这些区间大小之和为 F。较大的
+ * 区间在状态树中拥有较短的前缀。同一符号的各个前缀可以不同长。
+ *
+ * dhc_tables_init 预计算各档的 j、ell、sigma 和排序键。
+ * dhc_build_subs 按块绑定 symbol、检查总量，限制高频符号的最短前缀，
+ * 并在编码方向填充状态变换参数。两端共用同一份档位和配对规则。
+ */
+
+#include "dhc_subchannel.h"
+#include "dhc_util.h"
+#include "dhc_platform.h"
+#include <zstd/mem.h>
+#include <zstd/bitstream.h>
+
+#include <string.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <math.h>
+
+/* ============================================================
+ * [1] count_raw — 字节直方图 (小块直接计数，大块 8 路并行)  [纯函数, 与 T 无关]
+ * ============================================================ */
+
+MEM_STATIC void count_raw(const uint8_t *block, const int n_bytes, uint32_t raw[256])
+{
+    const uint8_t *ip   = block;
+    const uint8_t *iend = block + n_bytes;
+
+    if (n_bytes < 3500) {   /* 阈值抬高：8 KB 清零成本比 4 表版高一倍 */
+        memset(raw, 0, sizeof(uint32_t) * 256);
+        while (ip < iend) raw[*ip++]++;
+        return;
+    }
+
+    uint32_t c[8][256] = {{0}};
+
+    /* 每轮恰好消费 16 字节；条件保证两次 read64 都不越界 */
+    while (ip <= iend - 16) {
+        uint64_t c0 = MEM_read64(ip);
+        uint64_t c1 = MEM_read64(ip + 8);
+        ip += 16;
+
+        c[0][(uint8_t) c0       ]++;
+        c[1][(uint8_t)(c0 >> 8) ]++;
+        c[2][(uint8_t)(c0 >> 16)]++;
+        c[3][(uint8_t)(c0 >> 24)]++;
+        c[4][(uint8_t)(c0 >> 32)]++;
+        c[5][(uint8_t)(c0 >> 40)]++;
+        c[6][(uint8_t)(c0 >> 48)]++;
+        c[7][          c0 >> 56 ]++;
+
+        c[0][(uint8_t) c1       ]++;
+        c[1][(uint8_t)(c1 >> 8) ]++;
+        c[2][(uint8_t)(c1 >> 16)]++;
+        c[3][(uint8_t)(c1 >> 24)]++;
+        c[4][(uint8_t)(c1 >> 32)]++;
+        c[5][(uint8_t)(c1 >> 40)]++;
+        c[6][(uint8_t)(c1 >> 48)]++;
+        c[7][          c1 >> 56 ]++;
+    }
+
+    /* tail：最多 15 字节 */
+    while (ip < iend) c[0][*ip++]++;
+
+    for (int s = 0; s < 256; s++) {
+        raw[s] = c[0][s] + c[1][s] + c[2][s] + c[3][s]
+               + c[4][s] + c[5][s] + c[6][s] + c[7][s];
+    }
+}
+
+/* ============================================================
+ * quickselect 分区选择  [纯函数]
+ * ============================================================ */
+
+MEM_STATIC void topk_by_raw(int *arr, int lo, int hi, int K, const uint32_t *raw)
+{
+    if (K <= 0 || K >= hi - lo) return;
+
+    while (hi - lo > 1) {
+        int mid = lo + (hi - lo) / 2;
+        uint32_t pivot = raw[arr[mid]];
+        int t = arr[mid]; arr[mid] = arr[hi-1]; arr[hi-1] = t;
+        int store = lo;
+        for (int i = lo; i < hi - 1; i++) {
+            if (raw[arr[i]] > pivot) {
+                t = arr[i]; arr[i] = arr[store]; arr[store] = t;
+                store++;
+            }
+        }
+        t = arr[store]; arr[store] = arr[hi-1]; arr[hi-1] = t;
+        int rank = store - lo;
+        if (rank == K - 1) return;
+        if (rank >= K) {
+            hi = store;
+        } else {
+            lo = store + 1;
+            K  = K - rank - 1;
+        }
+    }
+}
+
+MEM_STATIC void botk_by_raw(int *arr, int lo, int hi, int K, const uint32_t *raw)
+{
+    if (K <= 0 || K >= hi - lo) return;
+
+    while (hi - lo > 1) {
+        int mid = lo + (hi - lo) / 2;
+        uint32_t pivot = raw[arr[mid]];
+        int t = arr[mid]; arr[mid] = arr[hi-1]; arr[hi-1] = t;
+        int store = lo;
+        for (int i = lo; i < hi - 1; i++) {
+            if (raw[arr[i]] < pivot) {
+                t = arr[i]; arr[i] = arr[store]; arr[store] = t;
+                store++;
+            }
+        }
+        t = arr[store]; arr[store] = arr[hi-1]; arr[hi-1] = t;
+        int rank = store - lo;
+        if (rank == K - 1) return;
+        if (rank >= K) {
+            hi = store;
+        } else {
+            lo = store + 1;
+            K  = K - rank - 1;
+        }
+    }
+}
+
+/* ============================================================
+ * freq → level 就近映射 (表驱动)
+ *
+ *  f 落在区间 [2^s, 2^(s+1))，s = highbit(f)。
+ *  档位 = lvl_base[s] + round(delta / 2^k), delta = f - 2^s,
+ *  k = lvl_kshift[s]. 就近舍入 (前半归下档) = 右移前加半步长.
+ *
+ *  边界自洽:
+ *    f = 2^s 精确档点: delta = 0 → lvl_base[s], 无需特判;
+ *    f 逼近 2^(s+1): idx 最大 2^(s-k), 恰为下一个 lvl_base.
+ *
+ *  定义域 f ∈ [1, L]; 调用方负责 [1, n_levels-1] 钳制.
+ * ============================================================ */
+MEM_STATIC uint16_t freq_to_level_le(const DhcTables *T, uint16_t f)
+{
+    const int      s     = BIT_highbit32(f);
+    const int      k     = T->lvl_kshift[s];
+    const uint32_t delta = (uint32_t)f - (1u << s);
+    const uint32_t idx   = ((delta * 2u >> k) + 1u) >> 1;
+    return (uint16_t)(T->lvl_base[s] + idx);
+}
+
+/* ============================================================
+ * [2] normalize_levels — 把 raw[256] 投影到档位空间
+ * ============================================================ */
+
+MEM_STATIC void normalize_levels(const DhcTables *T, int B,
+                             const uint32_t raw[256], int n_bytes,
+                             uint16_t level[256])
+{
+    const int L        = 1 << B;
+    const int n_levels = T->n_levels_at_B[B];
+    const uint16_t *LF = T->level_freq;
+
+    int     bucket_count[DHC_N_LEVELS_MAX];
+    /* member 只缓存一个候选。仅当桶内恰有一个成员且仍在该桶时使用。
+     * 多成员桶需要调整时，再按原始频数选取最小或最大者。 */
+    uint8_t member[DHC_N_LEVELS_MAX] = {0};
+    memset(bucket_count, 0, (size_t)n_levels * sizeof(*bucket_count));
+    memset(level, 0, 256 * sizeof(uint16_t));
+
+    int present[256], n_present = 0;
+    if (n_bytes <= 0) return;
+    const uint64_t total_raw = (unsigned)n_bytes;
+    /* 对所有满块直接移位，尾块按实际长度做同样的四舍五入。 */
+    const unsigned shift = ctz_u64(total_raw);
+    const int power2 = (total_raw & (total_raw - 1)) == 0;
+    int k_max = 0;
+    int64_t sum_freq = 0;
+    for (int sym = 0; sym < 256; ++sym) {
+        if (!raw[sym]) continue;
+        present[n_present++] = sym;
+        uint64_t scaled = raw[sym] * (uint64_t)L + total_raw / 2;
+        uint64_t ideal = power2 ? scaled >> shift : scaled / total_raw;
+        if (ideal < 1) ideal = 1;
+
+        uint16_t lv = freq_to_level_le(T, (uint16_t)ideal);
+        if (lv < 1) lv = 1;
+        if (lv >= n_levels) lv = (uint16_t)(n_levels - 1);
+
+        level[sym] = lv;
+        bucket_count[lv]++;
+        if (lv > k_max) k_max = lv;
+        sum_freq += LF[lv];
+
+        member[lv] = (uint8_t)sym;
+    }
+
+    /* ── 阶段 C: Δ > 0, 批量降档 ── */
+    while (sum_freq > L) {
+        int64_t delta = sum_freq - L;
+
+        int k = -1;
+        for (int kk = k_max; kk >= 2; kk--) {
+            if (bucket_count[kk] == 0) continue;
+            int64_t step = (int64_t)LF[kk] - (int64_t)LF[kk-1];
+            if (step <= delta) { k = kk; break; }
+        }
+
+        if (k < 0) {
+            for (int kk = 2; kk < n_levels; kk++) {
+                if (bucket_count[kk] > 0) { k = kk; break; }
+            }
+            if (k < 0) {
+                DHC_ERR(
+                    "ERROR normalize_levels: stage C exhausted "
+                    "[B=%d, L=%d, sum=%lld, delta=%lld]\n",
+                    B, L, (long long)sum_freq, (long long)delta);
+                break;
+            }
+
+            int chosen = bucket_count[k] == 1 ? member[k] : -1;
+            if (chosen < 0 || level[chosen] != k) {
+                chosen = -1;
+                for (int i = 0; i < n_present; i++) {
+                    int s = present[i];
+                    if (level[s] == k) {
+                        if (chosen < 0 || raw[s] < raw[chosen]) chosen = s;
+                    }
+                }
+                if (chosen < 0) break;   /* 防御: 桶计数与实际不符 */
+            }
+
+            sum_freq -= (int64_t)LF[k] - (int64_t)LF[k-1];
+            bucket_count[k]--;
+            bucket_count[k - 1]++;
+            level[chosen] = (uint16_t)(k - 1);
+            continue;
+        }
+
+        int64_t step = (int64_t)LF[k] - (int64_t)LF[k-1];
+        int lone = member[k];
+        if (bucket_count[k] == 1 && level[lone] == k) {
+            level[lone] = (uint16_t)(k - 1);
+            bucket_count[k] = 0;
+            bucket_count[k - 1]++;
+            member[k - 1] = (uint8_t)lone;
+            sum_freq -= step;
+            continue;
+        }
+        int want = (int)(delta / step);
+        if (want > bucket_count[k]) want = bucket_count[k];
+
+        int pool[256], n_pool = 0;
+        for (int i = 0; i < n_present; i++) {
+            int s = present[i];
+            if (level[s] == k) pool[n_pool++] = s;
+        }
+        if (n_pool == 0) {              /* 防御: 桶计数与实际不符 */
+            bucket_count[k] = 0;
+            continue;
+        }
+        if (want > n_pool) want = n_pool;
+
+        botk_by_raw(pool, 0, n_pool, want, raw);
+
+        for (int i = 0; i < want; i++)
+            level[pool[i]] = (uint16_t)(k - 1);
+        bucket_count[k]     -= want;
+        bucket_count[k - 1] += want;
+        sum_freq            -= step * want;
+    }
+
+    /* 阶段 D 起点: 最高的非空档 */
+    while (k_max > 0 && bucket_count[k_max] == 0) k_max--;
+
+    /* ── 阶段 D: Δ < 0, 升档收尾 ── */
+    while (sum_freq < L) {
+        int64_t deficit = (int64_t)L - sum_freq;
+
+        int     k    = -1;
+        int64_t step = 0;
+        int start = (k_max < n_levels - 1) ? k_max : n_levels - 2;
+        for (int kk = start; kk >= 1; kk--) {
+            if (bucket_count[kk] == 0) continue;
+            int64_t s = (int64_t)LF[kk + 1] - (int64_t)LF[kk];
+            if (s > deficit) continue;
+            k = kk; step = s; break;
+        }
+        if (k < 0) break;
+        k_max = k;
+
+        /* Case A: 只能升 1 个 */
+        if (step * 2 > deficit) {
+            int chosen = bucket_count[k] == 1 ? member[k] : -1;
+            if (chosen < 0 || level[chosen] != k) {
+                chosen = -1;
+                for (int i = 0; i < n_present; i++) {
+                    int s = present[i];
+                    if (level[s] == k) {
+                        if (chosen < 0 || raw[s] > raw[chosen]) chosen = s;
+                    }
+                }
+                if (chosen < 0) { bucket_count[k] = 0; continue; }  /* 防御 */
+            }
+            level[chosen] = (uint16_t)(k + 1);
+            bucket_count[k]--;
+            bucket_count[k + 1]++;
+            sum_freq += step;
+            continue;
+        }
+
+        /* Case B1: 该档仅 1 个符号 */
+        if (bucket_count[k] == 1) {
+            int chosen = bucket_count[k] == 1 ? member[k] : -1;
+            if (chosen < 0 || level[chosen] != k) {
+                chosen = -1;
+                for (int i = 0; i < n_present; i++) {
+                    int s = present[i];
+                    if (level[s] == k) { chosen = s; break; }
+                }
+                if (chosen < 0) { bucket_count[k] = 0; continue; }  /* 防御 */
+            }
+            int m = 1;
+            for (int mm = 2; k + mm < n_levels; mm++) {
+                int64_t gap = (int64_t)LF[k + mm] - (int64_t)LF[k];
+                if (gap <= deficit) m = mm;
+                else break;
+            }
+
+            int new_lv = k + m;
+            sum_freq += (int64_t)LF[new_lv] - (int64_t)LF[k];
+            bucket_count[k]--;
+            bucket_count[new_lv]++;
+            level[chosen] = (uint16_t)new_lv;
+            continue;
+        }
+
+        /* Case B2: 多符号 pool */
+        int pool[256];
+        int n_pool = 0;
+        for (int i = 0; i < n_present; i++) {
+            int s = present[i];
+            if (level[s] == k) pool[n_pool++] = s;
+        }
+        if (n_pool == 0) {              /* 防御: 桶计数与实际不符 */
+            bucket_count[k] = 0;
+            continue;
+        }
+
+        int cur_lv = k;
+
+        /* B2.1: 整体升 */
+        {
+            int64_t cur_def  = (int64_t)L - sum_freq;
+            int64_t per_step = cur_def / n_pool;
+
+            int m = 0;
+            for (int mm = 1; cur_lv + mm < n_levels; mm++) {
+                int64_t gap = (int64_t)LF[cur_lv + mm]
+                            - (int64_t)LF[cur_lv];
+                if (gap <= per_step) m = mm;
+                else break;
+            }
+
+            if (m > 0) {
+                int new_lv = cur_lv + m;
+                int64_t gap = (int64_t)LF[new_lv] - (int64_t)LF[cur_lv];
+                for (int i = 0; i < n_pool; i++)
+                    level[pool[i]] = (uint16_t)new_lv;
+                bucket_count[cur_lv] -= n_pool;
+                bucket_count[new_lv] += n_pool;
+                sum_freq += gap * n_pool;
+                cur_lv = new_lv;
+            }
+        }
+
+        /* B2.2: top-K 收尾 */
+        if (cur_lv < n_levels - 1) {
+            int64_t st      = (int64_t)LF[cur_lv + 1] - (int64_t)LF[cur_lv];
+            int64_t cur_def = (int64_t)L - sum_freq;
+            int want = (int)(cur_def / st);
+            if (want > n_pool) want = n_pool;
+
+            if (want > 0) {
+                topk_by_raw(pool, 0, n_pool, want, raw);
+                for (int i = 0; i < want; i++)
+                    level[pool[i]] = (uint16_t)(cur_lv + 1);
+                bucket_count[cur_lv]     -= want;
+                bucket_count[cur_lv + 1] += want;
+                sum_freq += st * want;
+            }
+        }
+    }
+}
+
+/* ============================================================
+ * 子信道分解 helpers  [纯函数, 与 T 无关]
+ * ============================================================ */
+
+typedef struct {
+    uint32_t H, M;               /* 两个区间的状态数，F = H + M      */
+    uint32_t ell_high, ell_low;  /* 两段码长: ell_high = ell_low + 1 */
+    uint32_t ell_max;            /* 格子带对齐位宽                   */
+} FseInfo;
+
+MEM_STATIC FseInfo s_fse_split(int F)
+{
+    FseInfo r;
+    int b = BIT_highbit32((uint32_t)F);
+    r.ell_high = b + 1;
+    r.ell_low  = b;
+    r.ell_max  = b - ctz_u32((uint32_t)F);
+    r.M        = (1 << r.ell_high) - F;
+    r.H        = F - r.M;
+    return r;
+}
+
+MEM_STATIC int s_binary_decompose(int N, int *out)
+{
+    int tmp[32], cnt = 0, bit = 0;
+    while (N > 0) {
+        if (N & 1) tmp[cnt++] = bit;
+        N >>= 1;
+        bit++;
+    }
+    for (int i = 0; i < cnt; i++) out[i] = tmp[cnt - 1 - i];
+    return cnt;
+}
+
+/* 量化排序键仅供构树阶段使用，随后会被实际码字覆盖。 */
+MEM_STATIC uint16_t s_calc_code_c(int j, int ell, uint32_t sigma, uint32_t F)
+{
+    const uint64_t one_dot = (((1u << ell) + sigma) << 1) + 1;
+    const uint64_t x = ((one_dot * (12 * one_dot - 1) - 4) << (j + 7)) / ((12 * one_dot - 1) * F);
+    const int q = (int)x - 256;
+    return (uint16_t)(q < 0 ? 0 : (q > 255 ? 255 : q));
+}
+
+MEM_STATIC void s_fill_sub(Sub *s, int j, int ell,
+                              uint32_t sigma, uint32_t F)
+{
+    s->symbol = 0;
+    s->ell    = (uint8_t)ell;
+    s->j      = (uint8_t)j;
+    s->sigma  = (uint16_t)sigma;
+    s->code_c = s_calc_code_c(j, ell, sigma, F);
+}
+
+MEM_STATIC void s_emit_subs(SubCache *cc, int N, int ell_base,
+                        int ell_max, uint32_t F,
+                        int pos_start, int pos_dir)
+{
+    int js[32];
+    int n = s_binary_decompose(N, js);
+    int pos = pos_start;
+
+    for (int i = 0; i < n; i++) {
+        const int j     = js[i];
+        const int ell   = ell_base - j;
+        const int shift = ell_max - ell;
+        const int block = 1 << shift;
+
+        if (pos_dir < 0) pos -= block;
+
+        s_fill_sub(&cc->subs[cc->n_subs], j, ell,
+                   (uint32_t)(pos >> shift), F);
+        cc->n_subs++;
+
+        if (pos_dir > 0) pos += block;
+    }
+}
+
+MEM_STATIC void s_emit_subs_rev(SubCache *cc, int N, int ell_base,
+                            int ell_max, uint32_t F)
+{
+    int js[32];
+    int n = s_binary_decompose(N, js);   /* js: j 降序 */
+
+    int pos = 0;
+    for (int i = 0; i < n; i++)
+        pos += 1 << (ell_max - (ell_base - js[i]));
+
+    for (int i = n - 1; i >= 0; i--) {   /* j 升序迭代 */
+        const int j     = js[i];
+        const int ell   = ell_base - j;
+        const int shift = ell_max - ell;
+
+        pos -= 1 << shift;
+
+        s_fill_sub(&cc->subs[cc->n_subs], j, ell,
+                   (uint32_t)(pos >> shift), F);
+        cc->n_subs++;
+    }
+}
+
+/* ============================================================
+ * s_build_level_cache — 给某个 level 预计算 Sub 模板  [B-free]
+ * ============================================================ */
+
+MEM_STATIC void s_build_level_cache(DhcTables *T, int level)
+{
+    SubCache *cc = &T->cache[level];
+
+    cc->subs   = &T->sub_cache[T->sub_cache_used];
+    cc->n_subs = 0;
+
+    int F = (int)T->level_freq[level];
+    cc->F = T->level_freq[level];
+    if (F <= 0) return;
+
+    FseInfo info = s_fse_split(F);
+
+    /* F 为 2 的幂时，F=1、2 各用一个区间；F>=4 平分成两个区间。 */
+    if (info.ell_max == 0) {
+        Sub *s = &cc->subs[cc->n_subs];
+        s->symbol = 0;
+        s->ell    = 0;
+        s->j      = (uint8_t)(BIT_highbit32((uint32_t)F));
+        s->sigma  = 0;
+        s->code_c = s_calc_code_c(s->j, 0, 0, F);     /* 初始排序键 */
+        cc->n_subs++;
+
+        if (s->j > 1) {
+            s->ell    = 1;
+            s->j     -= 1;
+            s->code_c = s_calc_code_c(s->j, 1, 0, F);
+            s = &cc->subs[cc->n_subs];
+            s->symbol = 0;
+            s->ell    = 1;
+            s->j      = (uint8_t)(BIT_highbit32((uint32_t)F) - 1);
+            s->sigma  = 1;
+            s->code_c = s_calc_code_c(s->j, 1, 1, F);
+            cc->n_subs++;
+        }
+        return;
+    }
+
+    s_emit_subs(cc, info.M, info.ell_low,
+                info.ell_max, F, 1 << info.ell_max, -1);
+    s_emit_subs_rev(cc, info.H, info.ell_high,
+                    info.ell_max, F);
+}
+
+/* 空档位槽复位: subs 指向池尾游标, 其余清零 */
+MEM_STATIC void s_cache_reset(DhcTables *T, int lv)
+{
+    SubCache *cc = &T->cache[lv];
+    cc->subs   = &T->sub_cache[T->sub_cache_used];
+    cc->n_subs = 0;
+    cc->F      = 0;
+}
+
+/* ============================================================
+ * dhc_tables_init — 初始化所有精度共用的档位表
+ *
+ *  档位表: 等 KL 预算 (步距 ∝ sqrt(F)), 密度 t = DHC_QDENS_LOG2.
+ *  生成 = 逐区间发射: 区间 (2^s, 2^(s+1)] 发 2^(s-k) 个档,
+ *  步距 2^k, k = clamp((s + 2 - t) / 2, 0, s).
+ *  区间端点恒为档点 → 每个 L=2^b 精确命中, 顺手记录
+ *  n_levels_at_B[b] 与映射辅助表 lvl_base / lvl_kshift.
+ *
+ *  每次初始化都重新构建，后续块复用同一张表。
+ * ============================================================ */
+
+void dhc_tables_init(DhcTables *T)
+{
+    /* 调用者传入未初始化的 arena 空间，不能读取旧的 n_levels。 */
+    memset(T, 0, sizeof(*T));
+
+    const uint32_t L_MAX = 1u << DHC_B_MAX;
+
+
+    uint32_t freq = 0;
+    int      lv   = 1;
+
+    /* 起始状态: 先发单档 {freq=1}, 之后从区间 s=0 起逐区间推进.
+     * s 与 seg_left 的初值让首次 --seg_left==0 时进入 s=0. */
+    int      s        = -1;
+    uint32_t step     = 1;
+    int      seg_left = 1;
+
+    while (freq < L_MAX && lv < (int)DHC_N_LEVELS_MAX) {
+        /* (a) 定档频 */
+        freq += step;
+        T->level_freq[lv] = (uint16_t)freq;
+
+        /* (a') 2 的幂档点 → 记录截断数 + 映射辅助表.
+         * 区间端点 2^(s+1) 恒为档点, 此分支每区间末尾必命中. */
+        if ((freq & (freq - 1)) == 0) {
+            const int b = BIT_highbit32(freq);
+            T->lvl_base[b]      = (uint16_t)lv;
+            T->n_levels_at_B[b] = (uint16_t)(lv + 1);
+        }
+
+        /* (b) 建该档 Sub 缓存 (带池越界防御) */
+        if (T->sub_cache_used + DHC_MAX_SUBS_PER_SYM > DHC_SUB_CACHE_CAP) {
+            DHC_ERR(
+                "ERROR dhc_tables_init: sub_cache overflow "
+                "[lv=%d, used=%u, cap=%u]\n",
+                lv, T->sub_cache_used, (uint32_t)DHC_SUB_CACHE_CAP);
+            s_cache_reset(T, lv);
+        } else {
+            s_build_level_cache(T, lv);
+            T->sub_cache_used += T->cache[lv].n_subs;   /* 紧凑推进 */
+        }
+        lv++;
+
+        /* (c) 区间推进: k = clamp((s + 2 - t) / 2, 0, s) */
+        if (--seg_left == 0) {
+            s++;
+            int k = s + 2 - DHC_QDENS_LOG2;
+            k = (k > 0) ? (k >> 1) : 0;      /* 负数右移是 IB, 先钳 0 */
+            if (k > s) k = s;
+            T->lvl_kshift[s] = (uint8_t)k;
+            step     = 1u << k;
+            seg_left = 1 << (s - k);
+        }
+    }
+    T->n_levels = (uint16_t)lv;
+
+    if (freq != L_MAX) {
+        DHC_ERR(
+            "ERROR dhc_tables_init: level table did not converge to L_MAX "
+            "[freq=%u, L_MAX=%u, n_levels=%d]\n", freq, L_MAX, lv);
+    }
+}
+
+/* ============================================================
+ * 块级接口
+ * ============================================================ */
+
+void dhc_normalize_freq_quantized(
+    const uint8_t *block, const DhcTables *T, int B, int n_bytes,
+    uint16_t enc_bytes[256])
+{
+    uint32_t raw[256];
+    count_raw(block, n_bytes, raw);
+    normalize_levels(T, B, raw, n_bytes, enc_bytes);
+}
+
+/* L/2 < F < L 时，M = L - F，H = 2F - L。
+ * F < 3L/4 时两段都小于 L/2，二进制分解后宽度至多 L/4，
+ * 已满足最短前缀 2 位，直接复制缓存即可。
+ * 令 j = floor(log2 M)，则 B - j = ceil(-log2(1 - F/L))。
+ * M 段本来就满足宽度限制。H 段中宽度不小于 2^j 的模板
+ * 恰好覆盖 [0, floor(H/2^j) * 2^j)，统一按 sigma 递增展开。
+ * 同一排序桶内保留输入顺序，反序拼接这些区间可能产生零位自环。
+ * 拆分同时减小 j、增加 ell，实际补位数 B - j - ell 不变。 */
+static int s_append_dominant(Sub *out, int capacity, const SubCache *cc, int B, uint8_t symbol)
+{
+    const uint32_t L = 1u << B;
+    const int j = BIT_highbit32(L - cc->F);
+    const int width_count = (int)((2u * cc->F - L) >> j);
+    int count = 0;
+    for (int i = 0; i < cc->n_subs; ++i) {
+        const Sub s = cc->subs[i];
+        if (s.j + s.ell == B && s.j >= j) continue;
+        if (count >= capacity) return -1;
+        out[count] = s;
+        out[count++].symbol = symbol;
+    }
+    if (width_count > capacity - count) return -1;
+    for (int sigma = 0; sigma < width_count; ++sigma) {
+        s_fill_sub(&out[count], j, B - j, (uint32_t)sigma, cc->F);
+        out[count++].symbol = symbol;
+    }
+    return count;
+}
+
+int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
+                   Sub *all_subs, DhcSymbolTransform *transforms)
+{
+    if (B < DHC_B_MIN || B > DHC_B_MAX) return -1;
+    const uint32_t L  = 1u << B;
+    uint32_t total    = 0;
+    int      n_subs   = 0;
+    const int capacity = dhc_sub_limit(B);
+
+    for (int b = 0; b < 256; b++) {
+        if (enc_bytes[b] == 0) continue;
+
+        if (enc_bytes[b] >= T->n_levels_at_B[B]) return -1;
+        const SubCache *cc = &T->cache[enc_bytes[b]];
+        if (!cc->n_subs || cc->n_subs > capacity - n_subs) return -1;
+        if (transforms) {
+            int max_nbBits = B - BIT_highbit32(cc->F);
+            uint32_t threshold = cc->F << max_nbBits;
+            transforms[b].deltaNbBits =
+                ((uint32_t)max_nbBits << 16) - threshold;
+            int32_t dFS = (int32_t)total - (int32_t)cc->F;
+            transforms[b].deltaFindState = dFS;
+        }
+        total += cc->F;
+        if (total > L) return -1;
+
+        if (4u * cc->F >= 3u * L && cc->F < L) {
+            int count = s_append_dominant(all_subs + n_subs, capacity - n_subs,
+                                          cc, B, (uint8_t)b);
+            if (count < 0) return -1;
+            n_subs += count;
+            continue;
+        }
+
+        for (uint32_t i = 0; i < cc->n_subs; i++) {
+            all_subs[n_subs + i] = cc->subs[i];
+            all_subs[n_subs + i].symbol = (uint8_t)b;
+        }
+        n_subs += (int)cc->n_subs;
+    }
+
+    if (total != L) {
+        DHC_ERR(
+            "ERROR dhc_build_subs: freq sum=%u != L=%u (B=%d)\n",
+            total, L, B);
+        return -1;
+    }
+
+    return n_subs;
+}

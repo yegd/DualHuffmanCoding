@@ -1,0 +1,177 @@
+{
+  "author": "叶国栋",
+  "affiliation": "开源软件与实时系统教育部工程研究中心",
+  "license": "MIT",
+  "exe_sha256": "bce1cdfa11c6194622f01e4e7a00b3b81d73bac0617a8f2711fe951d4abbf1e8",
+  "block_bytes": 4096,
+  "files": {
+    "dickens": {
+      "input_bytes": 10192446,
+      "multi_bytes": 10192446,
+      "multi_blocks": 2489,
+      "counts": [
+        0,
+        10192446,
+        0,
+        0,
+        0
+      ],
+      "sha256": "b24c37886142e11d0ee687db6ab06f936207aa7f2ea1fd1d9a36763c7a507e6a"
+    },
+    "mozilla": {
+      "input_bytes": 51220480,
+      "multi_bytes": 47452160,
+      "multi_blocks": 11585,
+      "counts": [
+        0,
+        45844364,
+        37024,
+        48424,
+        347119
+      ],
+      "sha256": "657fc3764b0c75ac9de9623125705831ebbfbe08fed248df73bc2dc66e2a963b"
+    },
+    "mr": {
+      "input_bytes": 9970564,
+      "multi_bytes": 9921412,
+      "multi_blocks": 2423,
+      "counts": [
+        0,
+        9495687,
+        15487,
+        12377,
+        89405
+      ],
+      "sha256": "68637ed52e3e4860174ed2dc0840ac77d5f1a60abbcb13770d5754e3774d53e6"
+    },
+    "nci": {
+      "input_bytes": 33553445,
+      "multi_bytes": 33553445,
+      "multi_blocks": 8192,
+      "counts": [
+        0,
+        33537340,
+        783,
+        289,
+        3418
+      ],
+      "sha256": "fc63a31770947b8c2062d3b19ca94c00485a232bb91b502021948fee983e1635"
+    },
+    "ooffice": {
+      "input_bytes": 6152192,
+      "multi_bytes": 6139904,
+      "multi_blocks": 1499,
+      "counts": [
+        0,
+        6117043,
+        1157,
+        317,
+        4899
+      ],
+      "sha256": "e7ee013880d34dd5208283d0d3d91b07f442e067454276095ded14f322a656eb"
+    },
+    "osdb": {
+      "input_bytes": 10085684,
+      "multi_bytes": 10085684,
+      "multi_blocks": 2463,
+      "counts": [
+        0,
+        10085684,
+        0,
+        0,
+        0
+      ],
+      "sha256": "60f027179302ca3ad87c58ac90b6be72ec23588aaa7a3b7fe8ecc0f11def3fa3"
+    },
+    "reymont": {
+      "input_bytes": 6627202,
+      "multi_bytes": 6598530,
+      "multi_blocks": 1611,
+      "counts": [
+        0,
+        6598530,
+        0,
+        0,
+        0
+      ],
+      "sha256": "0eac0114a3dfe6e2ee1f345a0f79d653cb26c3bc9f0ed79238af4933422b7578"
+    },
+    "samba": {
+      "input_bytes": 21606400,
+      "multi_bytes": 20463616,
+      "multi_blocks": 4996,
+      "counts": [
+        0,
+        20376131,
+        1322,
+        259,
+        21016
+      ],
+      "sha256": "93ba07bc44d8267789c1d911992f40b089ffa2140b4a160fac11ccae9a40e7b2"
+    },
+    "sao": {
+      "input_bytes": 7251944,
+      "multi_bytes": 7251944,
+      "multi_blocks": 1771,
+      "counts": [
+        0,
+        7251944,
+        0,
+        0,
+        0
+      ],
+      "sha256": "c2d0ea2cc59d4c21b7fe43a71499342a00cbe530a1d5548770e91ecd6214adcc"
+    },
+    "webster": {
+      "input_bytes": 41458703,
+      "multi_bytes": 41458703,
+      "multi_blocks": 10122,
+      "counts": [
+        0,
+        41458703,
+        0,
+        0,
+        0
+      ],
+      "sha256": "6a68f69b26daf09f9dd84f7470368553194a0b294fcfa80f1604efb11143a383"
+    },
+    "xml": {
+      "input_bytes": 5345280,
+      "multi_bytes": 5341184,
+      "multi_blocks": 1304,
+      "counts": [
+        0,
+        5341184,
+        0,
+        0,
+        0
+      ],
+      "sha256": "0e82e54e695c1938e4193448022543845b33020c8be6bf3bf3ead2224903e08c"
+    },
+    "x-ray": {
+      "input_bytes": 8474240,
+      "multi_bytes": 8474240,
+      "multi_blocks": 2069,
+      "counts": [
+        0,
+        8474240,
+        0,
+        0,
+        0
+      ],
+      "sha256": "7de9fce1405dc44ae5e6813ed21cd5751e761bd4265655a005d39b9685d1c9ad"
+    }
+  },
+  "counts": [
+    0,
+    204773296,
+    55773,
+    61666,
+    465857
+  ],
+  "multi_bytes": 206933268,
+  "multi_blocks": 50524,
+  "lookups": 205356592,
+  "symbols_per_lookup": 1.0076777472037517,
+  "multi_output_fraction": 0.0028404055322460747
+}

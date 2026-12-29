@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: MIT */
+/**
+ * @file dhc_common.h
+ * @brief 编解码共享的内部常量、子信道和每个文件独有的工作区。
+ * @author 叶国栋
+ * @par 单位
+ * 开源软件与实时系统教育部工程研究中心
+ */
+#ifndef DHC_COMMON_H
+#define DHC_COMMON_H
+
+#include "dhc_arena.h"
+#include "dhc_limits.h"
+
+/* ===================================================================
+ * 公共宏 & 常量
+ * =================================================================== */
+#define DHC_QDENS_LOG2            2  /* 量化档位密度，影响码流兼容性 */
+#define DHC_MAIN_BITS             11 /* 解码主表索引位数 */
+#define DHC_K_CUT                 8  /* 构树时的深层折叠阈值 */
+#define DHC_M_QBITS               4  /* 排序桶的键宽 */
+#define DHC_MAX_SYMBOLS           256
+
+/* 非幂次 F = 2^s + r。M = 2^s - r，H = 2r，两段的置位数之和
+ * 为 s + 1 - ctz(r)。档位步长为 2^floor(s/2)，故模板最多
+ * ceil(s/2) + 1 项。幂次档最多两项。只有一个符号可能额外展开，
+ * L - F 至少为最后一档的步长，H / 2^j 最多为 2^(B-floor((B-1)/2))-2。 */
+_Static_assert(DHC_QDENS_LOG2 == 2 && DHC_B_MAX <= 15, "recheck level and split bounds");
+#define DHC_MAX_SUBS_PER_SYM      (1 + DHC_B_MAX / 2)
+#define DHC_MAX_EXPANSION         ((1 << (DHC_B_MAX - (DHC_B_MAX - 1) / 2)) - 2)
+#define DHC_MAX_TOTAL_SUBS        (DHC_MAX_SYMBOLS * DHC_MAX_SUBS_PER_SYM + DHC_MAX_EXPANSION)
+_Static_assert(2 * DHC_MAX_TOTAL_SUBS <= UINT16_MAX, "tree node ids must fit");
+
+/* 每个子信道至少覆盖一个状态，所有子信道的状态数之和为 2^B。
+ * 取状态数与模板推导上界的较小者。调用处已校验 B。 */
+static inline int dhc_sub_limit(int B)
+{
+    const int states = 1 << B;
+    return states < DHC_MAX_TOTAL_SUBS ? states : DHC_MAX_TOTAL_SUBS;
+}
+
+/* 量化档位与子信道模板的容量上界。 */
+#define DHC_N_LEVELS_MAX   ((257 << ((DHC_QDENS_LOG2 + 1) >> 1)) + 8)
+#define DHC_SUB_CACHE_CAP  (DHC_N_LEVELS_MAX * DHC_MAX_SUBS_PER_SYM)
+
+/* 每个子信道覆盖 2^j 个状态，对应树中一个深 B - j 的前缀。
+ * sigma 与 ell 描述符号侧变换，不能把状态前缀长度当作实际补读位数。 */
+typedef struct {
+    uint16_t sigma;       /* 符号侧前缀 */
+    uint16_t code_c;      /* 构树前为排序键，构树后为状态前缀 */
+    uint8_t  symbol;      /* 原始符号 */
+    uint8_t  ell;         /* 符号侧前缀位数 */
+    uint8_t  j;           /* 覆盖的状态数的二进制对数 */
+    uint8_t  deep;        /* 该折叠子树中最深叶子的深度 */
+} Sub;
+
+typedef struct {
+    Sub     *subs;        /* 指向 DhcTables.sub_cache 内的紧凑段 */
+    uint16_t n_subs;      /* 当前档位的子信道数 */
+    uint16_t F;           /* 当前档位对应的总频率 */
+} SubCache;
+
+typedef struct {
+    uint32_t sub_cache_used;                      /* 池实际用量 (实测用) */
+    uint16_t n_levels;                            /* 有效档位数 */
+    uint16_t n_levels_at_B[DHC_B_MAX + 1];
+    uint16_t level_freq[DHC_N_LEVELS_MAX];        /* level → 代表频率 */
+    uint16_t lvl_base  [DHC_B_MAX + 1];
+    uint8_t  lvl_kshift[DHC_B_MAX + 1];
+    SubCache cache[DHC_N_LEVELS_MAX];             /* level → Sub 模板 */
+    Sub      sub_cache[DHC_SUB_CACHE_CAP];        /* 紧凑 Sub 池 */
+} DhcTables;
+
+/* 单次操作私有。ar 按值借给每个块，all_subs 仅在处理当前块期间有效。 */
+typedef struct {
+    int        B;          /* 当前文件的状态位宽 */
+    int        n_subs;     /* 当前块的有效子信道数 */
+    DhcArena   ar;         /* 持有整个文件的工作区 */
+    DhcTables *dhc_cache;  /* 文件内各块共享的量化表 */
+    Sub       *all_subs;   /* 仅在当前块建表和编码或解码时使用 */
+} DhcCtx;
+
+#endif

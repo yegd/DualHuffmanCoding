@@ -1,0 +1,73 @@
+<!--
+作者：叶国栋
+单位：开源软件与实时系统教育部工程研究中心
+SPDX-License-Identifier: MIT
+-->
+
+# DHC C API
+
+[Public header](../include/dhc.h) · [Build and link](INSTALL.md) · [Examples](EXAMPLES.md)
+
+The public surface is one header, `<dhc.h>`, and the `dhc::dhc` CMake target. C++ callers can include the header directly. The API exposes synchronous file operations. Internal arenas, block functions and `FILE *` stream helpers are private.
+
+## File operations
+
+```c
+DhcStatus dhc_compress_file(const char *input_path, const char *output_path,
+                            DhcStats *stats);
+DhcStatus dhc_decompress_file(const char *input_path, const char *output_path,
+                              DhcStats *stats);
+const char *dhc_error_string(DhcStatus status);
+```
+
+- Both paths must be nonempty NUL-terminated strings valid for the duration of the call. They follow the C runtime's narrow-string conventions. Use different regular files. Both operations require a seekable input. Compression accepts empty files.
+- A private temporary file is created under the destination directory. On success it replaces the destination after closing both streams. On POSIX the new file has mode 0600 or stricter. On Windows with ACL support, only the current user is explicitly granted access. Existing sharing permissions and file identity are not preserved. Failure leaves an existing destination intact. The library attempts to clean up temporary files. This is not a crash-durability guarantee.
+- Use a trusted output directory. Coordinate writes to the same path. Calls using distinct files have separate codec state. Each nonempty operation allocates its own workspace and, for multiple blocks, a separate index. A single block uses synchronous I/O, as do 4 KiB pages and archives with an average decoded block size below 4 KiB.
+- Compression writes v0 with CRC32C. Decompression checks output length and verifies CRC32C when the file declares it. An absent CRC field gives no checksum guarantee. Limit output storage and memory when processing external data.
+- `stats` can be `NULL`. Any supplied structure belongs to the caller. Fields are zeroed on failure. Use distinct structures if both directions' statistics are needed. No library object needs to be freed.
+- `dhc_error_string` returns a static English message. It also accepts unknown status values and returns `"Unknown DHC status"`.
+
+| `DhcStats` field | Meaning |
+| --- | --- |
+| `input_bytes`, `output_bytes` | Bytes read and produced in this direction, including the consumed or generated file header |
+| `block_count` | Block count, zero for an empty file |
+| `precision_bits`, `block_log2` | File parameters B and log₂ of the maximum uncompressed block length |
+| `codec_seconds` | Sum of elapsed seconds inside block processing, excluding I/O and CRC computation |
+
+## Status codes
+
+| Return | Interpretation |
+| --- | --- |
+| `DHC_OK` | The destination has been committed |
+| `DHC_INVALID_ARGUMENT` | A path pointer is NULL, a path is empty, or the paths name the same file |
+| `DHC_IO_ERROR` | The input cannot be opened, the destination is unavailable, or a file operation failed |
+| `DHC_RESOURCE_ERROR` | Insufficient workspace, memory or worker resources |
+| `DHC_INVALID_FORMAT` | Invalid, truncated or unsupported input |
+| `DHC_CHECKSUM_MISMATCH` | Computed CRC32C differs from the stored one |
+| `DHC_SIZE_LIMIT` | The input exceeds the writer limit (32 GiB for 4 KiB pages, 1 TiB otherwise) or the file has more than 8,388,608 blocks |
+| `DHC_ENCODE_ERROR` | A valid block or file header could not be generated |
+
+An input path of `NULL` or `""` returns `DHC_INVALID_ARGUMENT`. A nonempty input path naming a nonexistent file returns `DHC_IO_ERROR`. Compare the named constants rather than parsing messages.
+
+## Memory
+
+The library allocates one arena per nonempty operation. It holds the level cache, one or two pairs of I/O buffers and temporary codec storage. Each buffer includes up to 63 bytes for alignment. The encoder checks the worst-case size of each of its four streams, including the final state, stop bit and full-word writes. When two streams fit in the payload buffer, the first stays in place and the second moves next to it after encoding. The others reuse the temporary model storage. Decompression reserves the larger of the tree and table work areas.
+
+With 4 KiB pages and B = 10, the encoder uses synchronous I/O and requests 81,348 arena bytes for a full page, including one pair of buffers. Multiple pages add four bytes each for the in-memory index. The packed index uses 13 bits per page on disk. Each subchannel covers at least one state, so both the state count and the maximum expansion of the symbol templates bound the number of subchannels.
+
+With 128 KiB blocks and B = 14, the tested double-buffered encoder requests 717,708 arena bytes. Decoding the same writer's archives needs less than 675 KiB for the arena. Single-block calls use smaller allocations based on actual lengths. Empty files need no arena. For multiple blocks add four bytes per block for the index, up to 32 MiB. Index bit packing uses a fixed 4 KiB stack buffer in batches of 1,024 entries.
+
+The [capacity calculation](../src/lib/core/dhc_workspace.h) deducts the index, cache, scratch and one input/output pair from the budget before enabling a second pair. If only one pair fits, the codec switches to synchronous I/O. If that cannot fit, it returns `DHC_RESOURCE_ERROR`. The default ceiling is 1,569 MiB per call, derived from the maximum v0 block (512 MiB), twice that size for compressed input, the largest index and 1 MiB for tables, headers and alignment. The library requests only the computed working size. The decoder uses the archive's parameters independently of the encoder build.
+
+Set `-DDHC_MEMORY_LIMIT_MIB=1` for a 1 MiB budget on default blocks. For a 64 MiB block at B = 14, the encoder needs about 184.07 MiB with one buffer pair or 312.08 MiB with two, plus the index. A 185 MiB budget permits synchronous encoding of these blocks. The budget excludes paths, stdio, thread stacks and allocator overhead. Choose a limit for the expected input and concurrency. The optional `DHC_PROB_MAX_MIB` separately restricts the CLI's synthetic input size. See [large-block tests](../tests/check_large_blocks.py).
+
+## Versions
+
+```c
+const char *dhc_version_string(void);
+unsigned dhc_version_number(void);
+```
+
+The linked library provides a static version string and a number computed as `10000 × major + 100 × minor + patch`. The header defines `DHC_VERSION_MAJOR`, `DHC_VERSION_MINOR`, `DHC_VERSION_PATCH` and `DHC_VERSION_NUMBER`. For 0.0.0 the numeric value is 0. The independent constant `DHC_FORMAT_VERSION` is 0. The reader rejects unknown format numbers before processing the block index. Default parameters are `DHC_DEFAULT_B = 14` and `DHC_DEFAULT_BLOCK_LOG2 = 17`.
+
+[Compatibility vectors](../tests/vectors/README.md) cover valid and damaged archives. Two MULTI cases pin the encoded bytes at both B = 10 and B = 14.

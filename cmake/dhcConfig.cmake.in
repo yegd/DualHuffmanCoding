@@ -1,0 +1,10 @@
+# 作者：叶国栋
+# 单位：开源软件与实时系统教育部工程研究中心
+# SPDX-License-Identifier: MIT
+
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+include("${CMAKE_CURRENT_LIST_DIR}/dhcTargets.cmake")
+check_required_components(dhc)

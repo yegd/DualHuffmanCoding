@@ -1,0 +1,396 @@
+/* SPDX-License-Identifier: MIT */
+/**
+ * @file dhc_encode_engine.c
+ * @brief 将不等深状态前缀展开到编码状态表，按四条流逆序编码。
+ * @author 叶国栋
+ * @par 单位
+ * 开源软件与实时系统教育部工程研究中心
+ *
+ * 编码专用状态 (DhcEncCtx) 隐藏在本文件内, 从 arena 分配。
+ * 包含: 编码建表 (符号变换表和状态表) /
+ *       4 流编码。
+ *
+ * 内存策略:
+ *   全部临时内存来自 arena, 零 malloc/free。
+ *   DhcArena 按值传递 → 函数内 bump 出的空间在返回时自动"归还"
+ *   (调用方 arena 游标不受影响), 天然实现作用域级生命周期。
+ */
+
+#include <stdio.h>
+#include <string.h>
+#include <limits.h>
+#include <stdalign.h>
+
+#include "dhc.h"
+#include "dhc_encode_engine.h"
+#include "dhc_model.h"
+#include "dhc_tree.h"
+#include "dhc_subchannel.h"   /* DHC_MAX_SUBS_PER_SYM */
+#include "dhc_block_format.h"
+#include "dhc_limits.h"
+#include "dhc_profile.h"
+#include "dhc_util.h"
+#include <zstd/bitstream.h>
+#ifdef DHC_ENABLE_X86_OPT
+#include <immintrin.h>
+#endif
+
+typedef struct {
+    DhcSymbolTransform symbolTT_fse[256];
+    uint16_t    *stateTable_fse;            /* 按 B 从 arena 分配, N = 1<<B */
+} DhcEncCtx;
+
+_Static_assert(DHC_NB_STREAMS == 4 && DHC_B_MAX < 16,
+               "recheck the two-stream output bound");
+/* 包括每路的终态、结束位和快速刷新时写入的完整机器字。 */
+static inline size_t stream_capacity(size_t max_len, unsigned B)
+{
+    size_t bits = (max_len + 1) * B + 1;
+    size_t bound = (bits + 7) / 8 + sizeof(size_t) + 1;
+    /* 段间步长取整到缓存行。 */
+    return (bound + DHC_BUFFER_ALIGNMENT - 1) & ~(size_t)(DHC_BUFFER_ALIGNMENT - 1);
+}
+
+size_t dhc_encode_scratch(int B, uint32_t src_size)
+{
+    if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
+    size_t live = DHC_ARENA_BYTES(sizeof(DhcEncCtx), alignof(DhcEncCtx)) +
+                  DHC_ARENA_BYTES(sizeof(uint16_t) << B, alignof(uint16_t));
+    size_t tree = DHC_ARENA_BYTES(sizeof(Sub) * dhc_sub_limit(B), alignof(Sub)) + dhc_tree_scratch(B);
+    size_t len = ((size_t)src_size + 3) / 4;
+    size_t stride = stream_capacity(len, (unsigned)B);
+    /* 文件层为有效载荷至少保留 src_size 字节。足以暂存前两路时，
+     * 只有后两路占用临时空间。小块还可复用更大的构树空间。 */
+    size_t streams = DHC_ARENA_BYTES((2 * stride <= src_size ? 2 : 4) * stride,
+                                     DHC_BUFFER_ALIGNMENT);
+    return live + (tree > streams ? tree : streams);
+}
+
+/* ===================================================================
+ * dhc_build_enc_tables
+ * =================================================================== */
+MEM_STATIC int dhc_build_enc_tables(DhcEncCtx *ectx, const DhcCtx *ctx, int B)
+{
+    const int  n_subs   = ctx->n_subs;
+    const Sub * restrict all_subs = ctx->all_subs;
+    uint16_t  * restrict tab = ectx->stateTable_fse;
+    const DhcSymbolTransform * restrict stt = ectx->symbolTT_fse;
+
+    for (int i = 0; i < n_subs; i++) {
+        const Sub s = all_subs[i];
+        const uint32_t n_uniq = 1u << s.j;
+        const uint16_t sigma  = (uint16_t)((s.sigma  + (1ULL << s.ell)) << s.j);
+        const uint16_t state  = (uint16_t)((s.code_c << s.j) + (1ULL << B));
+        /* 先算完整偏移。deltaFindState 允许为负，sigma 单独可能超过表长。 */
+        const int32_t offset = (int32_t)sigma + stt[s.symbol].deltaFindState;
+        uint16_t * restrict dst = tab + offset;
+
+        for (uint32_t j = 0; j < n_uniq; j++)
+            dst[j] = (uint16_t)(state + j);
+    }
+
+    return 0;
+}
+
+/* ===================================================================
+ * dhc_skipzero: 编码起始阶段跳过前导零
+ * -------------------------------------------------------------------
+ * 在压缩最开始的预热阶段被循环调用 (每流各自), 直到写入首个 1 为止:
+ *   return 1 -> 当前有效位仍全为 0, 继续跳零
+ *   return 0 -> 撞到首个有效 1, 前导零阶段结束, 转入正常写入
+ * 跳零流的 flush 由本函数内部负责 (else 分支的整字节 flush)。
+ * =================================================================== */
+MEM_STATIC int dhc_skipzero(BIT_CStream_t* bitC)
+{
+    unsigned const ctz = ctz_u64(bitC->bitContainer);   /* 全零安全, 返回 64 */
+    if (ctz >= bitC->bitPos) {
+        /* 有效区间 [0, bitPos) 全为 0: 清零而非右移,
+         * 否则 return 1 后下一批 bits |= (...)<<0 会与高位垃圾做或运算而污染 */
+        bitC->bitContainer = 0;
+        bitC->bitPos = 0;
+        return 1;
+    } else {
+        /* 低 ctz 位是前导零, 砍掉; 第 ctz 位是首个有效 1 */
+        bitC->bitContainer >>= ctz;      /* ctz < bitPos <= 63, 移位安全 */
+        bitC->bitPos       -= ctz;
+        if (bitC->bitPos >= 8) {
+            BIT_flushBitsFast(bitC);         /* 刷整字节, 尾部残留留给 closeCStream */
+        }
+        return 0;
+    }
+}
+
+/* ===================================================================
+ * 编码内部宏 (热路径)
+ * =================================================================== */
+#ifdef DHC_ENABLE_X86_OPT
+#define DHC_APPEND(n, nb) BIT_addBitsFast(&bc##n, _bzhi_u32(st##n, nb), nb)
+#define DHC_NEXT(st, nb, tr) stab[((st) >> (nb)) + (uint32_t)(tr).deltaFindState]
+#else
+#if defined(__aarch64__) || defined(_M_ARM64)
+/* 复用查表所需的高位，异或消去它们。nb 为零时同样得到零。 */
+#define DHC_APPEND(n, nb) BIT_addBitsFast(&bc##n, st##n ^ ((st##n >> (nb)) << (nb)), nb)
+#else
+#define DHC_APPEND(n, nb) BIT_addBitsFast(&bc##n, st##n & ((1u << (nb)) - 1u), nb)
+#endif
+#define DHC_NEXT(st, nb, tr) stab[(int32_t)((st) >> (nb)) + (tr).deltaFindState]
+#endif
+
+/* 先写状态低 nb 位，再用其余高位查编码表。deltaFindState 可能为负，
+ * 优化路径的无符号加法按 2^32 取模，最终下标与通用路径一致。 */
+#define DHC_ENC_SYMBOL(n, sym) do {                                          \
+    const DhcSymbolTransform tr = tt[(sym)];                                 \
+    const uint32_t nb = ((uint32_t)st##n + tr.deltaNbBits) >> 16;            \
+    DHC_APPEND(n, nb);                                                       \
+    st##n = DHC_NEXT(st##n, nb, tr);                                        \
+} while (0)
+#define DHC_ENC(n, ii) DHC_ENC_SYMBOL(n, base##n[ii])
+
+/* 四路缓冲分别刷新整字节，调用前由编码器保证缓冲空间。 */
+#define DHC_FLUSH(n)                                                          \
+    do {                                                                      \
+        BIT_flushBitsFast(&bc##n);                                                \
+    } while (0)
+
+/* 跳零门控: 标记为真调 dhc_skipzero (内部管 flush), 否则正常 flush。
+ * dhc_skipzero 返回值直接赋回标记 (1=继续跳, 0=撞 1 结束)。 */
+#define DHC_SKIP_OR_FLUSH(n)                                                  \
+    do {                                                                      \
+        if (skip##n) skip##n = dhc_skipzero(&bc##n);                          \
+        else         BIT_flushBitsFast(&bc##n);                                   \
+    } while (0)
+
+/* 预热时每两步刷新。主循环在 4*B + 7 < 64 时每四步刷新一次。 */
+#define DHC_B_FITS(B) (3 * (B) + 7 <= (int)(sizeof(size_t) * 8))
+
+/* 直接写入时，第 0 路已就位，第 1 路前移可能重叠。
+ * 其余码流都在独立的临时缓冲区。 */
+MEM_STATIC void dhc_store_stream(uint8_t *dst, const char *src, size_t size,
+                                 int stream, int direct)
+{
+    if (direct && stream == 0) return;
+    if (direct && stream == 1)
+        memmove(dst, src, size);
+    else
+        memcpy(dst, src, size);
+}
+
+/* ===================================================================
+ * 4 流并行编码
+ * =================================================================== */
+MEM_STATIC int dhc_encode_phase(DhcArena ar, DhcEncCtx *ectx,
+                            const uint8_t *src, int src_size, int B,
+                            uint8_t *payload, int payload_cap,
+                            uint32_t *stream_sizes)
+{
+#if DHC_NB_STREAMS != 4
+#error "dhc_encode_phase is hard-unrolled for exactly 4 streams"
+#endif
+    if (payload_cap < 0 || src_size <= 0 || src_size > INT_MAX - 3) return -1;
+    if (!DHC_B_FITS(B))      return -1;
+
+    /* ---- 冷路径: 段划分 ---- */
+    int seg_size = (src_size + 3) / 4;
+    int seg_starts[5];
+    for (int s = 0; s < 4; s++) {
+        int start = s * seg_size;
+        seg_starts[s] = (start > src_size) ? src_size : start;
+    }
+    seg_starts[4] = src_size;
+
+    const int len0 = seg_starts[1] - seg_starts[0];
+    const int len1 = seg_starts[2] - seg_starts[1];
+    const int len2 = seg_starts[3] - seg_starts[2];
+    const int len3 = seg_starts[4] - seg_starts[3];
+    const int max_len = len0;      /* 本划分下 len0 恒为最大 */
+    const int min_len = len3;      /* len3 恒为最小 */
+
+    /* 每符号最多写 B 位，末尾还有 B 位状态和 1 位结束标记。
+     * 快速刷新会写完整机器字，关闭时还要留出一字节余量。
+     * 工作区与调用者提供的最终输出容量分别校验，热循环无需分支。 */
+    size_t per_stream_cap = stream_capacity((size_t)max_len, (unsigned)B);
+
+    /* 必须在写入第一个机器字前核对完整上界。前两路可以借用最终输出，
+     * 第一路就地保留，第二路关闭后前移。其余两路始终独立于输出。 */
+    const int direct = 2 * per_stream_cap <= (size_t)payload_cap;
+    uint8_t *tmp_buf = (uint8_t*)dhc_arena_alloc_aligned(
+        &ar, per_stream_cap * (direct ? 2 : 4), DHC_BUFFER_ALIGNMENT);
+    if (!tmp_buf) {
+        DHC_ERR("arena OOM for tmp_buf (stride=%zu)\n", per_stream_cap);
+        return -1;
+    }
+    uint8_t *first = direct ? payload : tmp_buf;
+    uint8_t *last = direct ? tmp_buf : tmp_buf + 2 * per_stream_cap;
+
+    /* ---- 空流也初始化 (代价可忽略), 换热路径无分支; 收尾时跳过 ---- */
+    BIT_CStream_t bc0, bc1, bc2, bc3;
+    if (BIT_initCStream(&bc0, first, per_stream_cap) != 0 ||
+        BIT_initCStream(&bc1, first + per_stream_cap, per_stream_cap) != 0 ||
+        BIT_initCStream(&bc2, last, per_stream_cap) != 0 ||
+        BIT_initCStream(&bc3, last + per_stream_cap, per_stream_cap) != 0)
+        return -1;
+
+    /* ---- Tier 0: 每符号只读 ---- */
+    const uint8_t *base0 = src + seg_starts[0];
+    const uint8_t *base1 = src + seg_starts[1];
+    const uint8_t *base2 = src + seg_starts[2];
+    const uint8_t *base3 = src + seg_starts[3];
+    const DhcSymbolTransform *tt   = ectx->symbolTT_fse;
+    const uint16_t     *stab = ectx->stateTable_fse;
+    const uint16_t      msb  = (uint16_t)(1u << B);
+
+    /* ---- Tier 1: 每符号 RMW 热值, 提升为标量 ---- */
+#ifdef DHC_ENABLE_X86_OPT
+    uint32_t st0 = msb, st1 = msb, st2 = msb, st3 = msb;
+#else
+    uint16_t st0 = msb, st1 = msb, st2 = msb, st3 = msb;
+#endif
+
+    #define ENC_SAFE(n, ii)  do { if ((ii) < len##n) DHC_ENC(n, ii); } while (0)
+    #define ENC_ALL_SAFE(ii) do { ENC_SAFE(0,ii); ENC_SAFE(1,ii);            \
+                                  ENC_SAFE(2,ii); ENC_SAFE(3,ii); } while (0)
+    #define ENC_ALL_FAST(ii) do { DHC_ENC(0,ii); DHC_ENC(1,ii);              \
+                                  DHC_ENC(2,ii); DHC_ENC(3,ii); } while (0)
+    #define FLUSH_ALL() do { DHC_FLUSH(0); DHC_FLUSH(1);                     \
+                             DHC_FLUSH(2); DHC_FLUSH(3); } while (0)
+    #define SKIP_OR_FLUSH_ALL() do { DHC_SKIP_OR_FLUSH(0); DHC_SKIP_OR_FLUSH(1); \
+                                     DHC_SKIP_OR_FLUSH(2); DHC_SKIP_OR_FLUSH(3); } while (0)
+
+    /* 每流独立跳零标记: 空流 (len==0) 直接标记为已完成, 不参与跳零 */
+    int skip0 = (len0 > 0), skip1 = (len1 > 0),
+        skip2 = (len2 > 0), skip3 = (len3 > 0);
+
+    int i = (max_len - 1) | 3;
+
+    /* ---- 预热阶段: 尾部对齐区, 带长度判断 ---- */
+    for (; i >= min_len; i -= 4) {
+        ENC_ALL_SAFE(i);   ENC_ALL_SAFE(i-1);
+        SKIP_OR_FLUSH_ALL();
+        ENC_ALL_SAFE(i-2); ENC_ALL_SAFE(i-3);
+        SKIP_OR_FLUSH_ALL();
+    }
+
+    /* ---- 预热阶段: 核心区 (若仍有流在跳零), 带跳零门控 ---- */
+    for (; i > 0 && (skip0 | skip1 | skip2 | skip3); i -= 4) {
+        ENC_ALL_FAST(i);   ENC_ALL_FAST(i-1);
+        SKIP_OR_FLUSH_ALL();
+        ENC_ALL_FAST(i-2); ENC_ALL_FAST(i-3);
+        SKIP_OR_FLUSH_ALL();
+    }
+
+    /* 预热后四路均有四个可读符号。小端读入后从高字节到低字节
+     * 处理，与通用路径逆序访问相同。每路每次最多写入 4*B 位。 */
+    if (4 * B + 7 < 64) {
+        #define DHC_WORD(n) MEM_readLE32(base##n + j - 3)
+        #define DHC_BYTE(n, shift) DHC_ENC_SYMBOL(n, (uint8_t)(bytes##n >> (shift)))
+        for (int j = i; j > 0; j -= 4) {
+            uint32_t bytes0 = DHC_WORD(0); DHC_BYTE(0, 24);
+            uint32_t bytes1 = DHC_WORD(1); DHC_BYTE(1, 24);
+            uint32_t bytes2 = DHC_WORD(2); DHC_BYTE(2, 24);
+            uint32_t bytes3 = DHC_WORD(3); DHC_BYTE(3, 24);
+            DHC_BYTE(0, 16); DHC_BYTE(1, 16); DHC_BYTE(2, 16); DHC_BYTE(3, 16);
+            DHC_BYTE(0,  8); DHC_BYTE(1,  8); DHC_BYTE(2,  8); DHC_BYTE(3,  8);
+            DHC_BYTE(0,  0); DHC_FLUSH(0);
+            DHC_BYTE(1,  0); DHC_FLUSH(1);
+            DHC_BYTE(2,  0); DHC_FLUSH(2);
+            DHC_BYTE(3,  0); DHC_FLUSH(3);
+        }
+        #undef DHC_BYTE
+        #undef DHC_WORD
+    } else {
+        for (; i > 0; i -= 4) {
+            ENC_ALL_FAST(i);   ENC_ALL_FAST(i-1);
+            FLUSH_ALL();
+            ENC_ALL_FAST(i-2); ENC_ALL_FAST(i-3);
+            FLUSH_ALL();
+        }
+    }
+
+    #undef ENC_SAFE
+    #undef ENC_ALL_SAFE
+    #undef ENC_ALL_FAST
+    #undef FLUSH_ALL
+    #undef SKIP_OR_FLUSH_ALL
+
+    /* 写入每路终态的低 B 位，关闭位流，再按原文分段顺序拼接。 */
+    int total_written = 0;
+    #define DHC_CLOSE(n)                                                      \
+        do {                                                                  \
+            if (len##n > 0) {                                                 \
+                BIT_addBits(&bc##n, st##n, B);                                \
+                size_t _cs = BIT_closeCStream(&bc##n);                        \
+                if (!_cs || _cs > (size_t)(payload_cap - total_written)) return -1; \
+                stream_sizes[n] = (uint32_t)_cs;                              \
+                dhc_store_stream(payload + total_written, bc##n.startPtr,     \
+                                 _cs, n, direct);                             \
+                total_written += (int)_cs;                                    \
+            } else stream_sizes[n] = 0;                                       \
+        } while (0)
+
+    DHC_CLOSE(0); DHC_CLOSE(1); DHC_CLOSE(2); DHC_CLOSE(3);
+    #undef DHC_CLOSE
+
+    return total_written;
+}
+
+/* ===================================================================
+ * dhc_encode_ans_block — 对外唯一入口
+ * -------------------------------------------------------------------
+ * dhc_build_model → 建编码表 → 4 流编码, 流信息回填到 *r。
+ * 返回写入 payload 的总字节数, < 0 表示失败。
+ *
+ * 内存: 本函数及下游全部从 ar (按值副本) bump 分配,
+ *       返回后自动归还, 调用方无需任何清理。
+ * =================================================================== */
+int dhc_encode_ans_block(DhcArena ar,
+                         const uint8_t *src, int src_size, DhcCtx* ctx,
+                         const uint16_t *enc_freq_bytes,
+                         uint8_t *payload, int payload_cap,
+                         DhcCoreResult *r)
+{
+    if (!ctx || !src || !enc_freq_bytes || !payload || !r) return -1;
+    int B = ctx->B;
+    if (B < DHC_B_MIN || B > DHC_B_MAX) return -1;
+
+    DHC_PROFILE_TIME(tB);
+
+    DhcEncCtx *ectx = (DhcEncCtx*)dhc_arena_alloc_aligned(
+                &ar, sizeof(DhcEncCtx), alignof(DhcEncCtx));
+    if (!ectx) return -1;
+    memset(ectx, 0, sizeof(DhcEncCtx));
+
+    /* 按 B 分配 stateTable */
+    uint32_t N = 1u << B;
+    ectx->stateTable_fse = (uint16_t*)dhc_arena_alloc_aligned(
+                &ar, sizeof(uint16_t) * N, alignof(uint16_t));
+    if (!ectx->stateTable_fse) return -1;
+    memset(ectx->stateTable_fse, 0, sizeof(uint16_t) * (1ULL << B));
+
+    /* 编码表生成后不再读取子信道，四流临时缓冲复用整段建模空间。 */
+    DhcArena model = ar;
+    ctx->all_subs = (Sub*)dhc_arena_alloc_aligned(
+                &model, sizeof(Sub) * dhc_sub_limit(B), alignof(Sub));
+    if (!ctx->all_subs) return -1;
+
+    if (dhc_build_model(model, enc_freq_bytes, ctx, ectx->symbolTT_fse) < 0)
+        return -1;
+    DHC_PROFILE_TIME(tC);
+    DHC_PROFILE_ADD(enc_build_dhc, tC - tB);
+
+    /* --- 建表阶段 --- */
+    DHC_PROFILE_TIME(t0);
+    if (dhc_build_enc_tables(ectx, ctx, B) < 0) return -1;
+    ctx->all_subs = NULL;
+    DHC_PROFILE_TIME(t1);
+    DHC_PROFILE_ADD(enc_table, t1 - t0);
+
+    /* --- 编码阶段 --- */
+    int total_written = dhc_encode_phase(ar, ectx, src, src_size, B,
+                                         payload, payload_cap,
+                                         r->stream_sizes);
+    if (total_written < 0) return -1;
+
+    DHC_PROFILE_TIME(t2);
+    DHC_PROFILE_ADD(enc_stream, t2 - t1);
+    return total_written;
+}

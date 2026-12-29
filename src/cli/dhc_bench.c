@@ -1,0 +1,248 @@
+/* SPDX-License-Identifier: MIT */
+/**
+ * @file dhc_bench.c
+ * @brief CLI 基准使用匿名临时流，避免改动输入旁的文件。
+ * @author 叶国栋
+ * @par 单位
+ * 开源软件与实时系统教育部工程研究中心
+ */
+#if defined(_WIN32) && !defined(_WIN32_WINNT)
+#define _WIN32_WINNT 0x0600
+#endif
+#include "dhc_bench.h"
+#include "dhc_stream.h"
+#include "dhc_profile.h"
+#include "dhc_platform.h"
+
+#include <inttypes.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#include <io.h>
+#include <windows.h>
+#include <wchar.h>
+#else
+#include <sys/statvfs.h>
+#endif
+
+static double speed(uint64_t bytes, double seconds)
+{
+    return seconds > 0 ? (double)bytes / (1 << 20) / seconds : 0.0;
+}
+
+static double ratio_of(const DhcBenchStats *bs)
+{
+    return bs->in_size ? (double)bs->out_size / (double)bs->in_size : 0.0;
+}
+
+/* 校验单独计时之外执行，两个流必须同时到达 EOF。 */
+static int identical(FILE *a, FILE *b)
+{
+    unsigned char lhs[8192], rhs[8192];
+    if (dhc_fseek64(a, 0, SEEK_SET) || dhc_fseek64(b, 0, SEEK_SET)) return 0;
+    for (;;) {
+        size_t n = fread(lhs, 1, sizeof(lhs), a);
+        if (fread(rhs, 1, sizeof(rhs), b) != n || memcmp(lhs, rhs, n)) return 0;
+        if (n < sizeof(lhs)) return feof(a) && feof(b) && !ferror(a) && !ferror(b);
+    }
+}
+
+int dhc_bench_stream(FILE *source, const char *name, DhcBenchStats *bs, int report)
+{
+    FILE *archive = tmpfile();
+    FILE *restored = tmpfile();
+    DhcStats enc = {0}, dec = {0};
+    DhcStatus status = DHC_IO_ERROR;
+    double wall_enc = 0, wall_dec = 0;
+    if (archive && restored) {
+        double t = dhc_now_sec();
+        status = dhc_encode_stream(source, archive, &enc);
+        if (status == DHC_OK && dhc_fseek64(archive, 0, SEEK_SET)) status = DHC_IO_ERROR;
+        wall_enc = dhc_now_sec() - t;
+        if (status == DHC_OK) {
+            t = dhc_now_sec();
+            status = dhc_decode_stream(archive, restored, &dec);
+            if (status == DHC_OK && fflush(restored)) status = DHC_IO_ERROR;
+            wall_dec = dhc_now_sec() - t;
+        }
+        if (status == DHC_OK && !identical(source, restored)) status = DHC_INVALID_FORMAT;
+    }
+    if (archive && fclose(archive)) status = DHC_IO_ERROR;
+    if (restored && fclose(restored)) status = DHC_IO_ERROR;
+    if (status != DHC_OK) {
+        fprintf(stderr, "bench %s: %s\n", name, dhc_error_string(status));
+        return 1;
+    }
+
+    bs->in_size = enc.input_bytes;
+    bs->out_size = enc.output_bytes;
+    bs->enc_time = enc.codec_seconds;
+    bs->dec_time = dec.codec_seconds;
+    if (report) {
+        printf("  File Name: %s  B=%d, block=%u KiB, %" PRIu32 " blocks\n",
+               name, enc.precision_bits, (1u << enc.block_log2) >> 10, enc.block_count);
+        printf("  Encode   : %.2f ms (%.2f MiB/s)  wall: %.2f ms\n",
+               bs->enc_time * 1000, speed(bs->in_size, bs->enc_time), wall_enc * 1000);
+        printf("  Decode   : %.2f ms (%.2f MiB/s)  wall: %.2f ms\n",
+               bs->dec_time * 1000, speed(bs->in_size, bs->dec_time), wall_dec * 1000);
+        printf("  Bench    : %" PRIu64 " B -> %" PRIu64 " B", bs->in_size, bs->out_size);
+        if (bs->in_size) printf("  ratio %.4f", ratio_of(bs));
+        printf("\n  Verify   : OK (byte comparison)\n");
+        dhc_prof_print(name);
+        dhc_prof_reset();
+    }
+    return 0;
+}
+
+static int bench_path(const char *path, DhcBenchStats *bs, int report)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) {
+        fprintf(stderr, "bench: cannot open %s\n", path);
+        return 1;
+    }
+    int result = dhc_bench_stream(file, path, bs, report);
+    return fclose(file) ? 1 : result;
+}
+
+int dhc_bench_one(const char *path)
+{
+    DhcBenchStats bs = {0};
+    return bench_path(path, &bs, 1);
+}
+
+#define PROBATABLESIZE   2048
+#define PROB_DEFAULT_MB  16
+
+/* FSE 同款乘法 PRNG */
+static unsigned prob_rand(unsigned *seed) {
+    static const unsigned prime1 = 2654435761U;
+    static const unsigned prime2 = 2246822519U;
+    *seed = (*seed) * prime1 + prime2;
+    return (*seed) >> 11;
+}
+
+/* 生成 P-偏斜数据, p ∈ (0,1] */
+static int prob_gen(FILE *file, size_t size, double p, double *entropy) {
+    unsigned char table[PROBATABLESIZE], buf[65536];
+    size_t cnt[256] = {0};
+    unsigned seed = 1;
+    int remaining = PROBATABLESIZE, pos = 0, sym = 0;
+
+    /* 建概率表: 每个符号依次拿走剩余空间的 p 份额 (几何级数) */
+    while (remaining) {
+        int n = (int)(remaining * p);
+        if (!n) n = 1;
+        remaining -= n;
+        while (n--) table[pos++] = (unsigned char)sym;
+        sym++;
+    }
+
+    /* 固定大小的生成缓冲，按原顺序推进同一随机数序列。 */
+    for (size_t left = size; left;) {
+        size_t n = left < sizeof(buf) ? left : sizeof(buf);
+        for (size_t i = 0; i < n; ++i)
+            buf[i] = table[prob_rand(&seed) & (PROBATABLESIZE - 1)];
+        for (size_t i = 0; i < n; ++i) cnt[buf[i]]++;
+        if (fwrite(buf, 1, n, file) != n) return -1;
+        left -= n;
+    }
+    double h = 0.0;
+    for (int i = 0; i < 256; i++) {
+        if (!cnt[i]) continue;
+        double f = (double)cnt[i] / (double)size;
+        h -= f * log2(f);
+    }
+    *entropy = h;
+    return 0;
+}
+
+/* 只查询实际临时流所在卷。查询不可用时仍由写入和关闭操作报告错误。 */
+static int prob_space_available(FILE *file, size_t size)
+{
+    /* 三个临时流同时存活。每个 RAW 块最多多 5 字节，索引每项最多 4 字节。
+     * 另外预留一页给固定字段及参数。 */
+    uint64_t blocks = 1 + ((size - 1) >> DHC_DEFAULT_BLOCK_LOG2);
+    uint64_t need = 3ULL * size + 9 * blocks + 4096;
+#ifdef _WIN32
+    WCHAR path[1024];
+    HANDLE handle = (HANDLE)_get_osfhandle(_fileno(file));
+    DWORD len = GetFinalPathNameByHandleW(handle, path, 1024, FILE_NAME_OPENED);
+    if (!len || len >= 1024) return 1;
+    WCHAR *end = wcsrchr(path, L'\\');
+    if (!end) return 1;
+    end[1] = 0;
+    ULARGE_INTEGER available;
+    return !GetDiskFreeSpaceExW(path, &available, NULL, NULL) || available.QuadPart >= need;
+#else
+    struct statvfs fs;
+    if (fstatvfs(fileno(file), &fs) || !fs.f_frsize) return 1;
+    return fs.f_bavail >= 1 + (need - 1) / fs.f_frsize;
+#endif
+}
+
+int dhc_bench_prob(double p, size_t size) {
+    if (!size) size = (size_t)PROB_DEFAULT_MB << 20;
+    if (size > ((size_t)DHC_PROB_LIMIT_MIB << 20) || !(p > 0.0 && p <= 1.0)) return 2;
+    if (p < 0.005) p = 0.005;
+    double h;
+    FILE *file = tmpfile();
+    if (file && !prob_space_available(file, size)) {
+        fprintf(stderr, "prob: insufficient temporary space for requested sample\n");
+        fclose(file);
+        return 1;
+    }
+    if (!file || prob_gen(file, size, p, &h)) {
+        fprintf(stderr, "prob: cannot write temporary input\n");
+        if (file) fclose(file);
+        return 1;
+    }
+    printf("  Prob: P=%.1f%%  entropy %.4f bit/byte\n", p * 100.0, h);
+    DhcBenchStats bs = {0};
+    int rc = dhc_bench_stream(file, "prob", &bs, 1);
+    return fclose(file) ? 1 : rc;
+}
+
+/* ===== selftest ===== */
+int dhc_bench_selftest(void) {
+    printf("==============================================================================\n");
+    printf("  Self-test (synthetic data)\n");
+    printf("==============================================================================\n");
+
+    struct { const char *name; int n; int kind; } cases[] = {
+        {"random_500K", 500000, 0},
+        {"biased_500K", 500000, 1},
+        {"text_300K",   300000, 2},
+        {"tiny_5K",     5000,   0},
+    };
+
+    int all_ok = 1;
+    unsigned seed = 42;
+    for (int c = 0; c < 4; c++) {
+        FILE *f = tmpfile();
+        if (!f) return 1;
+        for (int i = 0; i < cases[c].n; i++) {
+            seed = seed * 1103515245u + 12345u;
+            uint8_t b;
+            if (cases[c].kind == 0) {
+                b = (uint8_t)(seed >> 16);
+            } else if (cases[c].kind == 1) {
+                int v = (int)((seed >> 16) % 256);
+                int w = 256 - (v - 128 < 0 ? 128 - v : v - 128);
+                seed = seed * 1103515245u + 12345u;
+                int r = (int)((seed >> 16) % 256);
+                if (r < w) b = (uint8_t)v;
+                else       b = (uint8_t)((seed >> 8) & 0xFF);
+            } else {
+                static const char *txt = "The quick brown fox jumps over the lazy dog. ";
+                b = (uint8_t)txt[i % 45];
+            }
+            if (fputc(b, f) == EOF) { fclose(f); return 1; }
+        }
+        DhcBenchStats bs = {0};
+        if (dhc_bench_stream(f, cases[c].name, &bs, 1) != 0) all_ok = 0;
+        if (fclose(f)) all_ok = 0;
+    }
+    return all_ok ? 0 : 1;
+}

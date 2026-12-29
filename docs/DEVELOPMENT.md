@@ -1,0 +1,95 @@
+<!--
+作者：叶国栋
+单位：开源软件与实时系统教育部工程研究中心
+SPDX-License-Identifier: MIT
+-->
+
+# 开发指南
+
+## 从哪里开始
+
+调用库时看 [include/dhc.h](../include/dhc.h) 和 [examples/roundtrip.c](../examples/roundtrip.c)。修改文件行为时先看 [dhc_file.c](../src/lib/dhc_file.c)，修改文件头或块布局时先读 [FORMAT.md](FORMAT.md)。
+
+| 目录 | 责任 | 依赖边界 |
+| --- | --- | --- |
+| `include/` | 公共 C 接口、返回值、统计结构体 | 只依赖标准头 |
+| `src/cli/` | 参数解析、帮助、自检、基准输出 | 文件命令只调用公共 API，基准额外使用内部文件流和计时接口 |
+| `src/lib/` | 路径检查、临时输出、文件头和读写流水线 | 组合 core、format 和 common，不依赖 CLI |
+| `src/lib/core/` | 块类型选择、建模、构树、ANS 编解码 | 不解析命令行，无需基准统计结构 |
+| `src/lib/format/` | 文件头、块前缀、RAW/RLE、频率表及流长尾部 | 格式字段独立测试，不调用算法引擎 |
+| `src/lib/common/` | 线性分配器、异步 I/O、计时、CRC32C 和平台适配 | 第三方头仅在库内部可见 |
+| `third_party/zstd/` | 外部头文件与 BSD 许可 | 不引用 DHC 源码 |
+| `third_party/FiniteStateEntropy/` | 对比基准使用的 FSE 源码 | 仅由 `benchmarks` 的独立工程链接 |
+| `tests/` | 公共 API 回归、查表模型、命令行测试、固定样本 | 通过 CTest 运行 |
+| `scripts/benchmark.py` 和 `benchmarks/` | 文件与内存块基准 | 复测步骤见[基准说明](BENCHMARKS.md) |
+
+### 一次压缩如何执行
+
+1. `dhc_compress_file` 检查路径，在目标目录独占创建临时文件。
+2. `dhc_encode_stream` 计算块数并预留文件头，初始化本次调用的工作区和量化表。
+3. 单块文件、4 KiB 页和预算仅够一对缓冲的文件同步读写。其余多块压缩时，读线程预取下一块，主线程计算 CRC32C 并编码当前块，写线程提交上一块。两个输出缓冲交替使用。
+4. `dhc_compress_block` 识别单字节重复块，否则尝试 ANS，必要时回退到 RAW。编码器和解码器共用 `dhc_build_model`，以保持子信道顺序和前缀分配一致。
+5. 全部块和后台读写完成后回填文件头。文件关闭成功后才替换输出路径。解压时按索引中最大块长分配输入缓冲。平均原始块长小于 4 KiB 时使用同步读写。提交前检查文件边界、还原长度及文件头声明的 CRC32C。
+
+## 构建与安装
+
+| CMake 选项 | 单独构建默认值 | 含义 |
+| --- | --- | --- |
+| `DHC_BUILD_CLI` | `ON` | 构建 `dhc_cli` 目标，输出名 `dhc` |
+| `DHC_BUILD_TESTS` | `ON` | 启用 CTest，关闭 CLI 时仍运行 API 测试 |
+| `DHC_BUILD_EXAMPLES` | `OFF` | 编译可运行示例 `dhc_example` |
+| `DHC_ENABLE_X86_OPT` | `OFF` | 使用 GCC 13 及以上版本针对本机 x86-64 处理器优化，需要 BMI2 和 AVX2。详见[构建说明](INSTALL.md) |
+| `DHC_DEBUG_LOG` | `OFF` | 将库内部诊断输出到标准错误 |
+| `DHC_ENABLE_PROFILING` | `OFF` | 开启分阶段计时。关闭时仍保留块级耗时统计 |
+| `DHC_DEFAULT_BLOCK_LOG2` | 17 | 编码块长指数，可选 12（4 KiB、B = 10、单文件上限 32 GiB）或 17 至 29（B = 14）。设置 26 得到 64 MiB 块 |
+| `DHC_MEMORY_LIMIT_MIB` | 自动计算 | 单次调用中工作区、输入输出和索引的合计预算，单位 MiB |
+| `DHC_PROB_MAX_MIB` | 编码上限 | 命令行合成样本大小上限，单位 MiB。页模式最多 32768，其余配置最多 1048576 |
+
+库目标 `dhc` 始终构建。通过 `add_subdirectory` 引入时，CLI 和测试默认关闭。以下命令可在独立构建目录验证示例并安装到本地目录。
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DDHC_BUILD_EXAMPLES=ON
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+cmake --install build --config Release --prefix build/install
+```
+
+安装内容包含静态库、公共头、[MIT 许可证](../LICENSE)、第三方声明及许可文本和所选的 CLI。Windows 下可通过 `$env:BUILD_DIR = "build-debug"`、`$env:CONFIG = "Debug"` 切换脚本构建目录和配置。若已有目录缓存了其他生成器，请选择新目录。
+
+安装 Doxygen 后，在项目根目录运行 `.\scripts\build_docs.ps1` 生成 `build/docs/html/dhc_8h.html`。脚本使用临时目录，兼容部分 Windows 版本 Doxygen 无法直接写入中文路径的问题。其他系统在构建目录存在时可运行 `doxygen docs/Doxyfile`。
+
+## 验证与兼容性
+
+常规 CTest 只做轻量级容量计算和代表性块测试。额外的[大块测试](../tests/check_large_blocks.py)使用两套独立构建，检查实际块数、64 MiB 前后各一字节、长尾部和跨构建解码。复测命令见[构建说明](INSTALL.md#build-and-test)。
+
+| 测试 | 重点 |
+| --- | --- |
+| `api.roundtrip` | 空文件、单字节、3499/3500 字节计数分界、128 KiB 块边界、多块、统计值 |
+| `api.errors` | 空路径、同文件别名、缺失文件、截断、非法参数、损坏的 CRC、失败后保留目标文件 |
+| `api.compatibility` | 解码[固定输入](../tests/vectors/README.md)，验证合法输入和损坏副本 |
+| `codec.pages` | 独立页、短尾、定长缓冲区、偏斜分布、逐位变异和截断输入 |
+| `codec.bounds`、`codec.workspace` | 检查紧容量、对齐、少一字节的工作区、预读上界和失败路径 |
+| `model.skew` | 逐档核对高频拆分与长码数量，对选定模型遍历零位转移和编码可达性 |
+| `cli.selftest`、`cli.prob` | 合成数据完整往返与逐字节校验 |
+| `cli.options`、`cli.files` | 非法参数、版本、空格路径、压缩解压命令与相邻文件保护 |
+| `format.fields`、`format.golden` | 检查文件格式组件，单独固定指定样本的编码结果 |
+| `model.lookup`、`model.lookup_single` | 校验 AAAB 的前缀和合并表项，再遍历 8 种可能的三位输入，核对四步转移 |
+| `cli.silesia` | 核对缺失语料的退出码和部分结果标签 |
+
+## 集成验证
+
+在具备 Bash、CMake 3.20 以上、Ninja、C 与 C++ 编译器的环境运行 `bash scripts/ci.sh`。脚本构建默认版和页版，并用独立的 C 和 C++ 工程检查安装接入和源码接入。MinGW 链接器无法识别库路径时，可将 `CI_INSTALL_PREFIX` 设为纯英文绝对路径。
+
+## 可选交叉测试
+
+在 Windows x64 上用 MinGW-w64 UCRT 和支持 BMI2、AVX2 的处理器执行。下列命令编译两份默认块长的测试 DLL。Python 脚本先核对 [Silesia 文件摘要](../tests/silesia.sha256)，再比较编码字节，交换解码器还原并检查目标缓冲区边界。实际库对外只提供文件接口。
+
+```powershell
+cmake -S . -B build/portable -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build/optimized -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Release -DDHC_ENABLE_X86_OPT=ON
+foreach ($dir in 'build/portable','build/optimized') {
+    cmake --build $dir --parallel
+    gcc -O2 -shared tests/dhc_probe.c -Iinclude -Isrc/lib/common -Isrc/lib/format -Isrc/lib/core "$dir/libdhc.a" -o "$dir/test.dll"
+}
+python tests/check_dhc.py build/portable/test.dll build/optimized/test.dll data/silesia build/cross-check.json
+```

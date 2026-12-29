@@ -1,0 +1,105 @@
+<!--
+作者：叶国栋
+单位：开源软件与实时系统教育部工程研究中心
+SPDX-License-Identifier: MIT
+-->
+
+# Build, install and integrate DHC
+
+[Home](../README.md) · [中文首页](../README.zh-CN.md) · [API](API.md) · [Examples](EXAMPLES.md)
+
+DHC builds a static library and, by default, a command line tool. The build uses C11, CMake 3.16 or later and a 64-bit little-endian target. The commands below use Ninja. For Windows x64, use a Visual Studio developer shell or a MinGW-w64 UCRT toolchain. The [CI workflow](../.github/workflows/ci.yml) includes GCC and Clang builds on Linux and a MinGW-w64 build on Windows.
+
+## Build and test
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDHC_BUILD_EXAMPLES=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+For CMake 3.16–3.19, run `ctest --output-on-failure` from inside `build`. Multi-configuration generators use `cmake --build build --config Release` and `ctest --test-dir build -C Release`. Substitute the appropriate binary directory below.
+
+The build helpers `.\scripts\build_main.bat` and `bash scripts/build.sh` honor `BUILD_DIR` and `CONFIG`. Use a new build directory when changing generators. The C library has no Python, Doxygen or external compression library requirement.
+
+| CMake option | Standalone default | Purpose |
+| --- | --- | --- |
+| `DHC_BUILD_CLI` | ON | Build target `dhc_cli` with output name `dhc` |
+| `DHC_BUILD_TESTS` | ON | Register CTest tests, including format vectors |
+| `DHC_BUILD_EXAMPLES` | OFF | Build `dhc_example` |
+| `DHC_ENABLE_X86_OPT` | OFF | Target the local x86-64 CPU with GCC 13+, BMI2 and AVX2. Enable AVX-512 table merging when available at compile time. |
+| `DHC_ENABLE_PROFILING` | OFF | Record and print detailed timing for individual codec phases in benchmarks |
+| `DHC_DEBUG_LOG` | OFF | Enable internal diagnostics on standard error |
+| `DHC_DEFAULT_BLOCK_LOG2` | 17 | Use 12 for independent 4 KiB pages (B = 10) or 17 through 29 for larger blocks (B = 14). Use 26 for 64 MiB. The decoder reads the exponent from each archive. |
+| `DHC_MEMORY_LIMIT_MIB` | Automatic | [Per-call budget](API.md#memory) for tables, scratch, I/O buffers and index |
+| `DHC_PROB_MAX_MIB` | Writer limit | Synthetic benchmark cap in MiB. The effective limit is at most 32,768 for pages and 1,048,576 otherwise. |
+
+The `DhcStats.codec_seconds` field remains available with phase profiling disabled. Set `-DDHC_BUILD_CLI=OFF -DDHC_BUILD_TESTS=OFF` for a library-only build. `Threads::Threads` and the platform math library are handled by CMake.
+
+For independent 4 KiB pages, configure a separate build. Each page has its own model. The archive keeps one file header, a packed index of 13-bit block sizes and a file-wide CRC32C. The index can describe up to 8,388,608 pages (32 GiB of input).
+
+```sh
+cmake -S . -B build4k -G Ninja -DCMAKE_BUILD_TYPE=Release -DDHC_DEFAULT_BLOCK_LOG2=12
+cmake --build build4k --parallel
+ctest --test-dir build4k --output-on-failure
+build4k/dhc prob80 16
+```
+
+To test a real 64 MiB block, use a separate build directory. The last command exercises one block. The optional Python 3.9+ test also verifies both directions of cross-build decoding, boundary lengths, and the long stream-size trailer.
+
+```sh
+cmake -S . -B build64 -G Ninja -DCMAKE_BUILD_TYPE=Release -DDHC_DEFAULT_BLOCK_LOG2=26
+cmake --build build64 --parallel
+build64/dhc prob80 64
+
+# Optional cross-build test
+python3 tests/check_large_blocks.py build/dhc build64/dhc
+```
+
+On Windows pass the two executable paths with their `.exe` extensions. The CMake target and installed header propagate the selected value. When compiling directly, define the macro consistently across all translation units and rebuild the library.
+
+## Install and consume
+
+A stand-alone installation includes the C header, archive, CMake package, licenses and optional executable. Use a prefix writable by the current account.
+
+**Windows PowerShell**
+
+```powershell
+$prefix = Join-Path $env:LOCALAPPDATA "DHC-SDK"
+cmake --install build --config Release --prefix "$prefix"
+cmake -S tests/consumer -B build/consumer -G Ninja "-DCMAKE_PREFIX_PATH=$prefix" -DCMAKE_BUILD_TYPE=Release
+cmake --build build/consumer --parallel
+ctest --test-dir build/consumer --output-on-failure
+```
+
+Some MinGW linkers cannot open libraries whose absolute paths contain non-ASCII characters. If the linker fails to locate an existing `libdhc.a`, use an ASCII-only install prefix or the source integration below. A locally built MinGW executable may need the matching thread runtime DLL. To build a standalone MinGW CLI with the thread runtime linked statically, configure with `-DCMAKE_EXE_LINKER_FLAGS=-static`.
+
+**POSIX shell**
+
+```sh
+prefix="$PWD/build/sdk"
+cmake --install build --prefix "$prefix"
+cmake -S tests/consumer -B build/consumer -G Ninja -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_BUILD_TYPE=Release
+cmake --build build/consumer --parallel
+ctest --test-dir build/consumer --output-on-failure
+```
+
+The consumer test needs C and C++ compilers. Your application can use C alone.
+
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(my_app LANGUAGES C)
+find_package(dhc CONFIG REQUIRED)
+add_executable(my_app main.c)
+target_link_libraries(my_app PRIVATE dhc::dhc)
+```
+
+The package accepts compatible patch releases in the same major/minor line. Supply `CMAKE_PREFIX_PATH` when configuring your application.
+
+## Use a source checkout
+
+Put the source tree in `vendor/dhc`. Replace the `find_package` line with `add_subdirectory(vendor/dhc)`. The same target exports the include path. CLI, tests and installation rules are disabled by default when incorporated as a subproject. A parent project may turn on tests by enabling CTest at the top level and setting `DHC_BUILD_TESTS=ON`.
+
+## Public header reference
+
+With Doxygen installed, run `.\scripts\build_docs.ps1` on Windows. It stages the input in a temporary directory for Doxygen builds with limited Unicode support. On POSIX, create `build` and run `doxygen docs/Doxyfile`. Open `build/docs/html/dhc_8h.html`.

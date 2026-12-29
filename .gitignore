@@ -1,0 +1,35 @@
+# 作者：叶国栋
+# 单位：开源软件与实时系统教育部工程研究中心
+# SPDX-License-Identifier: MIT
+
+/build/
+/build-*/
+/build4k/
+/build64/
+/build128/
+/cmake-build-*/
+/out/
+/.cache/
+/.vs/
+compile_commands.json
+*.user
+
+__pycache__/
+*.pyc
+
+/data/silesia/
+/dist/
+/sdk/
+/bin/
+*.dhc-tmp-*
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.dll
+*.pdb
+*.so
+*.dylib
+.DS_Store
+Thumbs.db
