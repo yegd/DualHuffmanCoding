@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="848" viewBox="0 0 1040 848" role="img" aria-labelledby="title desc">
+<title id="title">Silesia 解压吞吐量</title>
+<desc id="desc">DHC and FSE, MiB/s, 128 KiB blocks, Intel Core Ultra 5 225H.</desc>
+<style>text{font-family:Segoe UI,Arial,Microsoft YaHei,Noto Sans CJK SC,sans-serif;fill:#183345} .small{font-size:13px;fill:#536b7c}</style>
+<rect width="1040" height="848" rx="16" fill="#f5f8fa"/>
+<text x="30" y="37" font-size="24" font-weight="700">Silesia 解压吞吐量</text>
+<text x="30" y="62" class="small">128 KiB · Intel Core Ultra 5 225H · 越高越好 · MiB/s</text>
+<rect x="30" y="79" width="16" height="12" rx="2" fill="#087f8c"/><text x="53" y="90" font-size="14">DHC</text>
+<rect x="115" y="79" width="16" height="12" rx="2" fill="#65758b"/><text x="138" y="90" font-size="14">FSE 0.9.0</text>
+<path d="M150.0 112 V796" stroke="#d4dfe5" stroke-dasharray="3 4"/>
+<text x="150.0" y="107" text-anchor="middle" class="small">0</text>
+<path d="M288.0 112 V796" stroke="#d4dfe5" stroke-dasharray="3 4"/>
+<text x="288.0" y="107" text-anchor="middle" class="small">500</text>
+<path d="M426.0 112 V796" stroke="#d4dfe5" stroke-dasharray="3 4"/>
+<text x="426.0" y="107" text-anchor="middle" class="small">1000</text>
+<path d="M564.0 112 V796" stroke="#d4dfe5" stroke-dasharray="3 4"/>
+<text x="564.0" y="107" text-anchor="middle" class="small">1500</text>
+<path d="M702.0 112 V796" stroke="#d4dfe5" stroke-dasharray="3 4"/>
+<text x="702.0" y="107" text-anchor="middle" class="small">2000</text>
+<path d="M840.0 112 V796" stroke="#d4dfe5" stroke-dasharray="3 4"/>
+<text x="840.0" y="107" text-anchor="middle" class="small">2500</text>
+<text x="136" y="147" text-anchor="end" font-size="15" font-weight="500">nci</text>
+<rect x="150" y="125" width="614.77" height="15" rx="3" fill="#087f8c"/>
+<text x="771.8" y="137" font-size="13">2,227.4</text>
+<rect x="150" y="144" width="189.73" height="15" rx="3" fill="#65758b"/>
+<text x="346.7" y="156" font-size="13">687.4</text>
+<text x="136" y="199" text-anchor="end" font-size="15" font-weight="500">mr</text>
+<rect x="150" y="177" width="387.26" height="15" rx="3" fill="#087f8c"/>
+<text x="544.3" y="189" font-size="13">1,403.1</text>
+<rect x="150" y="196" width="194.17" height="15" rx="3" fill="#65758b"/>
+<text x="351.2" y="208" font-size="13">703.5</text>
+<text x="136" y="251" text-anchor="end" font-size="15" font-weight="500">dickens</text>
+<rect x="150" y="229" width="418.66" height="15" rx="3" fill="#087f8c"/>
+<text x="575.7" y="241" font-size="13">1,516.9</text>
+<rect x="150" y="248" width="220.56" height="15" rx="3" fill="#65758b"/>
+<text x="377.6" y="260" font-size="13">799.1</text>
+<text x="136" y="303" text-anchor="end" font-size="15" font-weight="500">reymont</text>
+<rect x="150" y="281" width="403.03" height="15" rx="3" fill="#087f8c"/>
+<text x="560.0" y="293" font-size="13">1,460.3</text>
+<rect x="150" y="300" width="220.47" height="15" rx="3" fill="#65758b"/>
+<text x="377.5" y="312" font-size="13">798.8</text>
+<text x="136" y="355" text-anchor="end" font-size="15" font-weight="500">webster</text>
+<rect x="150" y="333" width="389.45" height="15" rx="3" fill="#087f8c"/>
+<text x="546.5" y="345" font-size="13">1,411.1</text>
+<rect x="150" y="352" width="221.25" height="15" rx="3" fill="#65758b"/>
+<text x="378.3" y="364" font-size="13">801.6</text>
+<text x="136" y="407" text-anchor="end" font-size="15" font-weight="500">xml</text>
+<rect x="150" y="385" width="389.47" height="15" rx="3" fill="#087f8c"/>
+<text x="546.5" y="397" font-size="13">1,411.1</text>
+<rect x="150" y="404" width="223.05" height="15" rx="3" fill="#65758b"/>
+<text x="380.0" y="416" font-size="13">808.2</text>
+<text x="136" y="459" text-anchor="end" font-size="15" font-weight="500">samba</text>
+<rect x="150" y="437" width="355.95" height="15" rx="3" fill="#087f8c"/>
+<text x="513.0" y="449" font-size="13">1,289.7</text>
+<rect x="150" y="456" width="222.53" height="15" rx="3" fill="#65758b"/>
+<text x="379.5" y="468" font-size="13">806.3</text>
+<text x="136" y="511" text-anchor="end" font-size="15" font-weight="500">mozilla</text>
+<rect x="150" y="489" width="313.95" height="15" rx="3" fill="#087f8c"/>
+<text x="470.9" y="501" font-size="13">1,137.5</text>
+<rect x="150" y="508" width="224.85" height="15" rx="3" fill="#65758b"/>
+<text x="381.9" y="520" font-size="13">814.7</text>
+<text x="136" y="563" text-anchor="end" font-size="15" font-weight="500">ooffice</text>
+<rect x="150" y="541" width="288.35" height="15" rx="3" fill="#087f8c"/>
+<text x="445.4" y="553" font-size="13">1,044.8</text>
+<rect x="150" y="560" width="221.03" height="15" rx="3" fill="#65758b"/>
+<text x="378.0" y="572" font-size="13">800.9</text>
+<text x="136" y="615" text-anchor="end" font-size="15" font-weight="500">x-ray</text>
+<rect x="150" y="593" width="284.34" height="15" rx="3" fill="#087f8c"/>
+<text x="441.3" y="605" font-size="13">1,030.2</text>
+<rect x="150" y="612" width="220.20" height="15" rx="3" fill="#65758b"/>
+<text x="377.2" y="624" font-size="13">797.8</text>
+<text x="136" y="667" text-anchor="end" font-size="15" font-weight="500">osdb</text>
+<rect x="150" y="645" width="282.99" height="15" rx="3" fill="#087f8c"/>
+<text x="440.0" y="657" font-size="13">1,025.3</text>
+<rect x="150" y="664" width="219.12" height="15" rx="3" fill="#65758b"/>
+<text x="376.1" y="676" font-size="13">793.9</text>
+<text x="136" y="719" text-anchor="end" font-size="15" font-weight="500">sao</text>
+<rect x="150" y="697" width="279.14" height="15" rx="3" fill="#087f8c"/>
+<text x="436.1" y="709" font-size="13">1,011.4</text>
+<rect x="150" y="716" width="220.83" height="15" rx="3" fill="#65758b"/>
+<text x="377.8" y="728" font-size="13">800.1</text>
+<rect x="16" y="745" width="1008" height="48" rx="5" fill="#e3edf1"/>
+<text x="136" y="771" text-anchor="end" font-size="15" font-weight="700">合计</text>
+<rect x="150" y="749" width="366.02" height="15" rx="3" fill="#087f8c"/>
+<text x="523.0" y="761" font-size="13">1,326.2</text>
+<rect x="150" y="768" width="214.87" height="15" rx="3" fill="#65758b"/>
+<text x="371.9" y="780" font-size="13">778.5</text>
+<text x="30" y="833" class="small">五轮中位数 · 含建表 · 不含文件 I/O</text></svg>

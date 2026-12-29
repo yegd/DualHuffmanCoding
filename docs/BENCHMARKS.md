@@ -10,6 +10,18 @@ SPDX-License-Identifier: MIT
 
 These measurements cover all 12 [Silesia files](../tests/silesia.sha256), totaling **211,938,580 bytes**. Each file starts on its own block boundary. The corpus is excluded from the repository.
 
+## Main results
+
+At 128 KiB, DHC decoded at **1,326.2 MiB/s** versus **778.5 MiB/s** for FSE, about **1.70×** the throughput. The block output ratios were 61.931% and 61.957%, respectively. Table fusion reduced lookups by 30.70% in the separate paired experiment.
+
+![Compressed size by file](images/silesia-size-en.svg)
+
+![Encoding throughput by file](images/silesia-encode-en.svg)
+
+![Decoding throughput by file](images/silesia-decode-en.svg)
+
+The charts use the five measured rounds in [block17.json](benchmarks/block17.json). Per-file throughput is the median of each file's rates. Corpus throughput uses total bytes divided by total time. Regenerate with `python3 benchmarks/plot_results.py`.
+
 ## In-memory block comparison
 
 The [benchmark](../benchmarks/compare_blocks.c) runs one codec at a time on one logical CPU. Both codecs use the same block boundaries. Each rate is the median of five full-corpus runs, followed by the observed minimum and maximum. Output percentages are compressed bytes divided by input bytes. Lower percentages mean smaller output.

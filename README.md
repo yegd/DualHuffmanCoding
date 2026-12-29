@@ -14,7 +14,9 @@ DHC assigns a symbol to several state intervals. Each interval has two prefixes.
 
 DHC is a lossless file compression library written in C11. It uses a zero-order asymmetric numeral systems (ANS) model of byte frequencies in each block. When the state already determines several successive symbols, the decoder can emit **up to four bytes from one stream in a single lookup**.
 
-**128 KiB** default block · Library `0.0.0` · [Format v0](docs/FORMAT.md) · 叶国栋 · 开源软件与实时系统教育部工程研究中心
+**Beta** · **128 KiB** default block · Library `0.0.0` · [Format v0](docs/FORMAT.md) · 叶国栋 · 开源软件与实时系统教育部工程研究中心
+
+> **Beta software.** The file format can change in any release. Cross-version compatibility is not guaranteed. See [compatibility](#beta-compatibility).
 
 ## Two prefixes, one state transition
 
@@ -48,47 +50,44 @@ Three different ideas are at work here.
 
 ## Measurements
 
-### How often does fusion help?
+On Silesia with 128 KiB blocks, DHC decoded at **1,326 MiB/s**, about **1.70×** FSE's throughput, while producing nearly the same block size. Encoding reached **728 MiB/s**, about **10.9%** above FSE on this machine.
 
-On the 1,610 ANS blocks of Silesia, the default decoder emitted an average of **1.403 bytes per lookup**. Entries that wrote two to four bytes accounted for **31.33% of lookups** and produced **53.86% of the decoded bytes**.
-
-![Per-file Silesia results. The decoder emits 2.634 bytes per lookup on nci and 0.974 on sao.](docs/images/files.svg)
-
-The left column counts all compressed blocks. The right counts ANS blocks only. The dashed line marks one byte per lookup. On `nci` the average is 2.634. On `sao` the average falls to 0.974 because long prefixes can require a zero-output redirect into a secondary table. These redirects outnumber the lookups saved by multi-byte output on that file.
-
-We isolated fusion by switching off the merging step and keeping the encoder and four-stream decoding loop unchanged. The output sizes matched for each file. Every restored file was checked byte for byte.
-
-| Silesia, 128 KiB blocks | Fusion off | Fusion on | Change |
+| Codec | Block output / input | Encode MiB/s | Decode MiB/s |
 | --- | ---: | ---: | ---: |
-| ANS lookups | 216,531,227 | 150,055,209 | −30.70% |
-| Decode throughput, median of eight runs | 1,077.4 MiB/s | 1,314.0 MiB/s | +21.96% |
+| DHC | 61.931% | 727.7 | 1,326.2 |
+| FSE 0.9.0 | 61.957% | 656.4 | 778.5 |
 
-The default decoder was faster in each of the eight rounds. With independent 4 KiB pages it often skips fusion. The lookup count fell by just 0.76% and the speed difference changed sign across rounds. The [paired experiment](docs/BENCHMARKS.md#isolating-table-fusion) includes raw measurements and reproduction commands.
+DHC decoded faster on all 12 files in this run. On `nci`, it reached 2,227 MiB/s versus 687 MiB/s for FSE, about 3.24× the throughput.
 
-### DHC and FSE on the same blocks
+These are five-run medians on an Intel Core Ultra 5 225H, Windows x64, GCC 15.2. Both codecs used the same logical CPU and block boundaries with native CPU optimization. Timing includes model and table construction and excludes file I/O, outer framing and CRC32C. Block sizes include each codec's block representation. Results depend on the processor, compiler and input.
 
-| Block | Codec | Block bytes / input | Encode MiB/s | Decode MiB/s |
-| --- | --- | ---: | ---: | ---: |
-| 128 KiB | DHC | 61.931% | 727.7 | 1,326.2 |
-| 128 KiB | FSE | 61.957% | 656.4 | 778.5 |
-| 4 KiB | DHC | 61.406% | 391.7 | 528.4 |
-| 4 KiB | FSE | 62.724% | 394.9 | 545.9 |
+### Compression ratio by file
 
-This separate comparison reports five-run medians on an Intel Core Ultra 5 225H running Windows x64. GCC 15.2 targeted the local CPU for both codecs. Each ran on the same logical core with identical block boundaries. Timing includes per-block model and table construction and excludes file I/O, outer framing and CRC32C. See [input hashes, flags and timings](docs/BENCHMARKS.md).
+![DHC and FSE compressed block size as a percentage of input for each Silesia file](docs/images/silesia-size-en.svg)
 
-### Why did smaller pages compress better but decode more slowly?
+### Encoding speed by file
 
-Smaller blocks capture more local distributions. On Silesia the empirical zero-order entropy per block, weighted by input bytes and expressed as a fraction of input size, fell from 61.756% to 59.210%. The number of independent blocks rose from 1,621 to 51,746 and model precision changed from 14 to 10 bits. Actual DHC block size fell from 61.931% to 61.406%.
+![DHC and FSE encoding throughput for each Silesia file](docs/images/silesia-encode-en.svg)
 
-On short pages some symbols appear only a few times, leaving little work over which to spread the cost of building the table. DHC uses payload length and subchannel count to decide whether to precompute additional transitions. In the 4 KiB comparison DHC saved 2,793,800 bytes relative to FSE, while FSE decoded faster. DHC defaults to 128 KiB.
+### Decoding speed by file
 
-### Zero-bit steps on skewed data
+![DHC and FSE decoding throughput for each Silesia file](docs/images/silesia-decode-en.svg)
 
-A symbol with more than half the states can have transitions that read zero bits. For normalized probability `p` between ½ and 1, DHC requires a global prefix length of at least `ceil(−log₂(1−p))`. At `p = 0.8` the bound is three bits. Both prefixes can still have length three, so the transition itself reads zero bits.
+### What does table fusion contribute?
 
-Running `dhc prob80 16` gave a **1,904,696-byte** archive for a 16 MiB pseudorandom multi-symbol input. Including the header and index, that is **0.9082 bits per input byte** against an empirical zero-order entropy of 0.9044 bits per byte. The fractional value is an average over the archive. Each step reads or writes an integer number of bits.
+With fusion enabled, the default decoder reduced Silesia lookups from **216.5 million to 150.1 million**. In the paired experiment, decoding rose from **1,077.4 to 1,314.0 MiB/s**, a **22.0%** gain. Fusion was faster in all eight measured rounds. The two builds produced equal compressed sizes.
 
-See [zero-bit transitions](docs/ALGORITHM.md#zero-bit-transitions) for the distinction between prefix width, cycles, reachability and termination.
+![Distribution of output bytes and ANS block types on Silesia](docs/images/files.svg)
+
+On 1,610 ANS blocks, the decoder emitted **1.403 bytes per lookup** on average. Entries emitting two to four bytes accounted for 31.33% of lookups and 53.86% of output bytes. Secondary-table redirects count as zero-output lookups.
+
+### Skewed data and smaller blocks
+
+For the 16 MiB `prob80` sample, the full archive was **1,904,696 bytes**, or **0.9082 bits per input byte**, against an empirical zero-order entropy of 0.9044 bits per byte. This illustrates how state transitions can represent fractional average bit costs.
+
+At 4 KiB, DHC produced 61.406% of input versus FSE's 62.724%. Decode throughput was 528.4 versus 545.9 MiB/s. DHC defaults to 128 KiB for the balance shown above.
+
+[Full benchmark report, raw data and reproduction commands](docs/BENCHMARKS.md) · [Regenerate charts](#regenerate-charts)
 
 ## Quick start
 
@@ -123,6 +122,10 @@ Choose a block size at build time. The decoder reads it from the archive. Blocks
 
 These commands run the self-test, benchmark one file, generate a skewed sample and test the full corpus, respectively. Supply the [12 unpacked Silesia files](tests/silesia.sha256) for the final command.
 
+## Regenerate charts
+
+Run `python3 benchmarks/plot_results.py` from the repository root to render the six English and Chinese charts from the checked-in 128 KiB measurements. See [benchmark reproduction](docs/BENCHMARKS.md).
+
 ## Use the library
 
 Link the installed target `dhc::dhc`. For source integration replace the first line with `add_subdirectory(vendor/dhc)`.
@@ -153,6 +156,10 @@ int main(void)
 }
 ```
 
-The [public header](include/dhc.h) exposes synchronous file operations. The statistics argument may be `NULL`. Failure preserves the previous destination. The API and file format may change.
+The [public header](include/dhc.h) exposes synchronous file operations. The statistics argument may be `NULL`. Failure preserves the previous destination.
 
 [API](docs/API.md) · [C example](examples/roundtrip.c) · [CLI](docs/EXAMPLES.md) · [Test vectors](tests/vectors/README.md) · [Development](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Beta compatibility
+
+The API and file format may change in any release, including patch releases. Backward and forward file compatibility are not guaranteed. Keep the matching decoder with archives you need to retain, or decompress and re-encode before upgrading. The current format identifier is 0.
