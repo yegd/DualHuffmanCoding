@@ -25,6 +25,9 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <math.h>
+#ifdef DHC_ENABLE_X86_OPT
+#include <immintrin.h>
+#endif
 
 /* ============================================================
  * [1] count_raw — 字节直方图 (小块直接计数，大块 8 路并行)  [纯函数, 与 T 无关]
@@ -675,6 +678,19 @@ static int s_append_dominant(Sub *out, int capacity, const SubCache *cc, int B, 
     return count;
 }
 
+#ifdef DHC_ENABLE_X86_OPT
+/* 32 个档位压成 32 字节，只判断是否为零。饱和压缩不会把非法的
+ * 非零档位变成零，后续仍以原来的 uint16_t 做范围检查。 */
+static inline uint32_t s_present_mask(const uint16_t *levels)
+{
+    const __m256i lo = _mm256_loadu_si256((const __m256i *)levels);
+    const __m256i hi = _mm256_loadu_si256((const __m256i *)(levels + 16));
+    /* packs 在两个 128 位半区内各自拼接，交换中间两组以恢复符号顺序。 */
+    const __m256i v = _mm256_permute4x64_epi64(_mm256_packs_epi16(lo, hi), 0xd8);
+    return ~(uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(v, _mm256_setzero_si256()));
+}
+#endif
+
 int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
                    Sub *all_subs, DhcSymbolTransform *transforms)
 {
@@ -684,8 +700,22 @@ int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
     int      n_subs   = 0;
     const int capacity = dhc_sub_limit(B);
 
+#ifdef DHC_ENABLE_X86_OPT
+    int base = 0;
+    uint32_t present = s_present_mask(enc_bytes);
+    for (;;) {
+        while (!present) {
+            base += 32;
+            if (base == 256) break;
+            present = s_present_mask(enc_bytes + base);
+        }
+        if (base == 256) break;
+        const int b = base + (int)ctz_u32(present);
+        present &= present - 1;
+#else
     for (int b = 0; b < 256; b++) {
         if (enc_bytes[b] == 0) continue;
+#endif
 
         if (enc_bytes[b] >= T->n_levels_at_B[B]) return -1;
         const SubCache *cc = &T->cache[enc_bytes[b]];
@@ -709,6 +739,20 @@ int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
             continue;
         }
 
+#ifdef DHC_ENABLE_X86_OPT
+        /* 初始化每个模板前保证池内至少还剩 DHC_MAX_SUBS_PER_SYM 项，
+         * 模板的 symbol 初值为零。只在输出有四项空间时整组写入，
+         * 游标按实际项数推进，多写的尾项不参与构树。 */
+        _Static_assert(sizeof(Sub) == 8 && offsetof(Sub, symbol) == 4 &&
+                       DHC_MAX_SUBS_PER_SYM >= 4, "unexpected subchannel layout");
+        if (cc->n_subs <= 4 && capacity - n_subs >= 4) {
+            const __m256i subs = _mm256_loadu_si256((const __m256i *)cc->subs);
+            const __m256i symbol = _mm256_set1_epi64x((int64_t)b << 32);
+            _mm256_storeu_si256((__m256i *)(all_subs + n_subs), _mm256_or_si256(subs, symbol));
+            n_subs += (int)cc->n_subs;
+            continue;
+        }
+#endif
         for (uint32_t i = 0; i < cc->n_subs; i++) {
             all_subs[n_subs + i] = cc->subs[i];
             all_subs[n_subs + i].symbol = (uint8_t)b;
