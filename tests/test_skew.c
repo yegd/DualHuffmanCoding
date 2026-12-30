@@ -23,6 +23,28 @@ static int level_of(int f)
     return 0;
 }
 
+/* Cross the 8-, 16- and 32-lane boundaries with empty groups in between.
+ * Sixteen unit frequencies exactly fill the B=4 workspace. */
+static int check_symbol_order(void)
+{
+    static const uint8_t symbols[] = {
+        0, 7, 8, 15, 16, 23, 24, 31, 32, 63, 128, 159, 224, 239, 240, 255
+    };
+    uint16_t levels[256] = {0};
+    Sub out[17] = {0};
+    out[16].symbol = 0xa5;
+    for (int i = 0; i < 16; ++i) levels[symbols[i]] = (uint16_t)level_of(1);
+    CHECK(dhc_build_subs(levels, &tables, 4, out, NULL) == 16);
+    for (int i = 0; i < 16; ++i) CHECK(out[i].symbol == symbols[i]);
+    CHECK(out[16].symbol == 0xa5);
+
+    /* The byte mask must not silently skip invalid high-bit levels. */
+    levels[95] = UINT16_MAX;
+    CHECK(dhc_build_subs(levels, &tables, 4, out, NULL) < 0);
+    CHECK(out[16].symbol == 0xa5);
+    return 0;
+}
+
 /* Check every cached frequency, including those whose complement needs
  * several symbols. Verify the bounds used by both workspace calculators. */
 static int check_levels(int B)
@@ -141,6 +163,7 @@ int main(void)
     ctx.all_subs = subs;
     ctx.dhc_cache = &tables;
     dhc_tables_init(&tables);
+    CHECK(check_symbol_order() == 0);
     CHECK(tables.sub_cache_used <= DHC_SUB_CACHE_CAP);
     CHECK(dhc_arena_init(&ctx.ar, dhc_tree_scratch(DHC_B_MAX)) == 0);
     for (int B = DHC_B_MIN; B <= DHC_B_MAX; ++B) {
