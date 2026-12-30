@@ -126,6 +126,22 @@ MEM_STATIC int dhc_skipzero(BIT_CStream_t* bitC)
 #ifdef DHC_ENABLE_X86_OPT
 #define DHC_APPEND(n, nb) BIT_addBitsFast(&bc##n, _bzhi_u32(st##n, nb), nb)
 #define DHC_NEXT(st, nb, tr) stab[((st) >> (nb)) + (uint32_t)(tr).deltaFindState]
+
+/* 状态转移仍是四条独立的标量依赖链，只有位流写入需要跨路打包。 */
+typedef struct {
+    uint32_t value;
+    uint32_t count;
+} DhcEncBits;
+
+MEM_STATIC DhcEncBits dhc_take_bits(uint32_t *state, DhcSymbolTransform tr,
+                                    const uint16_t *stab)
+{
+    const uint32_t st = *state;
+    const uint32_t nb = (st + tr.deltaNbBits) >> 16;
+    const DhcEncBits bits = { _bzhi_u32(st, nb), nb };
+    *state = DHC_NEXT(st, nb, tr);
+    return bits;
+}
 #else
 #if defined(__aarch64__) || defined(_M_ARM64)
 /* 复用查表所需的高位，异或消去它们。nb 为零时同样得到零。 */
@@ -278,9 +294,51 @@ MEM_STATIC int dhc_encode_phase(DhcArena ar, DhcEncCtx *ectx,
         SKIP_OR_FLUSH_ALL();
     }
 
-    /* 预热后四路均有四个可读符号。小端读入后从高字节到低字节
-     * 处理，与通用路径逆序访问相同。每路每次最多写入 4*B 位。 */
+    /* 预热后四路均有四个可读符号。每路已有 0..7 位，最多追加 4*B 位。 */
     if (4 * B + 7 < 64) {
+#ifdef DHC_ENABLE_X86_OPT
+        /* 每个 64 位通道对应一条码流。各自的位数和写指针可以不同，
+         * 以整字节刷新后只保留各路余下的低 0..7 位。 */
+        __m256i window = _mm256_setr_epi64x(bc0.bitContainer, bc1.bitContainer,
+                                            bc2.bitContainer, bc3.bitContainer);
+        __m256i pos = _mm256_setr_epi64x(bc0.bitPos, bc1.bitPos, bc2.bitPos, bc3.bitPos);
+        const __m256i low3 = _mm256_set1_epi64x(7);
+        for (int j = i; j > 0; j -= 4) {
+            #pragma GCC unroll 4
+            for (int k = 0; k < 4; ++k) {
+                const DhcEncBits a = dhc_take_bits(&st0, tt[base0[j-k]], stab);
+                const DhcEncBits b = dhc_take_bits(&st1, tt[base1[j-k]], stab);
+                const DhcEncBits c = dhc_take_bits(&st2, tt[base2[j-k]], stab);
+                const DhcEncBits d = dhc_take_bits(&st3, tt[base3[j-k]], stab);
+                const __m256i value = _mm256_cvtepu32_epi64(
+                    _mm_setr_epi32(a.value, b.value, c.value, d.value));
+                const __m256i count = _mm256_cvtepu32_epi64(
+                    _mm_setr_epi32(a.count, b.count, c.count, d.count));
+                window = _mm256_or_si256(window, _mm256_sllv_epi64(value, pos));
+                pos = _mm256_add_epi64(pos, count);
+            }
+
+            /* 和 BIT_flushBitsFast 一样，每路缓冲都已预留整字写入空间。 */
+            const __m256i bytes = _mm256_srli_epi64(pos, 3);
+            #define DHC_FLUSH_LANE(n) do {                                    \
+                MEM_writeLE64(bc##n.ptr, _mm256_extract_epi64(window, n));     \
+                bc##n.ptr += _mm256_extract_epi64(bytes, n);                  \
+            } while (0)
+            DHC_FLUSH_LANE(0); DHC_FLUSH_LANE(1);
+            DHC_FLUSH_LANE(2); DHC_FLUSH_LANE(3);
+            #undef DHC_FLUSH_LANE
+            window = _mm256_srlv_epi64(window, _mm256_andnot_si256(low3, pos));
+            pos = _mm256_and_si256(pos, low3);
+        }
+        #define DHC_SAVE_LANE(n) do {                                         \
+            bc##n.bitContainer = (size_t)_mm256_extract_epi64(window, n);      \
+            bc##n.bitPos = (unsigned)_mm256_extract_epi64(pos, n);            \
+        } while (0)
+        DHC_SAVE_LANE(0); DHC_SAVE_LANE(1);
+        DHC_SAVE_LANE(2); DHC_SAVE_LANE(3);
+        #undef DHC_SAVE_LANE
+#else
+        /* 小端读入后从高字节到低字节处理，与逆序访问相同。 */
         #define DHC_WORD(n) MEM_readLE32(base##n + j - 3)
         #define DHC_BYTE(n, shift) DHC_ENC_SYMBOL(n, (uint8_t)(bytes##n >> (shift)))
         for (int j = i; j > 0; j -= 4) {
@@ -297,6 +355,7 @@ MEM_STATIC int dhc_encode_phase(DhcArena ar, DhcEncCtx *ectx,
         }
         #undef DHC_BYTE
         #undef DHC_WORD
+#endif
     } else {
         for (; i > 0; i -= 4) {
             ENC_ALL_FAST(i);   ENC_ALL_FAST(i-1);
