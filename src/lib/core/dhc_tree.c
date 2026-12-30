@@ -29,6 +29,9 @@
 
 #include <stdio.h>    /* DHC_ERR 展开依赖 fprintf */
 #include <string.h>   /* memset */
+#ifdef DHC_ENABLE_X86_OPT
+#include <immintrin.h>
+#endif
 
 /* =====================================================================
  * 常量与类型
@@ -67,12 +70,47 @@ size_t dhc_tree_scratch(int B)
 {
     if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
     const size_t n = (size_t)dhc_sub_limit(B);
-    const size_t live = DHC_ARENA_BYTES(sizeof(Node) * n, sizeof(Node)) + 2 * n;
+    const size_t live = DHC_ARENA_BYTES(sizeof(Node) * n, sizeof(Node)) +
+                        (B > DHC_MAIN_BITS ? 2 * n : 0);
     const size_t merge = DHC_ARENA_BYTES(FLAT_BYTES(n), sizeof(MNode)) +
                          DHC_ARENA_BYTES(CTRL_BYTES, sizeof(int));
     const size_t codes = DHC_ARENA_BYTES(sizeof(uint32_t) * 2 * n, sizeof(uint32_t));
     return live + (merge > codes ? merge : codes);
 }
+
+#ifdef DHC_ENABLE_X86_OPT
+/* 主表覆盖全部状态时无需维护槽深。每次把连续 16 个孩子配成 8 对，
+ * 子节点编号和排序键都保持原有次序，父节点编号与标量循环一致。 */
+static inline int s_fold_pairs(const MNode *src, MNode *dst, Node *nodes,
+                               int first_id, int pairs)
+{
+    _Static_assert(sizeof(Node) == 4 && offsetof(Node, right) == 2 &&
+                   sizeof(MNode) == 4 && offsetof(MNode, m) == 2,
+                   "unexpected node layout");
+    const __m256i seq = _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7);
+    const __m256i mask = _mm256_set1_epi32(0xffff);
+    int i = 0;
+    for (; i + 8 <= pairs; i += 8) {
+        const __m256i a = _mm256_loadu_si256((const __m256i *)(src + 2*i));
+        const __m256i b = _mm256_loadu_si256((const __m256i *)(src + 2*i + 8));
+        /* 低 16 位是编号，高 16 位是 m 和 kmax。pack 分半区进行，
+         * 交换中间两个 64 位组即可还原原来的相邻关系。 */
+        __m256i ids = _mm256_packus_epi32(_mm256_and_si256(a, mask),
+                                          _mm256_and_si256(b, mask));
+        __m256i keys = _mm256_packus_epi32(_mm256_srli_epi32(a, 16),
+                                           _mm256_srli_epi32(b, 16));
+        ids = _mm256_permute4x64_epi64(ids, 0xd8);
+        keys = _mm256_permute4x64_epi64(keys, 0xd8);
+        /* avg_epu8 的向上取整等价于 (m0 + m1 + 1) >> 1。 */
+        const __m256i avg = _mm256_avg_epu8(keys, _mm256_srli_epi32(keys, 16));
+        const __m256i parent = _mm256_add_epi32(_mm256_set1_epi32(first_id + i), seq);
+        _mm256_storeu_si256((__m256i *)(nodes + i), ids);
+        _mm256_storeu_si256((__m256i *)(dst + i),
+                            _mm256_blend_epi16(parent, _mm256_slli_epi32(avg, 16), 0xaa));
+    }
+    return i;
+}
+#endif
 
 /* =====================================================================
  * s_build_tree_core — 共享构树核心
@@ -86,7 +124,7 @@ size_t dhc_tree_scratch(int B)
  *              (构树前 .code_c 低 8 位为量化 m 键 qm)
  *   n_leaves : 叶子数 (须 > 0)
  *   nodes    : [out] 内部节点数组, 容量 >= n_leaves - 1, 调用方分配
- *   slotmax  : [out] 按节点 id 索引, 调用方清零; 本函数仅对例外槽根
+ *   slotmax  : [out] 无二级表时为 NULL。否则按节点 id 索引, 调用方清零，仅对例外槽根
  *              (落于 k_cut 层的折叠产物) 写入槽内最深码长, 其余保持 0
  *
  *   返回: 根节点 id; 失败返回 -1
@@ -242,13 +280,23 @@ static int s_build_tree_core(DhcArena ar, Sub *all_subs,
              * m 携带全精度均值 (向上取整), kmax 携带子树最深码长 */
             const int p = n >> 1;
             MNode *dst = deep + lst_off[k - 1];   /* k-1==k_cut 时即产物段 */
-            for (int i = 0; i < p; i++) {
+            int i = 0;
+#ifdef DHC_ENABLE_X86_OPT
+            if (!slotmax) {
+                i = s_fold_pairs(lst, dst, nodes + (n_nodes - n_leaves), n_nodes, p);
+                n_nodes += i;
+            }
+#endif
+            for (; i < p; i++) {
                 Node *nd = &nodes[n_nodes - n_leaves];
                 nd->left  = lst[i * 2    ].node_id;
                 nd->right = lst[i * 2 + 1].node_id;
                 dst[i].m    = (uint8_t)((lst[i*2].m + lst[i*2+1].m + 1) >> 1);
-                dst[i].kmax = (lst[i*2].kmax >= lst[i*2+1].kmax)
-                            ?  lst[i*2].kmax : lst[i*2+1].kmax;
+                if (slotmax)
+                    dst[i].kmax = (lst[i*2].kmax >= lst[i*2+1].kmax)
+                                ?  lst[i*2].kmax : lst[i*2+1].kmax;
+                else
+                    dst[i].kmax = 0;
                 dst[i].node_id = (uint16_t)n_nodes++;
             }
         }
@@ -256,8 +304,10 @@ static int s_build_tree_core(DhcArena ar, Sub *all_subs,
         /* 折叠产物即例外槽根 (最终深度恰为 k_cut): 登记槽内最深码长,
          * 供 extract 阶段沿树下推至各叶子的 .deep */
         MNode *coll = deep + lst_off[k_cut];
-        for (int i = 0; i < p_cut; i++)
-            slotmax[coll[i].node_id] = coll[i].kmax;
+        if (slotmax) {
+            for (int i = 0; i < p_cut; i++)
+                slotmax[coll[i].node_id] = coll[i].kmax;
+        }
 
         /* 产物按高 4 位迷你计数排序到 deep[0..p_cut)
          * (深区高层已死, lst_off[k_cut] >= 2*p_cut, 无重叠) */
@@ -413,20 +463,19 @@ int dhc_build_tree(DhcArena ar, Sub *all_subs, int n_subs, int B)
     Node *nodes = (Node*)dhc_arena_alloc_aligned(
         &ar, sizeof(Node) * (size_t)(n_subs > 1 ? n_subs - 1 : 1),
         sizeof(Node));
-    uint8_t *slotmax = (uint8_t*)dhc_arena_alloc_aligned(
-        &ar, 2 * (size_t)n_subs, 1);
-    if (!nodes || !slotmax) {
-        DHC_ERR("dhc_build_tree: arena exhausted (nodes)\n");
-        return -1;
+    if (!nodes) return -1;
+    uint8_t *slotmax = NULL;
+    if (B > DHC_MAIN_BITS) {
+        slotmax = dhc_arena_alloc(&ar, 2 * (size_t)n_subs);
+        if (!slotmax) return -1;
+        memset(slotmax, 0, 2 * (size_t)n_subs);
     }
-    memset(slotmax, 0, 2 * (size_t)n_subs);
 
     const int root = s_build_tree_core(ar, all_subs,
                                        n_subs, nodes, slotmax, B);
     if (root < 0) return -1;
 
-    if (s_extract_codewords(ar, nodes, root, all_subs,
-                            n_subs, B <= DHC_MAIN_BITS ? NULL : slotmax) < 0)
+    if (s_extract_codewords(ar, nodes, root, all_subs, n_subs, slotmax) < 0)
         return -1;
     return root;
 }
