@@ -5,6 +5,7 @@
 #include "dhc_decompress.h"
 #include "dhc_subchannel.h"
 #include "dhc_block_format.h"
+#include "dhc_util.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -24,6 +25,23 @@ int main(void)
     ctx.dhc_cache = &tables;
     dhc_tables_init(&tables);
     CHECK(dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(DHC_B_MAX, BLOCK)) == 0);
+
+    /* Block fingerprints from d90b307. Unequal symbol distributions keep the
+     * four bit positions independent. Stream 3 also ends three bytes early. */
+    for (int b = 10; b <= 14; b += 4) {
+        ctx.B = b;
+        const int n = (b == 10 ? 4096 : BLOCK) - 3;
+        uint32_t seed = 97;
+        for (int i = 0; i < n; ++i) {
+            seed = 1664525u * seed + 1013904223u;
+            const unsigned lane = (unsigned)i / ((n + 3u) / 4);
+            src[i] = (seed >> 24) < 40u * (1 + lane) ? 0 : (uint8_t)(seed >> 16);
+        }
+        const int size = dhc_compress_block(&ctx, src, n, dst, sizeof(dst));
+        CHECK(size == (b == 10 ? 3097 : 95708));
+        const uint32_t crc = dhc_crc32c_update(dhc_crc32c_init(), dst, (size_t)size);
+        CHECK(dhc_crc32c_final(crc) == (b == 10 ? UINT32_C(0x5b7680fb) : UINT32_C(0xf25eb9a9)));
+    }
 
     /* Adjacent lengths exercise all segment remainders and fused tails. */
     for (ctx.B = DHC_B_MIN; ctx.B <= DHC_B_MAX; ++ctx.B) {
