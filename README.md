@@ -50,39 +50,6 @@ Three different ideas are at work here.
 
 ## Measurements
 
-On Silesia with 128 KiB blocks, DHC decoded at **1,326 MiB/s**, about **1.70×** FSE's throughput, while producing nearly the same block size. Encoding reached **728 MiB/s**, about **10.9%** above FSE on this machine.
-
-| Codec | Block output / input | Encode MiB/s | Decode MiB/s |
-| --- | ---: | ---: | ---: |
-| DHC | 61.931% | 727.7 | 1,326.2 |
-| FSE 0.9.0 | 61.957% | 656.4 | 778.5 |
-
-DHC decoded faster on all 12 files in this run. On `nci`, it reached 2,227 MiB/s versus 687 MiB/s for FSE, about 3.24× the throughput.
-
-These are five-run medians on an Intel Core Ultra 5 225H, Windows x64, GCC 15.2. Both codecs used the same logical CPU and block boundaries with native CPU optimization. Timing includes model and table construction and excludes file I/O, outer framing and CRC32C. Block sizes include each codec's block representation. Results depend on the processor, compiler and input.
-
-### Compression ratio by file
-
-![DHC and FSE compressed block size as a percentage of input for each Silesia file](docs/images/silesia-size-en.svg)
-
-### Encoding speed by file
-
-![DHC and FSE encoding throughput for each Silesia file](docs/images/silesia-encode-en.svg)
-
-### Decoding speed by file
-
-![DHC and FSE decoding throughput for each Silesia file](docs/images/silesia-decode-en.svg)
-
-### Kunpeng server · Linux AArch64
-
-On the HiSilicon AArch64 virtual machine, DHC decoded Silesia at **915.8 MiB/s** versus **436.6 MiB/s** for FSE, about **2.10×** the throughput. Encoding reached 416.7 versus 408.8 MiB/s. The server exposed two logical CPUs under QEMU. Its exact processor model was not reported.
-
-![Silesia encoding throughput on the Kunpeng server](docs/images/kunpeng-encode-en.svg)
-
-![Silesia decoding throughput on the Kunpeng server](docs/images/kunpeng-decode-en.svg)
-
-[Platform measurements, including 4 KiB and MSVC](docs/PLATFORMS.md) · [Size chart](docs/images/kunpeng-size-en.svg)
-
 ### Proba80 · a highly skewed distribution
 
 On the 16 MiB Proba80 sample, the optimized Intel build decoded at **3,973 MiB/s**, about **5.78×** FSE. On the Kunpeng server the rate was **2,594 MiB/s**, about **7.08×** FSE. Both codecs produced similarly sized blocks.
@@ -100,6 +67,41 @@ Rates are MiB/s, median of 15 measured rounds after one warm-up. The determinist
 ![Proba80 decode throughput across the three builds](docs/images/prob80-decode-en.svg)
 
 [Raw measurements and reproduction](docs/PLATFORMS.md#proba80)
+
+### Silesia
+
+On Silesia with 128 KiB blocks, DHC decoded at **1,326 MiB/s**, about **1.70×** FSE's throughput, while producing nearly the same block size. Encoding reached **728 MiB/s**, about **10.9%** above FSE on this machine.
+
+| Codec | Block output / input | Encode MiB/s | Decode MiB/s |
+| --- | ---: | ---: | ---: |
+| DHC | 61.931% | 727.7 | 1,326.2 |
+| FSE 0.9.0 | 61.957% | 656.4 | 778.5 |
+
+DHC decoded faster on all 12 files in this run. On `nci`, it reached 2,227 MiB/s versus 687 MiB/s for FSE, about 3.24× the throughput.
+
+These are five-run medians on an Intel Core Ultra 5 225H, Windows x64, GCC 15.2. Both codecs used the same logical CPU and block boundaries with native CPU optimization. Timing includes model and table construction and excludes file I/O, outer framing and CRC32C. Block sizes include each codec's block representation. Results depend on the processor, compiler and input.
+
+#### Compression ratio by file
+
+![DHC and FSE compressed block size as a percentage of input for each Silesia file](docs/images/silesia-size-en.svg)
+
+#### Encoding speed by file
+
+![DHC and FSE encoding throughput for each Silesia file](docs/images/silesia-encode-en.svg)
+
+#### Decoding speed by file
+
+![DHC and FSE decoding throughput for each Silesia file](docs/images/silesia-decode-en.svg)
+
+#### Kunpeng server · Linux AArch64
+
+On the HiSilicon AArch64 virtual machine, DHC decoded Silesia at **915.8 MiB/s** versus **436.6 MiB/s** for FSE, about **2.10×** the throughput. Encoding reached 416.7 versus 408.8 MiB/s. The server exposed two logical CPUs under QEMU. Its exact processor model was not reported.
+
+![Silesia encoding throughput on the Kunpeng server](docs/images/kunpeng-encode-en.svg)
+
+![Silesia decoding throughput on the Kunpeng server](docs/images/kunpeng-decode-en.svg)
+
+[Platform measurements, including 4 KiB and MSVC](docs/PLATFORMS.md) · [Size chart](docs/images/kunpeng-size-en.svg)
 
 ### What does table fusion contribute?
 

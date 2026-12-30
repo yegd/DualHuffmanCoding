@@ -50,39 +50,6 @@ DHC（Dual Huffman Coding）把一个符号分配到多个状态区间，每个�
 
 ## 性能实测
 
-在 Silesia 的 128 KiB 块测试中，DHC 解压吞吐量达到 **1,326 MiB/s**，约为 FSE 的 **1.70 倍**，压缩后块大小基本相当。同一平台上的压缩吞吐量为 **728 MiB/s**，比 FSE 高约 **10.9%**。
-
-| 算法 | 块输出占原文比例 | 压缩 MiB/s | 解压 MiB/s |
-| --- | ---: | ---: | ---: |
-| DHC | 61.931% | 727.7 | 1,326.2 |
-| FSE 0.9.0 | 61.957% | 656.4 | 778.5 |
-
-本轮测试中，DHC 在 12 个文件上的解压速度均更快。以 `nci` 为例，DHC 为 2,227 MiB/s，FSE 为 687 MiB/s，约为其 3.24 倍。
-
-数据为 Intel Core Ultra 5 225H、Windows x64、GCC 15.2 上五轮测试的中位数。两种算法使用相同逻辑核和块边界，并启用本机指令集优化。计时包含建模和建表，排除文件 I/O、外层封装和 CRC32C。块大小包含各自的块内表示。结果受处理器、编译器和输入影响。
-
-### 逐文件压缩率
-
-![Silesia 各文件 DHC 与 FSE 的压缩块大小占原文比例](docs/images/silesia-size-zh.svg)
-
-### 逐文件压缩速度
-
-![Silesia 各文件 DHC 与 FSE 的压缩吞吐量](docs/images/silesia-encode-zh.svg)
-
-### 逐文件解压速度
-
-![Silesia 各文件 DHC 与 FSE 的解压吞吐量](docs/images/silesia-decode-zh.svg)
-
-### 鲲鹏服务器 · Linux AArch64
-
-在 HiSilicon AArch64 虚拟机上，DHC 的 Silesia 解压吞吐量为 **915.8 MiB/s**，FSE 为 **436.6 MiB/s**，约为其 **2.10 倍**。压缩吞吐量分别为 416.7 和 408.8 MiB/s。QEMU 环境暴露了两个逻辑 CPU，系统未报告具体处理器型号。
-
-![鲲鹏服务器上 Silesia 逐文件压缩吞吐量](docs/images/kunpeng-encode-zh.svg)
-
-![鲲鹏服务器上 Silesia 逐文件解压吞吐量](docs/images/kunpeng-decode-zh.svg)
-
-[平台测试详情，含 4 KiB 与 MSVC](docs/PLATFORMS.md) · [压缩率图](docs/images/kunpeng-size-zh.svg)
-
 ### Proba80 · 高偏斜数据
 
 在 16 MiB Proba80 样本上，Intel GCC 优化版解压达到 **3,973 MiB/s**，约为 FSE 的 **5.78 倍**。鲲鹏服务器上达到 **2,594 MiB/s**，约为 FSE 的 **7.08 倍**。两种算法的压缩块大小接近。
@@ -100,6 +67,41 @@ DHC（Dual Huffman Coding）把一个符号分配到多个状态区间，每个�
 ![三种构建的 Proba80 解压吞吐量](docs/images/prob80-decode-zh.svg)
 
 [原始测量与复现方法](docs/PLATFORMS.md#proba80)
+
+### Silesia
+
+在 Silesia 的 128 KiB 块测试中，DHC 解压吞吐量达到 **1,326 MiB/s**，约为 FSE 的 **1.70 倍**，压缩后块大小基本相当。同一平台上的压缩吞吐量为 **728 MiB/s**，比 FSE 高约 **10.9%**。
+
+| 算法 | 块输出占原文比例 | 压缩 MiB/s | 解压 MiB/s |
+| --- | ---: | ---: | ---: |
+| DHC | 61.931% | 727.7 | 1,326.2 |
+| FSE 0.9.0 | 61.957% | 656.4 | 778.5 |
+
+本轮测试中，DHC 在 12 个文件上的解压速度均更快。以 `nci` 为例，DHC 为 2,227 MiB/s，FSE 为 687 MiB/s，约为其 3.24 倍。
+
+数据为 Intel Core Ultra 5 225H、Windows x64、GCC 15.2 上五轮测试的中位数。两种算法使用相同逻辑核和块边界，并启用本机指令集优化。计时包含建模和建表，排除文件 I/O、外层封装和 CRC32C。块大小包含各自的块内表示。结果受处理器、编译器和输入影响。
+
+#### 逐文件压缩率
+
+![Silesia 各文件 DHC 与 FSE 的压缩块大小占原文比例](docs/images/silesia-size-zh.svg)
+
+#### 逐文件压缩速度
+
+![Silesia 各文件 DHC 与 FSE 的压缩吞吐量](docs/images/silesia-encode-zh.svg)
+
+#### 逐文件解压速度
+
+![Silesia 各文件 DHC 与 FSE 的解压吞吐量](docs/images/silesia-decode-zh.svg)
+
+#### 鲲鹏服务器 · Linux AArch64
+
+在 HiSilicon AArch64 虚拟机上，DHC 的 Silesia 解压吞吐量为 **915.8 MiB/s**，FSE 为 **436.6 MiB/s**，约为其 **2.10 倍**。压缩吞吐量分别为 416.7 和 408.8 MiB/s。QEMU 环境暴露了两个逻辑 CPU，系统未报告具体处理器型号。
+
+![鲲鹏服务器上 Silesia 逐文件压缩吞吐量](docs/images/kunpeng-encode-zh.svg)
+
+![鲲鹏服务器上 Silesia 逐文件解压吞吐量](docs/images/kunpeng-decode-zh.svg)
+
+[平台测试详情，含 4 KiB 与 MSVC](docs/PLATFORMS.md) · [压缩率图](docs/images/kunpeng-size-zh.svg)
 
 ### 表项合并带来多少收益
 
