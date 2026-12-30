@@ -95,7 +95,7 @@ These are five-run medians on an Intel Core Ultra 5 225H, Windows x64, GCC 15.2.
 
 #### Kunpeng server · Linux AArch64
 
-On the HiSilicon AArch64 virtual machine, DHC decoded Silesia at **915.8 MiB/s** versus **436.6 MiB/s** for FSE, about **2.10×** the throughput. Encoding reached 416.7 versus 408.8 MiB/s. The server exposed two logical CPUs under QEMU. Its exact processor model was not reported.
+On the Kunpeng 920 AArch64 virtual machine, DHC decoded Silesia at **915.8 MiB/s** versus **436.6 MiB/s** for FSE, about **2.10×** the throughput. Encoding reached 416.7 versus 408.8 MiB/s. The QEMU guest exposed two logical CPUs.
 
 ![Silesia encoding throughput on the Kunpeng server](docs/images/kunpeng-encode-en.svg)
 

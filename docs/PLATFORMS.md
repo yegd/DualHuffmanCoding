@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 
 ## Linux AArch64 and Windows x64
 
-The Kunpeng server reported HiSilicon, AArch64 and QEMU virtualization. The guest exposed two logical CPUs, one core and two threads per core. The exact processor model was not reported. GCC 13.3 compiled the portable ARM64 paths with `-O3 -DNDEBUG -mcpu=native`. Both codecs ran on logical CPU 0.
+The server uses a Kunpeng 920 processor. The AArch64 QEMU guest exposed two logical CPUs, one core and two threads per core. GCC 13.3 compiled the portable ARM64 paths with `-O3 -DNDEBUG -mcpu=native`. Both codecs ran on logical CPU 0.
 
 The Windows MSVC run used an Intel Core Ultra 5 225H, logical CPU 2, Visual Studio 2022 Developer Command Prompt 17.14.26 and MSVC 19.44.35222. The build used `/std:c11 /O2 /Ob2 /utf-8` and the portable DHC path. The GCC x64 result in the main report enables the GCC-specific x86 optimization path with `-march=native`. These runs differ in both compiler and codec implementation path.
 
@@ -59,7 +59,7 @@ Use an available CPU index for `--pin`. The MSVC run compiled the same sources i
 
 ## 中文说明
 
-鲲鹏服务器的系统信息显示 HiSilicon、AArch64 和 QEMU 虚拟化。系统暴露 2 个逻辑 CPU、1 个核心、每核心 2 个线程，未报告具体处理器型号。使用 GCC 13.3、`-O3 -DNDEBUG -mcpu=native` 构建 ARM64 路径，在逻辑 CPU 0 上测量。
+服务器采用鲲鹏 920 处理器。AArch64 QEMU 虚拟机暴露 2 个逻辑 CPU、1 个核心、每核心 2 个线程。使用 GCC 13.3、`-O3 -DNDEBUG -mcpu=native` 构建 ARM64 路径，在逻辑 CPU 0 上测量。
 
 128 KiB 块下，DHC 解压速度约为 FSE 的 **2.10 倍**。4 KiB 块下约为 **1.31 倍**，同时压缩块更小。各算法的输出大小与对应的 x64 测试一致。
 

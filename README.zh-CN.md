@@ -95,7 +95,7 @@ DHC（Dual Huffman Coding）把一个符号分配到多个状态区间，每个�
 
 #### 鲲鹏服务器 · Linux AArch64
 
-在 HiSilicon AArch64 虚拟机上，DHC 的 Silesia 解压吞吐量为 **915.8 MiB/s**，FSE 为 **436.6 MiB/s**，约为其 **2.10 倍**。压缩吞吐量分别为 416.7 和 408.8 MiB/s。QEMU 环境暴露了两个逻辑 CPU，系统未报告具体处理器型号。
+在鲲鹏 920 AArch64 虚拟机上，DHC 的 Silesia 解压吞吐量为 **915.8 MiB/s**，FSE 为 **436.6 MiB/s**，约为其 **2.10 倍**。压缩吞吐量分别为 416.7 和 408.8 MiB/s。QEMU 虚拟机暴露了两个逻辑 CPU。
 
 ![鲲鹏服务器上 Silesia 逐文件压缩吞吐量](docs/images/kunpeng-encode-zh.svg)
 

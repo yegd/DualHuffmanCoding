@@ -4,7 +4,7 @@
   "sha256": "739d431a815635ea1b8ab3c4d4eccc4c622058a456b8f4c4add90b2795a9b149",
   "entropy_bits_per_byte": 0.9044451454064694,
   "block_bytes": 131072,
-  "cpu": "HiSilicon AArch64 (QEMU virtual machine)",
+  "cpu": "Kunpeng 920 (AArch64, QEMU virtual machine)",
   "cpu_index": 0,
   "build": "Linux AArch64 GCC 13.3 -O3 -mcpu=native",
   "exe_sha256": "9aa2737e114dbee34a23f109424fa1d606158eef3a882032fdeeee9ae313a3a8",

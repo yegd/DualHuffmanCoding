@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="848" viewBox="0 0 1040 848" role="img" aria-labelledby="title desc">
 <title id="title">Silesia 压缩后占比</title>
-<desc id="desc">DHC and FSE, %, 128 KiB blocks, HiSilicon AArch64 (QEMU virtual machine).</desc>
+<desc id="desc">DHC and FSE, %, 128 KiB blocks, Kunpeng 920 (AArch64, QEMU virtual machine).</desc>
 <style>text{font-family:Segoe UI,Arial,Microsoft YaHei,Noto Sans CJK SC,sans-serif;fill:#183345} .small{font-size:13px;fill:#536b7c}</style>
 <rect width="1040" height="848" rx="16" fill="#f5f8fa"/>
 <text x="30" y="37" font-size="24" font-weight="700">Silesia 压缩后占比</text>
-<text x="30" y="62" class="small">128 KiB · HiSilicon AArch64 (QEMU virtual machine) · 越低越好 · %</text>
+<text x="30" y="62" class="small">128 KiB · Kunpeng 920 (AArch64, QEMU virtual machine) · 越低越好 · %</text>
 <rect x="30" y="79" width="16" height="12" rx="2" fill="#087f8c"/><text x="53" y="90" font-size="14">DHC</text>
 <rect x="115" y="79" width="16" height="12" rx="2" fill="#65758b"/><text x="138" y="90" font-size="14">FSE 0.9.0</text>
 <path d="M150.0 112 V796" stroke="#d4dfe5" stroke-dasharray="3 4"/>

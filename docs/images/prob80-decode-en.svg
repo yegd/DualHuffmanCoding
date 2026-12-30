@@ -18,7 +18,7 @@
 <rect x="250" y="231" width="82.24" height="19" rx="3" fill="#65758b"/>
 <text x="339.2" y="246" font-size="14">642.4</text>
 <path d="M28 270 H950" stroke="#d4dfe5"/>
-<text x="28" y="316" font-size="15" font-weight="600">HiSilicon AArch64 · GCC</text>
+<text x="28" y="316" font-size="15" font-weight="600">Kunpeng 920 · GCC</text>
 <rect x="250" y="294" width="332.08" height="19" rx="3" fill="#087f8c"/>
 <text x="589.1" y="309" font-size="14">2,594.0</text>
 <rect x="250" y="319" width="46.94" height="19" rx="3" fill="#65758b"/>

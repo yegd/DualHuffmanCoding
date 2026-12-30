@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS = [
     ("Intel 225H · GCC", "prob80-gcc.json"),
     ("Intel 225H · MSVC", "prob80-msvc.json"),
-    ("HiSilicon AArch64 · GCC", "prob80-kunpeng.json"),
+    ("Kunpeng 920 · GCC", "prob80-kunpeng.json"),
 ]
 
 

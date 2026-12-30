@@ -3,7 +3,7 @@
   "affiliation": "开源软件与实时系统教育部工程研究中心",
   "license": "MIT",
   "when": "2026-12-30T07:42:20+08:00",
-  "cpu": "HiSilicon AArch64 (QEMU virtual machine)",
+  "cpu": "Kunpeng 920 (AArch64, QEMU virtual machine)",
   "cpu_index": 0,
   "os": "Linux-6.8.0-106-generic-aarch64-with-glibc2.39",
   "build": "Linux AArch64 GCC 13.3 Release -O3 -mcpu=native",
