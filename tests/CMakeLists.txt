@@ -24,6 +24,7 @@ add_test(NAME format.fields COMMAND dhc_test_format)
 add_executable(dhc_test_bounds test_bounds.c)
 dhc_configure_target(dhc_test_bounds)
 target_include_directories(dhc_test_bounds PRIVATE ../src/lib/common ../src/lib/core ../src/lib/format)
+target_include_directories(dhc_test_bounds SYSTEM PRIVATE ../third_party)
 target_link_libraries(dhc_test_bounds PRIVATE dhc::dhc)
 add_test(NAME codec.bounds COMMAND dhc_test_bounds)
 
