@@ -59,7 +59,7 @@ unsigned dhc_version_number(void);
 #define DHC_DEFAULT_BLOCK_LOG2 17
 #endif
 #if DHC_DEFAULT_BLOCK_LOG2 == 12
-/** 4 KiB 页采用 1024 个状态。v0 索引最多容纳 32 GiB 的分页输入。 */
+/** 4 KiB 页采用 1024 个状态。默认编码预算支持 32 GiB 的分页输入。 */
 #define DHC_DEFAULT_B 10
 #elif DHC_DEFAULT_BLOCK_LOG2 >= 17 && DHC_DEFAULT_BLOCK_LOG2 <= 29
 /** 大块沿用 16384 个状态。解码始终读取文件头中的 B。 */
@@ -76,7 +76,7 @@ typedef enum {
     DHC_RESOURCE_ERROR = -3,     /**< 内存、工作区或后台线程资源不足。 */
     DHC_INVALID_FORMAT = -4,     /**< 文件截断、格式不合法或版本不支持。 */
     DHC_CHECKSUM_MISMATCH = -5,  /**< 解压后数据的 CRC32C 与文件头不匹配。 */
-    DHC_SIZE_LIMIT = -6,         /**< 输入超出格式或当前实现的大小限制。 */
+    DHC_SIZE_LIMIT = -6,         /**< 超过本地输入、输出、块数或解压倍率上限。 */
     DHC_ENCODE_ERROR = -7        /**< 无法生成合法的压缩块或文件头。 */
 } DhcStatus;
 

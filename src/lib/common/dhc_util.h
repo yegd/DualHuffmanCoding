@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /**
  * @file dhc_util.h
- * @brief 位操作、诊断宏和 CRC32C 的内部接口。CRC32C 实现在 dhc_util.c。
+ * @brief 位操作和 CRC32C 的内部接口。CRC32C 实现在 dhc_util.c。
  * @author 叶国栋
  * @par 单位
  * 开源软件与实时系统教育部工程研究中心
@@ -9,23 +9,9 @@
 #ifndef DHC_UTIL_H
 #define DHC_UTIL_H
 
-#include <stdio.h>
-#include <stdlib.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <zstd/mem.h>
-
-#ifdef DHC_DEBUG
-  #define DHC_ERR(...) \
-    do { \
-        fprintf(stderr, "[%s:%d] ", __func__, __LINE__); \
-        fprintf(stderr, __VA_ARGS__); \
-        fputc('\n', stderr); \
-        fflush(stderr); \
-    } while(0)
-#else
-  #define DHC_ERR(...) do { if (0) fprintf(stderr, __VA_ARGS__); } while (0)
-#endif
 
 #if defined(__GNUC__)
 #define LIKELY(x) (__builtin_expect((x), 1))
@@ -122,8 +108,5 @@ uint32_t dhc_crc32c_init(void);
 uint32_t dhc_crc32c_update(uint32_t crc, const void *data, size_t len);
 /** 完成最终异或，返回可用于存储和比较的 CRC32C。 */
 uint32_t dhc_crc32c_final(uint32_t crc);
-
-/* 查询当前 CRC32C 是否走硬件路径 (调试用) */
-int dhc_crc32c_is_hw(void);
 
 #endif /* DHC_UTIL_H */

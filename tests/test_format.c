@@ -83,6 +83,64 @@ static void check_header(void)
     CHECK(dhc_hdr_pack(&original, sizes, bytes, sizeof(bytes)) == 0);
 }
 
+/* Exercise the wire fields independently of any decoder budget. */
+static void check_large_header(void)
+{
+    enum { N = 2049 };
+    uint32_t sizes[N];
+    uint8_t bytes[1024];
+    DhcFileHeader h, parsed;
+    dhc_hdr_init_defaults(&h);
+    h.has_param[DHC_PARAM_B] = h.has_param[DHC_PARAM_BLOCK_LOG2] = 1;
+    h.has_param[DHC_PARAM_BLK_SIZES_BITS] = 1;
+    h.B = 14;
+    h.block_log2 = 29;
+    h.block_sizes_bits = 2;
+    h.n_blocks = N;
+    h.total_size = (1ULL << 40) + 1;
+    for (size_t i = 0; i < N; ++i) sizes[i] = 2;
+    size_t n = dhc_hdr_pack(&h, sizes, bytes, sizeof(bytes));
+    CHECK(n == 27 + (N + 3) / 4);
+    FILE *f = tmpfile();
+    CHECK(f && fwrite(bytes, 1, n, f) == n);
+    rewind(f);
+    CHECK(dhc_hdr_read_meta(f, &parsed) == DHC_OK && parsed.total_size == h.total_size);
+    CHECK(dhc_hdr_read_block_sizes(f, &parsed, sizes, N) == DHC_OK);
+    CHECK(fclose(f) == 0);
+
+    /* Reject an impossible index width before applying local size limits. */
+    bytes[26] = 1;
+    f = tmpfile();
+    CHECK(f && fwrite(bytes, 1, 27, f) == 27);
+    rewind(f);
+    CHECK(dhc_hdr_read_meta(f, &parsed) == DHC_ERR_BAD_BITS_WIDTH);
+    CHECK(fclose(f) == 0);
+
+    /* Use just the metadata for the largest possible index. No large allocation. */
+    h.n_blocks = UINT32_MAX;
+    h.block_sizes_bits = 32;
+    h.total_size = (uint64_t)UINT32_MAX << h.block_log2;
+    CHECK(dhc_hdr_calc_size(&h) == 27 + 4ULL * UINT32_MAX);
+    CHECK(dhc_hdr_pack(&h, NULL, bytes, sizeof(bytes)) == 0);
+    memcpy(bytes + 16, &h.n_blocks, 4);
+    bytes[26] = h.block_sizes_bits;
+    const uint64_t totals[] = {h.total_size, h.total_size + 1, UINT64_MAX, UINT32_MAX - 1u};
+    for (size_t i = 0; i < sizeof(totals) / sizeof(totals[0]); ++i) {
+        memcpy(bytes + 8, &totals[i], 8);
+        f = tmpfile();
+        CHECK(f && fwrite(bytes, 1, 27, f) == 27);
+        rewind(f);
+        int rc = dhc_hdr_read_meta(f, &parsed);
+        if (i == 0) {
+            CHECK(rc == DHC_OK && parsed.n_blocks == UINT32_MAX);
+            CHECK(dhc_hdr_read_block_sizes(f, &parsed, sizes, N) == DHC_ERR_BUF_TOO_SMALL);
+        } else {
+            CHECK(rc == DHC_ERR_INCONSISTENT_HEADER);
+        }
+        CHECK(fclose(f) == 0);
+    }
+}
+
 /* Variable-sized files need neither full blocks nor a checksum field.
  * The declared maximum must not dictate the buffers for these short blocks. */
 static void check_small_blocks(void)
@@ -220,6 +278,7 @@ static void check_blocks(void)
 int main(void)
 {
     check_header();
+    check_large_header();
     check_index_batches();
     check_blocks();
     check_small_blocks();

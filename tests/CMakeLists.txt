@@ -21,6 +21,16 @@ target_link_libraries(dhc_test_format PRIVATE dhc::dhc)
 target_include_directories(dhc_test_format PRIVATE ../src/lib/common ../src/lib/format)
 add_test(NAME format.fields COMMAND dhc_test_format)
 
+# Compile the file pipeline with small budgets, sharing the normal format and codec.
+add_executable(dhc_test_limits test_limits.c ../src/lib/dhc_stream.c)
+dhc_configure_target(dhc_test_limits)
+target_include_directories(dhc_test_limits PRIVATE ../src/lib/common ../src/lib/core ../src/lib/format)
+target_include_directories(dhc_test_limits SYSTEM PRIVATE ../third_party)
+target_compile_definitions(dhc_test_limits PRIVATE DHC_DECODE_MAX_OUTPUT_MIB=1
+    DHC_DECODE_MAX_BLOCKS=4 DHC_DECODE_MAX_RATIO=31 DHC_MEMORY_LIMIT_MIB=2)
+target_link_libraries(dhc_test_limits PRIVATE dhc::dhc)
+add_test(NAME api.limits COMMAND dhc_test_limits)
+
 add_executable(dhc_test_bounds test_bounds.c)
 dhc_configure_target(dhc_test_bounds)
 target_include_directories(dhc_test_bounds PRIVATE ../src/lib/common ../src/lib/core ../src/lib/format)
@@ -34,11 +44,14 @@ target_include_directories(dhc_test_workspace PRIVATE ../src/lib/common ../src/l
 target_link_libraries(dhc_test_workspace PRIVATE dhc::dhc)
 add_test(NAME codec.workspace COMMAND dhc_test_workspace)
 
-add_executable(dhc_test_skew test_skew.c)
-dhc_configure_target(dhc_test_skew)
-target_include_directories(dhc_test_skew PRIVATE ../src/lib/common ../src/lib/core)
-target_link_libraries(dhc_test_skew PRIVATE dhc::dhc)
-add_test(NAME model.skew COMMAND dhc_test_skew)
+foreach(test skew tree)
+    set(target dhc_test_${test})
+    add_executable(${target} test_${test}.c)
+    dhc_configure_target(${target})
+    target_include_directories(${target} PRIVATE ../src/lib/common ../src/lib/core)
+    target_link_libraries(${target} PRIVATE dhc::dhc)
+    add_test(NAME model.${test} COMMAND ${target})
+endforeach()
 
 if(TARGET dhc_cli)
     add_test(NAME cli.selftest COMMAND dhc_cli selftest)

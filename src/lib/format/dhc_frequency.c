@@ -10,7 +10,6 @@
 #include <stdint.h>
 
 #include "dhc_block_format.h"
-#include "dhc_util.h"
 #include <zstd/mem.h>
 #include <zstd/bitstream.h>
 #include <zstd/bits.h>
@@ -324,13 +323,9 @@ int dhc_blk_write_freq(const uint16_t *enc_freq_bytes,
     int freq_len = 0;
     if (dhc_encode_levels_to_stream(enc_freq_bytes, dst, dst_cap,
                                      &freq_len) < 0) {
-        DHC_ERR("[write_freq] encode_levels failed: dst_cap=%d", dst_cap);
         return -1;
     }
-    if (freq_len <= 0 || freq_len > DHC_ENC_FREQ_MAX_BYTES) {
-        DHC_ERR("[write_freq] bad freq_len=%d", freq_len);
-        return -1;
-    }
+    if (freq_len <= 0 || freq_len > DHC_ENC_FREQ_MAX_BYTES) return -1;
     return freq_len;
 }
 
@@ -341,13 +336,7 @@ int dhc_blk_parse_freq(const uint8_t *src, int src_size,
                         uint16_t *enc_freq_bytes)
 {
     if (!src || !enc_freq_bytes) return -1;
-    if (src_size <= 0 || src_size > DHC_ENC_FREQ_MAX_BYTES) {
-        DHC_ERR("[parse_freq] bad src_size=%d", src_size);
-        return -1;
-    }
-    if (dhc_decode_levels_from_stream(src, src_size, enc_freq_bytes) < 0) {
-        DHC_ERR("[parse_freq] decode_levels failed: src_size=%d", src_size);
-        return -1;
-    }
+    if (src_size <= 0 || src_size > DHC_ENC_FREQ_MAX_BYTES) return -1;
+    if (dhc_decode_levels_from_stream(src, src_size, enc_freq_bytes) < 0) return -1;
     return 0;
 }

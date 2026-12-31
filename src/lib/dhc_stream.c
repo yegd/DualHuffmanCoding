@@ -14,6 +14,7 @@
 #include "dhc_file_format.h"
 #include "dhc_platform.h"
 #include "dhc_profile.h"
+#include "dhc_resource_limits.h"
 #include "dhc_subchannel.h"
 #include "dhc_util.h"
 #include "dhc_workspace.h"
@@ -58,11 +59,19 @@ static DhcStatus prepare_header(FileJob *job, FILE *input, FILE *output)
     } else {
         int rc = dhc_hdr_read_meta(input, h);
         if (rc != DHC_OK) return ferror(input) ? DHC_IO_ERROR : DHC_INVALID_FORMAT;
+
+        /* 本地预算在分配索引、启动工作线程或写出原文之前生效。 */
+        if (h->total_size > DHC_DECODE_MAX_BYTES || h->n_blocks > DHC_DECODE_MAX_BLOCKS)
+            return DHC_SIZE_LIMIT;
+#if DHC_DECODE_MAX_RATIO > 0
+        /* total_size > length * ratio，改用除法避免大文件乘法溢出。 */
+        if (h->total_size && (h->total_size - 1) / DHC_DECODE_MAX_RATIO >= (uint64_t)length)
+            return DHC_SIZE_LIMIT;
+#endif
     }
 
     /* 每个非空块至少需要一个前缀字节和一个载荷字节。
      * 在分配索引前先核对实际文件长度。 */
-    if (h->n_blocks > DHC_MAX_BLOCKS) return DHC_SIZE_LIMIT;
     job->compressed_bytes = dhc_hdr_calc_size(h);
     if (job->direction == DECODE &&
         job->compressed_bytes + 2ULL * h->n_blocks > (uint64_t)length)

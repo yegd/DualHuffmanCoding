@@ -8,9 +8,7 @@
  */
 
 #include "dhc_arena.h"
-#include <stdio.h>
 #include <stdlib.h>
-#include "dhc_util.h"
 
 int dhc_arena_init(DhcArena *ar, size_t capacity) {
     if (!ar) return -1;
@@ -18,7 +16,6 @@ int dhc_arena_init(DhcArena *ar, size_t capacity) {
     ar->capacity = capacity;
     ar->top      = 0;
     if (!ar->base) {
-        DHC_ERR("[arena] init failed: cannot malloc %zu bytes\n", capacity);
         ar->capacity = 0;
         return -1;
     }

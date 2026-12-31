@@ -12,7 +12,6 @@
 
 #include "dhc_file_format.h"
 #include <string.h>
-#include "dhc_util.h"
 #include <zstd/mem.h>
 
 /* ==================== 文件级常量 ==================== */
@@ -56,16 +55,16 @@ static const DhcParamLayout *layout_lookup(uint8_t id) {
 
 
 /* ==================== 参数注册表 ====================
- * ID 为下标, 未注册项字段全 0 (name = NULL, value_size = 0).
+ * ID 为下标，未注册项的字段全为 0。
  * default_val 用于 init_defaults 时的初值. */
 static const DhcParamSpec g_dhc_param_registry[256] = {
-    [DHC_PARAM_B]              = { DHC_PARAM_B,              1, 0, "B"                },
-    [DHC_PARAM_BLOCK_LOG2]     = { DHC_PARAM_BLOCK_LOG2,     1, 0, "block_log2"       },
-    [DHC_PARAM_BLK_SIZES_BITS] = { DHC_PARAM_BLK_SIZES_BITS, 1, 1, "block_sizes_bits" },
-    [DHC_PARAM_CRC32_H]        = { DHC_PARAM_CRC32_H,        4, 0, "crc32_h"          },
-    [DHC_PARAM_CRC32_C]        = { DHC_PARAM_CRC32_C,        4, 0, "crc32_c"          },
-    [DHC_PARAM_CRC32_D]        = { DHC_PARAM_CRC32_D,        4, 0, "crc32_d"          },
-    [DHC_PARAM_CRC32C_D]       = { DHC_PARAM_CRC32C_D,       4, 0, "crc32c_d"         },
+    [DHC_PARAM_B]              = { DHC_PARAM_B,              1, 0 },
+    [DHC_PARAM_BLOCK_LOG2]     = { DHC_PARAM_BLOCK_LOG2,     1, 0 },
+    [DHC_PARAM_BLK_SIZES_BITS] = { DHC_PARAM_BLK_SIZES_BITS, 1, 1 },
+    [DHC_PARAM_CRC32_H]        = { DHC_PARAM_CRC32_H,        4, 0 },
+    [DHC_PARAM_CRC32_C]        = { DHC_PARAM_CRC32_C,        4, 0 },
+    [DHC_PARAM_CRC32_D]        = { DHC_PARAM_CRC32_D,        4, 0 },
+    [DHC_PARAM_CRC32C_D]       = { DHC_PARAM_CRC32C_D,       4, 0 },
 };
 
 static const DhcParamSpec *dhc_param_lookup(uint8_t id) {
@@ -132,7 +131,7 @@ void dhc_hdr_init_defaults(DhcFileHeader *h) {
 size_t dhc_hdr_calc_size(const DhcFileHeader *h)
 {
     size_t size = DHC_HDR_FIXED_SIZE;
-    if (!h || h->n_blocks > DHC_MAX_BLOCKS) return 0;
+    if (!h) return 0;
 
     /* para[] + para_v[] */
     for (int id = 1; id < 256; id++) {
@@ -142,7 +141,7 @@ size_t dhc_hdr_calc_size(const DhcFileHeader *h)
         }
     }
 
-    /* block_sizes[] 按 bit 计算, 尾部字节对齐 */
+    /* 即使有 UINT32_MAX 项，按 32 位打包也不足 16 GiB。 */
     size_t bs_bits  = (size_t)h->n_blocks * h->block_sizes_bits;
     size_t bs_bytes = (bs_bits + 7) / 8;
     size += bs_bytes;
@@ -222,96 +221,26 @@ static uint8_t *pack_block_sizes(uint8_t *p, int nbits, uint32_t count,
 static int validate_meta(const DhcFileHeader *h)
 {
     if (h->n_blocks && (!h->has_param[DHC_PARAM_B] ||
-                       !h->has_param[DHC_PARAM_BLOCK_LOG2] ||
-                       !h->has_param[DHC_PARAM_BLK_SIZES_BITS] ||
-                       h->n_blocks > h->total_size))
+                        !h->has_param[DHC_PARAM_BLOCK_LOG2] ||
+                        !h->has_param[DHC_PARAM_BLK_SIZES_BITS]))
         return DHC_ERR_INCONSISTENT_HEADER;
-    /* ---- 1. total_size 上界 ---- */
-    if (h->total_size > DHC_MAX_TOTAL_SIZE) {
-        DHC_ERR("total_size exceeds limit (%llu > %llu)",
-                (unsigned long long)h->total_size,
-                (unsigned long long)DHC_MAX_TOTAL_SIZE);
-        return DHC_ERR_INVALID_TOTAL_SIZE;
-    }
+    if (h->has_param[DHC_PARAM_BLOCK_LOG2] && h->block_log2 > DHC_BLOCK_LOG2_MAX)
+        return DHC_ERR_INVALID_BLOCK_LOG2;
+    if (h->has_param[DHC_PARAM_B] && (h->B < DHC_B_MIN || h->B > DHC_B_MAX))
+        return DHC_ERR_INVALID_B;
+    if (h->has_param[DHC_PARAM_BLK_SIZES_BITS] &&
+        (h->block_sizes_bits < DHC_BLK_SIZES_BITS_MIN ||
+         h->block_sizes_bits > DHC_BLK_SIZES_BITS_MAX))
+        return DHC_ERR_BAD_BITS_WIDTH;
+    /* 非空块至少含前缀和一个载荷字节，1 位索引无法表示其长度。 */
+    if (h->n_blocks && h->block_sizes_bits < 2) return DHC_ERR_BAD_BITS_WIDTH;
 
-    /* ---- 2. block_log2 范围 ---- */
-    if (h->has_param[DHC_PARAM_BLOCK_LOG2]) {
-        if (h->block_log2 > DHC_BLOCK_LOG2_MAX) {
-            DHC_ERR("block_log2 out of range [%d, %d]: %d",
-                    DHC_BLOCK_LOG2_MIN, DHC_BLOCK_LOG2_MAX, h->block_log2);
-            return DHC_ERR_INVALID_BLOCK_LOG2;
-        }
-    }
-
-    /* ---- 3. B 范围 ---- */
-    if (h->has_param[DHC_PARAM_B]) {
-        if (h->B < DHC_B_MIN || h->B > DHC_B_MAX) {
-            DHC_ERR("B out of range [%d, %d]: %d",
-                    DHC_B_MIN, DHC_B_MAX, h->B);
-            return DHC_ERR_INVALID_B;
-        }
-    }
-
-    /* ---- 4. block_sizes_bits 范围 ----
-     * 位宽 > 32 会让 (1u << nbits) - 1 溢出, 必须提前拦截. */
-    if (h->has_param[DHC_PARAM_BLK_SIZES_BITS]) {
-        if (h->block_sizes_bits < DHC_BLK_SIZES_BITS_MIN ||
-            h->block_sizes_bits > DHC_BLK_SIZES_BITS_MAX) {
-            DHC_ERR("block_sizes_bits out of range [%d, %d]: %d",
-                    DHC_BLK_SIZES_BITS_MIN, DHC_BLK_SIZES_BITS_MAX,
-                    h->block_sizes_bits);
-            return DHC_ERR_BAD_BITS_WIDTH;
-        }
-    }
-
-    /* ---- 5. n_blocks 与 total_size / block_size 的一致性 ---- */
-    if (h->has_param[DHC_PARAM_BLOCK_LOG2] && h->n_blocks > 0) {
-        uint64_t block_size = 1ULL << h->block_log2;
-
-        /* 溢出守卫: n_blocks × block_size 不能超过 uint64_t.
-         * 当前 block_log2 ≤ 29 + n_blocks ≤ 2^32 时不会触发,
-         * 保留兜底以便未来放宽上限. */
-        if ((uint64_t)h->n_blocks > (UINT64_MAX / block_size)) {
-            DHC_ERR("n_blocks * block_size overflow "
-                    "(n=%u, block_size=%llu)",
-                    h->n_blocks, (unsigned long long)block_size);
-            return DHC_ERR_INCONSISTENT_HEADER;
-        }
-
-        uint64_t max_total = (uint64_t)h->n_blocks * block_size;
-
-        /* total_size 不能超过 n_blocks * block_size (每块最多满载) */
-        if (h->total_size > max_total) {
-            DHC_ERR("total_size (%llu) > n_blocks (%u) * block_size (%llu)",
-                    (unsigned long long)h->total_size,
-                    h->n_blocks,
-                    (unsigned long long)block_size);
-            return DHC_ERR_INCONSISTENT_HEADER;
-        }
-
-        /* n_blocks 至少要能装下 total_size (向上取整) */
-        uint64_t min_blocks_needed =
-            (h->total_size + block_size - 1) / block_size;
-        if ((uint64_t)h->n_blocks < min_blocks_needed) {
-            DHC_ERR("n_blocks (%u) too few for total_size (%llu) "
-                    "with block_size (%llu)",
-                    h->n_blocks,
-                    (unsigned long long)h->total_size,
-                    (unsigned long long)block_size);
-            return DHC_ERR_INCONSISTENT_HEADER;
-        }
-    }
-
-    /* ---- 6. n_blocks 与 total_size 的零值一致性 ---- */
-    if (h->n_blocks == 0 && h->total_size > 0) {
-        DHC_ERR("n_blocks == 0 but total_size (%llu) > 0",
-                (unsigned long long)h->total_size);
+    /* 每块允许 1 到 2^block_log2 字节。32 位块数左移至多 29 位，
+     * 结果可用 uint64_t 表示，无需对外部传入的 total_size 做向上取整。 */
+    if (!h->n_blocks) return h->total_size == 0 ? DHC_OK : DHC_ERR_INCONSISTENT_HEADER;
+    if (h->total_size < h->n_blocks ||
+        h->total_size > ((uint64_t)h->n_blocks << h->block_log2))
         return DHC_ERR_INCONSISTENT_HEADER;
-    }
-    if (h->n_blocks > 0 && h->total_size == 0) {
-        DHC_ERR("n_blocks (%u) > 0 but total_size == 0", h->n_blocks);
-        return DHC_ERR_INCONSISTENT_HEADER;
-    }
 
     return DHC_OK;
 }
@@ -325,9 +254,7 @@ static int validate_meta(const DhcFileHeader *h)
  *   - block_log2                ∈ [MIN, MAX]
  *   - B                         ∈ [MIN, MAX]
  *   - block_sizes_bits          ∈ [1, 32]
- *   - total_size                ≤ DHC_MAX_TOTAL_SIZE
- *   - (n_blocks == 0) ⇔ (total_size == 0)
- *   - total_size ≤ n_blocks × block_size (向上取整)
+ *   - n_blocks ≤ total_size ≤ n_blocks × block_size
  *   - 每个 block_sizes[b] 能被 bits 位宽容纳
  *
  * 注: 最后一条是防御性冗余, 上游 transfer_blocks 里已经检查过.
@@ -335,23 +262,17 @@ static int validate_meta(const DhcFileHeader *h)
 static int pack_validate(const DhcFileHeader *h, const uint32_t *block_sizes)
 {
     /* version */
-    if (h->version != DHC_FORMAT_VERSION) {
-        DHC_ERR("pack: unsupported version: %u", h->version);
-        return -1;
-    }
+    if (h->version != DHC_FORMAT_VERSION) return -1;
 
     /* 保证长度计算、字段映射与实际写入长度一致。 */
     for (unsigned id = 0; id < 256; ++id) {
         if (!h->has_param[id]) continue;
         const DhcParamSpec *spec = dhc_param_lookup((uint8_t)id);
         const DhcParamLayout *layout = layout_lookup((uint8_t)id);
-        if (!spec || !layout || spec->value_size != layout->size) {
-            DHC_ERR("pack: invalid registration for parameter 0x%02X", id);
-            return -1;
-        }
+        if (!spec || !layout || spec->value_size != layout->size) return -1;
     }
 
-    if (validate_meta(h) != DHC_OK || h->n_blocks > DHC_MAX_BLOCKS) return -1;
+    if (validate_meta(h) != DHC_OK) return -1;
 
     /* 单块长度不能超过位宽表达上限 (防御性冗余) */
     if (h->n_blocks > 0) {
@@ -362,8 +283,6 @@ static int pack_validate(const DhcFileHeader *h, const uint32_t *block_sizes)
         for (uint32_t b = 0; b < h->n_blocks; b++) {
             if (block_sizes[b] < 2 || block_sizes[b] > bmask ||
                 block_sizes[b] > dhc_max_encoded_block(h->block_log2)) {
-                DHC_ERR("pack: block %u invalid size %u (bits mask 0x%X)",
-                        b, block_sizes[b], bmask);
                 return -1;
             }
         }
@@ -394,13 +313,9 @@ size_t dhc_hdr_pack(const DhcFileHeader *h,
                     uint8_t *buf, size_t buf_cap)
 {
     if (!h || !buf) return 0;
-    if (pack_validate(h, block_sizes) < 0) return 0;
-
     size_t need = dhc_hdr_calc_size(h);
-    if (!need || need > buf_cap) {
-        DHC_ERR("pack: buf too small (need=%zu, cap=%zu)", need, buf_cap);
-        return 0;
-    }
+    if (!need || need > buf_cap) return 0;
+    if (pack_validate(h, block_sizes) < 0) return 0;
 
     uint8_t *p = pack_meta(buf, h);
     p = pack_block_sizes(p, h->block_sizes_bits, h->n_blocks, block_sizes);
@@ -436,7 +351,6 @@ DhcStatus dhc_hdr_write(FILE *output, const DhcFileHeader *h, const uint32_t *si
  *
  * 校验策略 (信任边界, 与 pack_validate 严格一致):
  *   - version    == DHC_FORMAT_VERSION
- *   - total_size ≤ DHC_MAX_TOTAL_SIZE (1 TB)
  *   - block_log2 ∈ [0, 29]
  *   - B          ∈ [4, 15]
  *   - block_sizes_bits ∈ [1, 32]
@@ -463,8 +377,6 @@ int dhc_hdr_read_meta(FILE *fin, DhcFileHeader *h)
 
     /* version 校验 (提前判断, 后续字段解析可能依赖版本行为) */
     if (h->version != DHC_FORMAT_VERSION) {
-        DHC_ERR("read_meta: unsupported version: %u (expect %u)",
-                h->version, DHC_FORMAT_VERSION);
         return DHC_ERR_UNSUPPORTED_VERSION;
     }
 
@@ -485,7 +397,6 @@ int dhc_hdr_read_meta(FILE *fin, DhcFileHeader *h)
         if (h->has_param[id]) return DHC_ERR_INCONSISTENT_HEADER;
         const DhcParamSpec *sp = dhc_param_lookup(id);
         if (!sp) {
-            DHC_ERR("read_meta: unknown param id 0x%02X at index %d", id, i);
             return DHC_ERR_UNKNOWN_PARAM;
         }
 
@@ -526,7 +437,6 @@ int dhc_hdr_read_block_sizes(FILE *fin, const DhcFileHeader *h,
     if (!fin || !h) return DHC_ERR_NULL_BUFFER;
     if (h->n_blocks == 0) return DHC_OK;
     if (!block_sizes_buf) return DHC_ERR_NULL_BUFFER;
-    if (h->n_blocks > DHC_MAX_BLOCKS) return DHC_ERR_INCONSISTENT_HEADER;
     if (cap < h->n_blocks) return DHC_ERR_BUF_TOO_SMALL;
 
     int nbits = h->block_sizes_bits;

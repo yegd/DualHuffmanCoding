@@ -16,7 +16,6 @@
  *   (调用方 arena 游标不受影响), 天然实现作用域级生命周期。
  */
 
-#include <stdio.h>
 #include <string.h>
 #include <limits.h>
 #include <stdalign.h>
@@ -231,10 +230,7 @@ MEM_STATIC int dhc_encode_phase(DhcArena ar, DhcEncCtx *ectx,
     const int direct = 2 * per_stream_cap <= (size_t)payload_cap;
     uint8_t *tmp_buf = (uint8_t*)dhc_arena_alloc_aligned(
         &ar, per_stream_cap * (direct ? 2 : 4), DHC_BUFFER_ALIGNMENT);
-    if (!tmp_buf) {
-        DHC_ERR("arena OOM for tmp_buf (stride=%zu)\n", per_stream_cap);
-        return -1;
-    }
+    if (!tmp_buf) return -1;
     uint8_t *first = direct ? payload : tmp_buf;
     uint8_t *last = direct ? tmp_buf : tmp_buf + 2 * per_stream_cap;
 

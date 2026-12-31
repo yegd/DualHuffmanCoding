@@ -41,13 +41,13 @@ The last command exits with status zero when the files match. In PowerShell use 
 
 On Windows, some C runtimes create `tmpfile()` files in the root of the current drive. If tests or benchmarks fail to create temporary files, build and run on a drive where that location is writable.
 
-| Encoder setting | Block size | ANS states | Maximum input |
+| Encoder setting | Block size | ANS states | Default writer limit |
 | --- | ---: | ---: | ---: |
 | Default (`DHC_DEFAULT_BLOCK_LOG2=17`) | 128 KiB | 16,384 | 1 TiB |
 | `-DDHC_DEFAULT_BLOCK_LOG2=12` | 4 KiB | 1,024 | 32 GiB |
 | `-DDHC_DEFAULT_BLOCK_LOG2=26` | 64 MiB | 16,384 | 1 TiB |
 
-Choose a block size at build time. The decoder reads it from the archive. Blocks containing just one distinct byte use RLE. RAW storage handles blocks where ANS saves no space. The writer includes a file-wide CRC32C. The default double-buffered encoder uses about 701 KiB of workspace plus the block index and other overhead. See [memory limits](docs/API.md#memory) and [security](SECURITY.md).
+Choose a block size at build time. The decoder reads it from the archive. Blocks containing just one distinct byte use RLE. RAW storage handles blocks where ANS saves no space. The writer includes a file-wide CRC32C. The default double-buffered encoder uses about 701 KiB of workspace plus the block index and other overhead. The decoder has independent [output, block count and expansion limits](docs/API.md#decoder-limits). See [memory limits](docs/API.md#memory) and [security](SECURITY.md).
 
 ```sh
 ./build/dhc selftest

@@ -50,7 +50,7 @@ const char *dhc_error_string(DhcStatus status)
         case DHC_RESOURCE_ERROR:    return "Insufficient memory or worker resources";
         case DHC_INVALID_FORMAT:    return "Invalid, truncated or unsupported DHC file";
         case DHC_CHECKSUM_MISMATCH: return "CRC32C mismatch";
-        case DHC_SIZE_LIMIT:        return "File exceeds the supported size";
+        case DHC_SIZE_LIMIT:        return "File exceeds a local size, block count or expansion limit";
         case DHC_ENCODE_ERROR:      return "DHC encoding failed";
         default:                    return "Unknown DHC status";
     }

@@ -11,7 +11,6 @@
 #include "dhc_decode_engine.h"
 #include "dhc_model.h"
 #include "dhc_profile.h"
-#include "dhc_util.h"
 
 static inline int dhc_read_varlen_u16(const uint8_t *src, int src_size,
                                         uint16_t *out)
@@ -39,18 +38,10 @@ static int dhc_blk_parse_ans_header(const uint8_t *src, int src_size,
     /* 1. freq_len varint */
     uint16_t freq_len;
     int freq_len_size = dhc_read_varlen_u16(src + off, src_size - off, &freq_len);
-    if (freq_len_size < 0) {
-        DHC_ERR("[parse_ans_header] read_varlen failed: remain=%d",
-                src_size - off);
-        return -1;
-    }
+    if (freq_len_size < 0) return -1;
     off += freq_len_size;
 
-    if (src_size - off < (int)freq_len) {
-        DHC_ERR("[parse_ans_header] freq data short: remain=%d need=%u",
-                src_size - off, freq_len);
-        return -1;
-    }
+    if (src_size - off < (int)freq_len) return -1;
 
     /* 2. freq 段 (段长合法性由 parse_freq 内部校验) */
     if (dhc_blk_parse_freq(src + off, (int)freq_len, h->enc_freq_bytes) < 0)

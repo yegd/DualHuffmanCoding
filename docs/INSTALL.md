@@ -29,14 +29,18 @@ The build helpers `.\scripts\build_main.bat` and `bash scripts/build.sh` honor `
 | `DHC_BUILD_EXAMPLES` | OFF | Build `dhc_example` |
 | `DHC_ENABLE_X86_OPT` | OFF | Target the local x86-64 CPU with GCC 13+, BMI2 and AVX2. Use AVX2 to pack four streams, build subchannels and pair tree nodes on short pages. Enable AVX-512 table merging when available at compile time. |
 | `DHC_ENABLE_PROFILING` | OFF | Record and print detailed timing for individual codec phases in benchmarks |
-| `DHC_DEBUG_LOG` | OFF | Enable internal diagnostics on standard error |
 | `DHC_DEFAULT_BLOCK_LOG2` | 17 | Use 12 for independent 4 KiB pages (B = 10) or 17 through 29 for larger blocks (B = 14). Use 26 for 64 MiB. The decoder reads the exponent from each archive. |
+| `DHC_DECODE_MAX_OUTPUT_MIB` | 1048576 | Maximum decompressed size per file in MiB (default 1 TiB) |
+| `DHC_DECODE_MAX_BLOCKS` | 8388608 | Maximum blocks per decoded file |
+| `DHC_DECODE_MAX_RATIO` | 0 | Maximum integer expansion factor for the entire archive. Zero disables this check. |
 | `DHC_MEMORY_LIMIT_MIB` | Automatic | [Per-call budget](API.md#memory) for tables, scratch, I/O buffers and index |
 | `DHC_PROB_MAX_MIB` | Writer limit | Synthetic benchmark cap in MiB. The effective limit is at most 32,768 for pages and 1,048,576 otherwise. |
 
 The `DhcStats.codec_seconds` field remains available with phase profiling disabled. Set `-DDHC_BUILD_CLI=OFF -DDHC_BUILD_TESTS=OFF` for a library-only build. `Threads::Threads` and the platform math library are handled by CMake.
 
-For independent 4 KiB pages, configure a separate build. Each page has its own model. The archive keeps one file header, a packed index of 13-bit block sizes and a file-wide CRC32C. The index can describe up to 8,388,608 pages (32 GiB of input).
+The [decoder limits](API.md#decoder-limits) are private to the library build. Changing them leaves the encoder and the v0 layout unchanged. A restrictive decoder can reject an archive created by the same build.
+
+For independent 4 KiB pages, configure a separate build. Each page has its own model. The archive keeps one file header, a packed index of 13-bit block sizes and a file-wide CRC32C. The default writer accepts up to 8,388,608 pages (32 GiB of input).
 
 ```sh
 cmake -S . -B build4k -G Ninja -DCMAKE_BUILD_TYPE=Release -DDHC_DEFAULT_BLOCK_LOG2=12

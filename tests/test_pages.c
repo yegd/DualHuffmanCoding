@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Independent page regression tests, including the last short segment. */
 #include "dhc_workspace.h"
+#include "dhc_resource_limits.h"
 #include "dhc_compress.h"
 #include "dhc_decompress.h"
 #include "dhc_subchannel.h"
@@ -100,7 +101,7 @@ int main(void)
 #if DHC_DEFAULT_BLOCK_LOG2 == 12
     _Static_assert(DHC_WRITER_LIMIT == (32ULL << 30), "4 KiB pages support 32 GiB");
 #else
-    _Static_assert(DHC_WRITER_LIMIT == DHC_MAX_TOTAL_SIZE, "large blocks support the format limit");
+    _Static_assert(DHC_WRITER_LIMIT == (1ULL << 40), "large-block writer supports 1 TiB");
 #endif
     dhc_tables_init(&tables);
     check_levels();

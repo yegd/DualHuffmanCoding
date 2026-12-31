@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Verify workspace bounds with deliberately misaligned start addresses. */
 #include "dhc_workspace.h"
+#include "dhc_resource_limits.h"
 #include "dhc_compress.h"
 #include "dhc_decompress.h"
 #include "dhc_subchannel.h"
@@ -143,7 +144,7 @@ static void check_scratch(void)
 /* Probe every writer size, including 512 MiB, without allocating the buffers. */
 static void check_pipeline(void)
 {
-    const size_t index = DHC_MAX_BLOCKS * sizeof(uint32_t);
+    const size_t index = DHC_DEFAULT_MAX_BLOCKS * sizeof(uint32_t);
     CHECK(index == (32u << 20));
     for (int log = 17; log <= DHC_BLOCK_LOG2_MAX; ++log) {
         const uint32_t raw = 1u << log;

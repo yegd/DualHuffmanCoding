@@ -15,7 +15,6 @@ endif()
 
 # Build separately so the FSE reference library never enters the DHC package.
 set(DHC_ENABLE_PROFILING OFF CACHE BOOL "" FORCE)
-set(DHC_DEBUG_LOG OFF CACHE BOOL "" FORCE)
 add_subdirectory(.. dhc)
 # Keep measurements of transition counts separate from throughput tests.
 option(DHC_COUNT_LOOKUPS "Build an untimed per-transition histogram probe" OFF)

@@ -45,7 +45,7 @@
 
 /* block_log2 合法范围: 单块大小 = 1 << block_log2 字节
  *   下界 0  = 1 字节块 (仅测试用途)
- *   上界 29 = 512 MB 块 (超过后 uint32_t 溢出风险) */
+ *   上界 29 = 512 MiB 块，保证压缩块长度能用 int 表示。 */
 _Static_assert(DHC_DEFAULT_BLOCK_LOG2 <= DHC_BLOCK_LOG2_MAX &&
                DHC_BLOCK_LOG2_MAX <= 29, "encoded block size must fit int");
 
@@ -71,7 +71,7 @@ static inline uint32_t dhc_max_encoded_block(unsigned block_log2)
  *
  * 添加新参数的流程:
  *   1) 分配一个未占用的 ID;
- *   2) 在 g_dhc_param_registry 中注册 (id, value_size, default, name);
+ *   2) 在 g_dhc_param_registry 中注册 (id, value_size, default_val);
  *   3) 若需暴露到 DhcFileHeader, 在结构体中添加对应字段;
  *   4) 在 g_param_layout 中注册字段偏移, 使 pack/read_meta 自动识别.
  *      已注册且已启用的参数必须有字段映射，否则 pack_validate 拒绝写入。
@@ -100,7 +100,7 @@ static inline uint32_t dhc_max_encoded_block(unsigned block_log2)
  *   - 校验类  (BAD_* / INVALID_* / INCONSISTENT_* / UNSUPPORTED_*): 内容合法性失败
  *   - 缓冲区类 (BUF_TOO_SMALL / NULL_BUFFER / ALLOC_FAIL): 内存/容量问题
  *
- * 编号 -4 保留。
+ * 编号 -4 和 -12 保留。
  * =================================================================== */
 
 /* 成功值 DHC_OK 由公共头定义。以下负值只在文件头模块内部使用。 */
@@ -115,7 +115,6 @@ static inline uint32_t dhc_max_encoded_block(unsigned block_log2)
 #define DHC_ERR_BAD_MAGIC              -2      /* magic 不匹配 'DHC\0' */
 #define DHC_ERR_UNKNOWN_PARAM          -5      /* para[] 中出现未注册 ID */
 #define DHC_ERR_BAD_BITS_WIDTH         -8      /* block_sizes_bits 越界 */
-#define DHC_ERR_INVALID_TOTAL_SIZE    -12      /* total_size 超上限 */
 #define DHC_ERR_INVALID_BLOCK_LOG2    -13      /* block_log2 超出 [0, 29] */
 #define DHC_ERR_INVALID_B             -14      /* B 值不在合法范围 [4, 15] */
 #define DHC_ERR_INCONSISTENT_HEADER   -15      /* 字段间交叉校验失败 */
@@ -130,20 +129,17 @@ static inline uint32_t dhc_max_encoded_block(unsigned block_log2)
  * 5. 参数注册表条目 (Registry Entry)
  * -------------------------------------------------------------------
  * 每个参数 ID 在全局注册表 g_dhc_param_registry[256] 中有一项.
- * 未使用的 ID 项 value_size = 0, name = NULL, 可通过 dhc_param_lookup
- * 返回 NULL 快速判定.
+ * 未注册项的字段全为 0，dhc_param_lookup 对这些 ID 返回 NULL。
  *
  * 字段说明:
  *   id           参数 ID (与数组下标一致, 冗余存储便于遍历)
  *   value_size   序列化时占用的字节数 (当前支持 1 或 4)
  *   default_val  init_defaults 时的初值, u8/u32 统一存 u32
- *   name         调试/日志用可读名字
  * =================================================================== */
 typedef struct {
     uint8_t     id;
     uint8_t     value_size;    /* 值字节数 (1 或 4) */
     uint32_t    default_val;   /* u8/u32 值统一存这里 */
-    const char *name;          /* 调试用参数名 */
 } DhcParamSpec;
 
 /* ===================================================================
@@ -191,7 +187,7 @@ typedef struct {
  *     → calc_size (决定 seek 占位) → pack (末尾回写)
  *
  *   解码侧:
- *     read_meta (读固定段 + 参数) → 分配 block_sizes[]
+ *     read_meta (读固定段 + 参数) → 检查本地预算 → 分配 block_sizes[]
  *     → read_block_sizes
  *
  * 注意事项:

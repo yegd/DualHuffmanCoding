@@ -10,7 +10,6 @@
 #include <stdint.h>
 
 #include "dhc_block_format.h"
-#include "dhc_util.h"
 #include <zstd/mem.h>
 #include <zstd/bitstream.h>
 #include <zstd/bits.h>
@@ -212,19 +211,13 @@ int dhc_blk_parse_ans_stream(const uint8_t *src, int src_size,
                               DhcAnsBlkHeader *h)
 {
     if (!src || !h || src_size < 0) return -1;
-    if (n_bytes == 0) {
-        DHC_ERR("[parse_ans_stream] refuse n_bytes=0 for ANS block");
-        return -1;
-    }
+    if (n_bytes == 0) return -1;
 
     h->n_bytes = n_bytes;
 
     int ss_bytes = dhc_blk_decode_stream_sizes(src, src_size,
                                                 h->stream_sizes);
-    if (ss_bytes < 0) {
-        DHC_ERR("[parse_ans_stream] decode_stream_sizes failed");
-        return -1;
-    }
+    if (ss_bytes < 0) return -1;
 
     /* payload = src[0 .. src_size - ss_bytes), 指向 src 内部 */
     h->payload = src;

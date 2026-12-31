@@ -22,7 +22,6 @@
 #include <zstd/bitstream.h>
 
 #include <string.h>
-#include <stdio.h>
 #include <stdint.h>
 #include <math.h>
 #ifdef DHC_ENABLE_X86_OPT
@@ -221,13 +220,7 @@ MEM_STATIC void normalize_levels(const DhcTables *T, int B,
             for (int kk = 2; kk < n_levels; kk++) {
                 if (bucket_count[kk] > 0) { k = kk; break; }
             }
-            if (k < 0) {
-                DHC_ERR(
-                    "ERROR normalize_levels: stage C exhausted "
-                    "[B=%d, L=%d, sum=%lld, delta=%lld]\n",
-                    B, L, (long long)sum_freq, (long long)delta);
-                break;
-            }
+            if (k < 0) break;
 
             int chosen = bucket_count[k] == 1 ? member[k] : -1;
             if (chosen < 0 || level[chosen] != k) {
@@ -605,10 +598,6 @@ void dhc_tables_init(DhcTables *T)
 
         /* (b) 建该档 Sub 缓存 (带池越界防御) */
         if (T->sub_cache_used + DHC_MAX_SUBS_PER_SYM > DHC_SUB_CACHE_CAP) {
-            DHC_ERR(
-                "ERROR dhc_tables_init: sub_cache overflow "
-                "[lv=%d, used=%u, cap=%u]\n",
-                lv, T->sub_cache_used, (uint32_t)DHC_SUB_CACHE_CAP);
             s_cache_reset(T, lv);
         } else {
             s_build_level_cache(T, lv);
@@ -628,12 +617,6 @@ void dhc_tables_init(DhcTables *T)
         }
     }
     T->n_levels = (uint16_t)lv;
-
-    if (freq != L_MAX) {
-        DHC_ERR(
-            "ERROR dhc_tables_init: level table did not converge to L_MAX "
-            "[freq=%u, L_MAX=%u, n_levels=%d]\n", freq, L_MAX, lv);
-    }
 }
 
 /* ============================================================
@@ -760,12 +743,7 @@ int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
         n_subs += (int)cc->n_subs;
     }
 
-    if (total != L) {
-        DHC_ERR(
-            "ERROR dhc_build_subs: freq sum=%u != L=%u (B=%d)\n",
-            total, L, B);
-        return -1;
-    }
+    if (total != L) return -1;
 
     return n_subs;
 }

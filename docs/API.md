@@ -44,20 +44,28 @@ const char *dhc_error_string(DhcStatus status);
 | `DHC_RESOURCE_ERROR` | Insufficient workspace, memory or worker resources |
 | `DHC_INVALID_FORMAT` | Invalid, truncated or unsupported input |
 | `DHC_CHECKSUM_MISMATCH` | Computed CRC32C differs from the stored one |
-| `DHC_SIZE_LIMIT` | The input exceeds the writer limit (32 GiB for 4 KiB pages, 1 TiB otherwise) or the file has more than 8,388,608 blocks |
+| `DHC_SIZE_LIMIT` | The input exceeds the writer limit (32 GiB for 4 KiB pages, 1 TiB otherwise) or decoding exceeds a local output, block count or expansion limit |
 | `DHC_ENCODE_ERROR` | A valid block or file header could not be generated |
 
 An input path of `NULL` or `""` returns `DHC_INVALID_ARGUMENT`. A nonempty input path naming a nonexistent file returns `DHC_IO_ERROR`. Compare the named constants rather than parsing messages.
+
+## Decoder limits
+
+The [local budgets](../src/lib/common/dhc_resource_limits.h) are build settings. The decoder validates the metadata first. Before allocating the index or writing output it checks the declared original size, block count and optional expansion factor. Equality is allowed. A refusal returns `DHC_SIZE_LIMIT` and preserves the destination. An inconsistent header returns `DHC_INVALID_FORMAT`.
+
+By default the decoder accepts up to 1 TiB of output and 8,388,608 blocks per file. Set `DHC_DECODE_MAX_OUTPUT_MIB` and `DHC_DECODE_MAX_BLOCKS` independently. For example, a 256 MiB output limit and 65,536 blocks allow 256 MiB of full 4 KiB pages. Smaller blocks can reach the block limit sooner.
+
+Set `DHC_DECODE_MAX_RATIO` to a positive integer to require `output bytes ≤ ratio × archive bytes`, including the header and index in the archive size. Zero disables this check by default so long runs of identical bytes remain decodable. Even the local encoder can produce files above a configured ratio. These limits also apply to the decode step of CLI round trips.
 
 ## Memory
 
 The library allocates one arena per nonempty operation. It holds the level cache, one or two pairs of I/O buffers and temporary codec storage. Each buffer includes up to 63 bytes for alignment. The encoder checks the worst-case size of each of its four streams, including the final state, stop bit and full-word writes. When two streams fit in the payload buffer, the first stays in place and the second moves next to it after encoding. The others reuse the temporary model storage. Decompression reserves the larger of the tree and table work areas.
 
-With 4 KiB pages and B = 10, the encoder uses synchronous I/O and requests 81,348 arena bytes for a full page, including one pair of buffers. Multiple pages add four bytes each for the in-memory index. The packed index uses 13 bits per page on disk. Each subchannel covers at least one state, so both the state count and the maximum expansion of the symbol templates bound the number of subchannels.
+With 4 KiB pages and B = 10, the encoder uses synchronous I/O and requests 81,348 arena bytes for a full page, including one pair of buffers. The tree-builder portion of that request is now bounded by 9,215 bytes. Multiple pages add four bytes each for the in-memory index. The packed index uses 13 bits per page on disk. Each subchannel covers at least one state, so both the state count and the maximum expansion of the symbol templates bound the number of subchannels.
 
-With 128 KiB blocks and B = 14, the tested double-buffered encoder requests 717,708 arena bytes. Decoding the same writer's archives needs less than 675 KiB for the arena. Single-block calls use smaller allocations based on actual lengths. Empty files need no arena. For multiple blocks add four bytes per block for the index, up to 32 MiB. Index bit packing uses a fixed 4 KiB stack buffer in batches of 1,024 entries.
+With 128 KiB blocks and B = 14, the tested double-buffered encoder requests 717,708 arena bytes. The tree-builder portion is bounded by 19,439 bytes. Decoding the same writer's archives needs less than 675 KiB for the arena. Single-block calls use smaller allocations based on actual lengths. Empty files need no arena. For multiple blocks add four bytes per block for the index, up to 32 MiB at the default block count limit. Index bit packing uses a fixed 4 KiB stack buffer in batches of 1,024 entries.
 
-The [capacity calculation](../src/lib/core/dhc_workspace.h) deducts the index, cache, scratch and one input/output pair from the budget before enabling a second pair. If only one pair fits, the codec switches to synchronous I/O. If that cannot fit, it returns `DHC_RESOURCE_ERROR`. The default ceiling is 1,569 MiB per call, derived from the maximum v0 block (512 MiB), twice that size for compressed input, the largest index and 1 MiB for tables, headers and alignment. The library requests only the computed working size. The decoder uses the archive's parameters independently of the encoder build.
+The [capacity calculation](../src/lib/core/dhc_workspace.h) deducts the index, cache, scratch and one input/output pair from the budget before enabling a second pair. If only one pair fits, the codec switches to synchronous I/O. If that cannot fit, it returns `DHC_RESOURCE_ERROR`. The default ceiling is 1,569 MiB per call, derived from the maximum v0 block (512 MiB), twice that size for compressed input, the default 32 MiB index allowance and 1 MiB for tables, headers and alignment. Increasing the block count limit leaves the memory budget unchanged. The library requests only the computed working size. The decoder uses the archive's parameters independently of the encoder build.
 
 Set `-DDHC_MEMORY_LIMIT_MIB=1` for a 1 MiB budget on default blocks. For a 64 MiB block at B = 14, the encoder needs about 184.07 MiB with one buffer pair or 312.08 MiB with two, plus the index. A 185 MiB budget permits synchronous encoding of these blocks. The budget excludes paths, stdio, thread stacks and allocator overhead. Choose a limit for the expected input and concurrency. The optional `DHC_PROB_MAX_MIB` separately restricts the CLI's synthetic input size. See [large-block tests](../tests/check_large_blocks.py).
 

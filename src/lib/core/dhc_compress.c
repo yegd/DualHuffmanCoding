@@ -9,7 +9,6 @@
 #include "dhc_compress.h"
 #include "dhc_encode_engine.h"
 #include "dhc_subchannel.h"
-#include "dhc_util.h"
 #include "dhc_profile.h"
 #include <string.h>
 #include <limits.h>
@@ -48,19 +47,12 @@ static int dhc_blk_write_ans_head(uint8_t *dst, int dst_cap,
 
     /* 1. Prefix */
     int hdr_pfx = dhc_blk_write_prefix(dst, dst_cap, DHC_BTYPE_MULTI, n_bytes);
-    if (hdr_pfx < 0) {
-        DHC_ERR("[write_ans_head] prefix failed: dst_cap=%d n_bytes=%u",
-                dst_cap, n_bytes);
-        return -1;
-    }
+    if (hdr_pfx < 0) return -1;
     off += hdr_pfx;
 
     /* 2. freq 段: 写到 varint 预留位之后 */
     const int VARINT_MAX = 3;
-    if (dst_cap - off < VARINT_MAX) {
-        DHC_ERR("[write_ans_head] no space for varint reserve");
-        return -1;
-    }
+    if (dst_cap - off < VARINT_MAX) return -1;
     int freq_len = dhc_blk_write_freq(enc_freq_bytes,
                                        dst + off + VARINT_MAX,
                                        dst_cap - off - VARINT_MAX);
@@ -68,15 +60,8 @@ static int dhc_blk_write_ans_head(uint8_t *dst, int dst_cap,
 
     int freq_len_size = dhc_write_varlen_u16(dst + off, dst_cap - off,
                                               (uint16_t)freq_len);
-    if (freq_len_size < 0) {
-        DHC_ERR("[write_ans_head] write_varlen failed");
-        return -1;
-    }
-    /* ★ varint 契约: 只允许 1 或 3 字节 */
-    if (freq_len_size != 1 && freq_len_size != 3) {
-        DHC_ERR("[write_ans_head] unexpected varlen size=%d", freq_len_size);
-        return -1;
-    }
+    /* 长度字段只允许 1 或 3 字节。 */
+    if (freq_len_size != 1 && freq_len_size != 3) return -1;
     if (freq_len_size < VARINT_MAX) {
         memmove(dst + off + freq_len_size,
                 dst + off + VARINT_MAX,
@@ -97,14 +82,7 @@ int dhc_compress_block(DhcCtx *ctx,
     int B = ctx->B;
 
     /* 空块 → RAW */
-    if (src_size == 0) {
-        int r = dhc_blk_write_raw(dst, dst_cap, src, 0);
-        if (r < 0) {
-            DHC_ERR("[dhc_compress_block] empty block write_raw failed: dst_cap=%d\n",
-                    dst_cap);
-        }
-        return r;
-    }
+    if (src_size == 0) return dhc_blk_write_raw(dst, dst_cap, src, 0);
 
     /* 1. Normalize + RLE 检测 */
     DHC_PROFILE_TIME(tA);
@@ -119,14 +97,7 @@ int dhc_compress_block(DhcCtx *ctx,
     }
     if (n_present == 1) {
         DHC_PROFILE_ADD(enc_normalize, dhc_now_sec() - tA);
-        int rle_sym = (int)src[0];
-        int rr = dhc_blk_write_rle(dst, dst_cap, rle_sym, (uint32_t)src_size);
-        if (rr < 0) {
-            DHC_ERR("[dhc_compress_block] RLE write failed: "
-                            "src_size=%d dst_cap=%d rle_sym=%d\n",
-                    src_size, dst_cap, rle_sym);
-        }
-        return rr;
+        return dhc_blk_write_rle(dst, dst_cap, src[0], (uint32_t)src_size);
     }
     DHC_PROFILE_ADD(enc_normalize, dhc_now_sec() - tA);
 
@@ -136,11 +107,7 @@ int dhc_compress_block(DhcCtx *ctx,
     int hdr_len = dhc_blk_write_ans_head(dst, dst_cap,
                                           (uint32_t)src_size,
                                           r.enc_freq_bytes);
-    if (hdr_len < 0) {
-        DHC_ERR("[dhc_compress_block] write_ans_head failed: "
-                        "src_size=%d dst_cap=%d\n", src_size, dst_cap);
-        goto raw_fallback;
-    }
+    if (hdr_len < 0) goto raw_fallback;
 
     /* 3. ANS 编码直接写入 dst + hdr_len, 尾部预留 trailer 空间 */
     int stream_cap = dst_cap - hdr_len - DHC_STREAM_SIZES_MAX_BYTES;
@@ -150,22 +117,14 @@ int dhc_compress_block(DhcCtx *ctx,
                                              r.enc_freq_bytes,
                                              dst + hdr_len, stream_cap,
                                              &r);
-    if (total_written < 0) {
-        DHC_ERR("[dhc_compress_block] dhc_encode_ans_block failed: "
-                        "src_size=%d B=%d stream_cap=%d\n",
-                src_size, B, stream_cap);
-        goto raw_fallback;
-    }
+    if (total_written < 0) goto raw_fallback;
 
     /* 4. 原地追加 sizes trailer */
     int ss_bytes = dhc_blk_encode_stream_sizes(
             r.stream_sizes,
             dst + hdr_len + total_written,
             dst_cap - hdr_len - total_written);
-    if (ss_bytes < 0) {
-        DHC_ERR("[dhc_compress_block] encode_stream_sizes failed\n");
-        goto raw_fallback;
-    }
+    if (ss_bytes < 0) goto raw_fallback;
     int ans_total = hdr_len + total_written + ss_bytes;
 
     if (ans_total <= src_size) return ans_total;
@@ -175,21 +134,10 @@ int dhc_compress_block(DhcCtx *ctx,
         uint8_t tmp_prefix[8];
         int raw_prefix = dhc_blk_write_prefix(tmp_prefix, sizeof(tmp_prefix),
                                             DHC_BTYPE_RAW, (uint32_t)src_size);
-        if (raw_prefix < 0 || raw_prefix > 5) {
-            DHC_ERR("[dhc_compress_block] compute raw_prefix failed: "
-                            "src_size=%d\n", src_size);
-            return -1;
-        }
+        if (raw_prefix < 0 || raw_prefix > 5) return -1;
         if (ans_total < src_size + raw_prefix) return ans_total;
     }
 
 raw_fallback:
-    {
-        int rraw = dhc_blk_write_raw(dst, dst_cap, src, src_size);
-        if (rraw < 0) {
-            DHC_ERR("[dhc_compress_block] RAW write failed: "
-                            "src_size=%d dst_cap=%d\n", src_size, dst_cap);
-        }
-        return rraw;
-    }
+    return dhc_blk_write_raw(dst, dst_cap, src, src_size);
 }

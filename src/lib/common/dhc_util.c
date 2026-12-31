@@ -168,7 +168,6 @@ static uint32_t s_crc32c_hw(uint32_t crc, const void *data, size_t len) {
 /* --- 分发函数指针 --- */
 typedef uint32_t (*crc32c_fn)(uint32_t, const void*, size_t);
 static DHC_THREAD_LOCAL crc32c_fn s_crc32c_update_impl = NULL;
-static DHC_THREAD_LOCAL int       s_crc32c_use_hw = 0;
 
 static void s_init_crc32c_dispatch(void) {
     if (s_crc32c_update_impl) return;
@@ -176,14 +175,12 @@ static void s_init_crc32c_dispatch(void) {
 #if DHC_HAS_SSE42_INTRIN
     if (s_detect_sse42()) {
         s_crc32c_update_impl = s_crc32c_hw;
-        s_crc32c_use_hw = 1;
         return;
     }
 #endif
     /* fallback: 预热软件表 */
     if (!s_crc32c_tab_ready) s_init_crc32c_table();
     s_crc32c_update_impl = s_crc32c_sw;
-    s_crc32c_use_hw = 0;
 }
 
 /* --- 对外 API --- */
@@ -198,9 +195,4 @@ uint32_t dhc_crc32c_update(uint32_t crc, const void *data, size_t len) {
 
 uint32_t dhc_crc32c_final(uint32_t crc) {
     return crc ^ 0xFFFFFFFFu;
-}
-
-int dhc_crc32c_is_hw(void) {
-    if (!s_crc32c_update_impl) s_init_crc32c_dispatch();
-    return s_crc32c_use_hw;
 }

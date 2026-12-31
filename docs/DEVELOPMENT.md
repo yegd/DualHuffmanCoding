@@ -39,9 +39,11 @@ SPDX-License-Identifier: MIT
 | `DHC_BUILD_TESTS` | `ON` | 启用 CTest，关闭 CLI 时仍运行 API 测试 |
 | `DHC_BUILD_EXAMPLES` | `OFF` | 编译可运行示例 `dhc_example` |
 | `DHC_ENABLE_X86_OPT` | `OFF` | 使用 GCC 13 及以上版本针对本机 x86-64 处理器优化，需要 BMI2 和 AVX2。详见[构建说明](INSTALL.md) |
-| `DHC_DEBUG_LOG` | `OFF` | 将库内部诊断输出到标准错误 |
 | `DHC_ENABLE_PROFILING` | `OFF` | 开启分阶段计时。关闭时仍保留块级耗时统计 |
 | `DHC_DEFAULT_BLOCK_LOG2` | 17 | 编码块长指数，可选 12（4 KiB、B = 10、单文件上限 32 GiB）或 17 至 29（B = 14）。设置 26 得到 64 MiB 块 |
+| `DHC_DECODE_MAX_OUTPUT_MIB` | 1048576 | 单个文件允许解压出的最大字节数，以 MiB 配置，默认 1 TiB |
+| `DHC_DECODE_MAX_BLOCKS` | 8388608 | 单个文件允许解码的块数，限制索引开销和逐块处理次数 |
+| `DHC_DECODE_MAX_RATIO` | 0 | 原文大小与完整归档大小的最大整数倍率，0 表示关闭 |
 | `DHC_MEMORY_LIMIT_MIB` | 自动计算 | 单次调用中工作区、输入输出和索引的合计预算，单位 MiB |
 | `DHC_PROB_MAX_MIB` | 编码上限 | 命令行合成样本大小上限，单位 MiB。页模式最多 32768，其余配置最多 1048576 |
 
@@ -58,6 +60,21 @@ cmake --install build --config Release --prefix build/install
 
 安装 Doxygen 后，在项目根目录运行 `.\scripts\build_docs.ps1` 生成 `build/docs/html/dhc_8h.html`。脚本使用临时目录，兼容部分 Windows 版本 Doxygen 无法直接写入中文路径的问题。其他系统在构建目录存在时可运行 `doxygen docs/Doxyfile`。
 
+## 本地资源限制
+
+[dhc_resource_limits.h](../src/lib/common/dhc_resource_limits.h) 集中定义本机预算。文件头解析只检查格式，解码器按文件中的参数工作。以下示例将单次解压限制在 256 MiB 输出、65,536 块、1,024 倍膨胀，另为每次编解码设置 64 MiB 内存预算。
+
+```sh
+cmake -S . -B build-limited -DCMAKE_BUILD_TYPE=Release \
+  -DDHC_DECODE_MAX_OUTPUT_MIB=256 -DDHC_DECODE_MAX_BLOCKS=65536 \
+  -DDHC_DECODE_MAX_RATIO=1024 -DDHC_MEMORY_LIMIT_MIB=64
+cmake --build build-limited --config Release
+```
+
+前三项独立生效，等于上限时允许继续处理。超过任一项时，解码器在分配索引和写出原文之前返回 `DHC_SIZE_LIMIT`。倍率以含文件头和索引的归档总字节数为分母。一个 128 KiB 的全零块可以用两个字节表示，开启倍率限制可能拒绝本机编码器生成的合法归档。需要支持这类数据时可以只限制总输出、块数和内存。
+
+多块文件的内存索引每块占 4 字节。提高块数上限不会自动提高内存预算。若预算只够一对缓冲，编解码器退回同步读写。若连一对缓冲和必要工作区都放不下，返回 `DHC_RESOURCE_ERROR`。处理外部文件时还要为并发任务、临时文件和运行时间设置独立预算。
+
 ## 验证与兼容性
 
 常规 CTest 只做轻量级容量计算和代表性块测试。额外的[大块测试](../tests/check_large_blocks.py)使用两套独立构建，检查实际块数、64 MiB 前后各一字节、长尾部和跨构建解码。复测命令见[构建说明](INSTALL.md#build-and-test)。
@@ -66,6 +83,7 @@ cmake --install build --config Release --prefix build/install
 | --- | --- |
 | `api.roundtrip` | 空文件、单字节、3499/3500 字节计数分界、128 KiB 块边界、多块、统计值 |
 | `api.errors` | 空路径、同文件别名、缺失文件、截断、非法参数、损坏的 CRC、失败后保留目标文件 |
+| `api.limits` | 独立的小预算解码器，验证输出、块数、倍率的临界值，区分内存不足和格式错误，检查失败时的目标文件 |
 | `api.compatibility` | 解码[固定输入](../tests/vectors/README.md)，验证合法输入和损坏副本 |
 | `codec.pages` | 独立页、短尾、定长缓冲区、偏斜分布、逐位变异和截断输入 |
 | `codec.bounds`、`codec.workspace` | 检查紧容量、对齐、少一字节的工作区、预读上界和失败路径 |

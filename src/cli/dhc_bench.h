@@ -13,13 +13,13 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#include "dhc_limits.h"
+#include "dhc_resource_limits.h"
 
-/* 默认与格式上限一致，构建时可单独降低生成预算。 */
+/* 默认与本机编码上限一致，构建时可单独降低生成预算。 */
 #ifndef DHC_PROB_MAX_MIB
 #define DHC_PROB_MAX_MIB (DHC_WRITER_LIMIT >> 20)
 #endif
-#if DHC_PROB_MAX_MIB < 1 || DHC_PROB_MAX_MIB > (DHC_MAX_TOTAL_SIZE >> 20)
+#if DHC_PROB_MAX_MIB < 1 || DHC_PROB_MAX_MIB > DHC_DEFAULT_MAX_MIB
 #error "DHC_PROB_MAX_MIB exceeds the supported range"
 #endif
 

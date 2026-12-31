@@ -41,13 +41,13 @@ cmake -E compare_files README.md build/restored.md
 
 Windows 下，部分 C 运行库的 `tmpfile()` 需要在当前盘符根目录创建文件。若自检或基准提示临时文件写入失败，可在允许创建临时文件的数据盘上构建并运行。
 
-| 编码设置 | 块长 | ANS 状态数 | 单文件输入上限 |
+| 编码设置 | 块长 | ANS 状态数 | 默认编码输入上限 |
 | --- | ---: | ---: | ---: |
 | 默认值（`DHC_DEFAULT_BLOCK_LOG2=17`） | 128 KiB | 16,384 | 1 TiB |
 | `-DDHC_DEFAULT_BLOCK_LOG2=12` | 4 KiB | 1,024 | 32 GiB |
 | `-DDHC_DEFAULT_BLOCK_LOG2=26` | 64 MiB | 16,384 | 1 TiB |
 
-块长在构建时选定，解码器直接读取文件头中的参数。单一字节重复块使用 RLE。ANS 编码没有节省空间时，存储原文。编码器对整份原文计算 CRC32C。默认双缓冲编码的工作区约为 701 KiB，另计块索引等开销。详见[内存预算](docs/API.md#memory)和[安全说明](SECURITY.md)。
+块长在构建时选定，解码器直接读取文件头中的参数。单一字节重复块使用 RLE。ANS 编码没有节省空间时，存储原文。编码器对整份原文计算 CRC32C。默认双缓冲编码的工作区约为 701 KiB，另计块索引等开销。解码器可单独设置[输出大小、块数和解压倍率限制](docs/DEVELOPMENT.md#本地资源限制)。详见[内存预算](docs/API.md#memory)和[安全说明](SECURITY.md)。
 
 ```sh
 ./build/dhc selftest

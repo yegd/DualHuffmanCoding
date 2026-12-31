@@ -11,7 +11,6 @@
 #include <limits.h>
 
 #include "dhc_block_format.h"
-#include "dhc_util.h"
 #include <zstd/mem.h>
 #include <zstd/bitstream.h>
 #include <zstd/bits.h>
@@ -118,17 +117,9 @@ int dhc_blk_write_raw(uint8_t *dst, int dst_cap,
     uint8_t prefix[5];
     int hdr = dhc_blk_write_prefix(prefix, sizeof(prefix), DHC_BTYPE_RAW,
                                      (uint32_t)src_size);
-    if (hdr < 0) {
-        DHC_ERR("[write_raw] prefix failed: dst_cap=%d src_size=%d",
-                dst_cap, src_size);
-        return -1;
-    }
+    if (hdr < 0) return -1;
     /* 溢出安全的容量判断 (避免 hdr + src_size 相加溢出) */
-    if (src_size > dst_cap - hdr) {
-        DHC_ERR("[write_raw] no space: dst_cap=%d hdr=%d src_size=%d",
-                dst_cap, hdr, src_size);
-        return -1;
-    }
+    if (src_size > dst_cap - hdr) return -1;
     int total = hdr + src_size;
     if (src_size > 0) memmove(dst + hdr, src, (size_t)src_size);
     memcpy(dst, prefix, (size_t)hdr);
@@ -146,7 +137,6 @@ int dhc_blk_read_raw(const uint8_t *src, uint32_t src_size,
 {
     if (!src || !dst || dst_size > INT_MAX || prefix_size > src_size ||
         src_size - prefix_size != dst_size) {
-        DHC_ERR("[read_raw] format error\n");
         return -1;
     }
     if (dst_size > 0) memmove(dst, src + prefix_size, dst_size);
@@ -169,16 +159,8 @@ int dhc_blk_write_rle(uint8_t *dst, int dst_cap,
     if ((unsigned)rle_sym > 0xFF) return -1;    /* sym 必须是字节 */
 
     int hdr = dhc_blk_write_prefix(dst, dst_cap, DHC_BTYPE_RLE, n_bytes);
-    if (hdr < 0) {
-        DHC_ERR("[write_rle] prefix failed: dst_cap=%d n_bytes=%u",
-                dst_cap, n_bytes);
-        return -1;
-    }
-    if (dst_cap - hdr < 1) {
-        DHC_ERR("[write_rle] no space for sym: dst_cap=%d hdr=%d",
-                dst_cap, hdr);
-        return -1;
-    }
+    if (hdr < 0) return -1;
+    if (dst_cap - hdr < 1) return -1;
     dst[hdr] = (uint8_t)rle_sym;
     return hdr + 1;
 }
@@ -194,7 +176,6 @@ int dhc_blk_read_rle(const uint8_t *src, uint32_t src_size,
 {
     if (!src || !dst || dst_size > INT_MAX || prefix_size >= src_size ||
         src_size - prefix_size != 1) {
-        DHC_ERR("[read_rle] format error\n");
         return -1;
     }
     uint8_t sym = src[prefix_size];

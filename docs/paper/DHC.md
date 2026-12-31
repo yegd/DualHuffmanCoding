@@ -125,6 +125,8 @@ $$
 
 The builder uses buckets and within-layer merges. Parent keys are rounded-up means of child keys. The key controls placement. The weight in the Huffman criterion remains $w$. Exchanging equal-weight nodes at a fixed depth can change transitions, so the encoder and decoder must reproduce the same ordering.
 
+The implementation stores each layer in one contiguous array, so adjacent entries are an implicit sibling pair and the parent number follows from the merge order. It keeps node references and keys in separate columns, then reuses the key column for final prefixes. Ordinary levels merge the two sorted runs backwards in linear time. The maximum folded depth is recovered by primary-table slot instead of being propagated through every node. This removes the explicit child and per-node depth arrays while preserving stable buckets, the strict seam-reversal rule and tie ordering. The tree scratch upper bound is 19,439 bytes at the default $B=14$ and 9,215 bytes at $B=10$, compared with 37,993 bytes in the previous implementation.
+
 ### 5.2　Proposition 1 and proof
 
 **Proposition 1.** The complete binary trees from Section 4 and their interval-preserving bisections satisfy the sibling property under the state-count weights above. A single-leaf tree is the trivial code.

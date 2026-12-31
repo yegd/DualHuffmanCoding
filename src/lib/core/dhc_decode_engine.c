@@ -134,10 +134,7 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
      * 即行为一致, 可安全继续前瞻。 */
     uint8_t *sub_run = (uint8_t *)dhc_arena_alloc_aligned(
                           ar, (size_t)slot_cap, 8);
-    if (!sub_run) {
-        DHC_ERR("build_dec_tables: sub_run alloc failed\n");
-        return -1;
-    }
+    if (!sub_run) return -1;
     memset(sub_run, DHC_SUB_RUN_PLACEHOLDER, (size_t)main_size);
 
     /* ========================================================
@@ -936,10 +933,7 @@ int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
     DhcDecCell *dec_cells = (DhcDecCell *)dhc_arena_alloc_aligned(
         ar, (page ? 1u : 2u) * sizeof(DhcDecCell) * table_slots(B, main_bits),
         DHC_BUFFER_ALIGNMENT);
-    if (!dec_cells) {
-        DHC_ERR("dhc_decode_ans_block: dec_cells alloc failed\n");
-        return -1;
-    }
+    if (!dec_cells) return -1;
 
     /* 建表 (计时) */
     DHC_PROFILE_TIME(t0);
@@ -956,20 +950,13 @@ int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
         bld.original = (const uint64_t *)dec_cells;
     } else
 #endif
-    if (build_dec_tables(&bld, (uint64_t*)dec_cells, ar) < 0) {
-        DHC_ERR("dhc_decode_ans_block: build_dec_tables failed\n");
-        return -1;
-    }
+    if (build_dec_tables(&bld, (uint64_t*)dec_cells, ar) < 0) return -1;
 
     /* 解压 (计时) */
     DHC_PROFILE_TIME(t1);
 
     int rc = decompress_multi_streams(h, dec_cells, dst, main_bits, B, bld.original);
-    if (rc < 0) {
-        DHC_ERR("dhc_decode_ans_block: decompress failed (n_bytes=%u)\n",
-                h->n_bytes);
-        return -1;
-    }
+    if (rc < 0) return -1;
 
     DHC_PROFILE_TIME(t2);
 
