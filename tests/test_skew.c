@@ -13,13 +13,13 @@
 } while (0)
 
 enum { MAX_STATES = 1 << DHC_B_MAX };
-static DhcTables tables;
+static DhcTables *tables;
 static Sub subs[DHC_MAX_TOTAL_SUBS];
 
 static int level_of(int f)
 {
-    for (int i = 1; i < tables.n_levels; ++i)
-        if (tables.level_freq[i] == f) return i;
+    for (int i = 1; i < tables->n_levels; ++i)
+        if (tables->level_freq[i] == f) return i;
     return 0;
 }
 
@@ -34,33 +34,53 @@ static int check_symbol_order(void)
     Sub out[17] = {0};
     out[16].symbol = 0xa5;
     for (int i = 0; i < 16; ++i) levels[symbols[i]] = (uint16_t)level_of(1);
-    CHECK(dhc_build_subs(levels, &tables, 4, out, NULL) == 16);
+    CHECK(dhc_build_subs(levels, tables, 4, out, NULL) == 16);
     for (int i = 0; i < 16; ++i) CHECK(out[i].symbol == symbols[i]);
     CHECK(out[16].symbol == 0xa5);
 
     /* The byte mask must not silently skip invalid high-bit levels. */
     levels[95] = UINT16_MAX;
-    CHECK(dhc_build_subs(levels, &tables, 4, out, NULL) < 0);
+    CHECK(dhc_build_subs(levels, tables, 4, out, NULL) < 0);
     CHECK(out[16].symbol == 0xa5);
     return 0;
 }
 
 /* Check every cached frequency, including those whose complement needs
  * several symbols. Verify the bounds used by both workspace calculators. */
+/* Minimize independent linear upper bounds on any set of normal symbols. */
+static int normal_limit(int states, int symbols)
+{
+    static const int slope[] = {2, 7, 26, 100};
+    static const int bias[] = {1, 11, 68, 364};
+    int best = states;
+    for (int i = 0; i < 4; ++i) {
+        int limit = (states + symbols * bias[i]) / slope[i];
+        if (limit < best) best = limit;
+    }
+    return best;
+}
+
 static int check_levels(int B)
 {
     const int L = 1 << B;
     const int d = B > DHC_MAIN_BITS ? B - DHC_MAIN_BITS : 0;
-    CHECK(tables.n_levels_at_B[B] && tables.n_levels_at_B[B] <= tables.n_levels);
-    CHECK(tables.level_freq[tables.n_levels_at_B[B] - 1] == L);
-    for (int i = 1; i < tables.n_levels_at_B[B]; ++i) {
-        const SubCache *cc = &tables.cache[i];
+    CHECK(normal_limit(L, 256) <= dhc_sub_limit(B));
+    CHECK(tables->n_levels_at_B[B] && tables->n_levels_at_B[B] <= tables->n_levels);
+    CHECK(tables->level_freq[tables->n_levels_at_B[B] - 1] == L);
+    for (int i = 1; i < tables->n_levels_at_B[B]; ++i) {
+        const SubCache *cc = &tables->cache[i];
         const int F = cc->F;
-        CHECK(F && F == tables.level_freq[i]);
+        CHECK(F && F == tables->level_freq[i]);
+        CHECK(cc->n_subs <= normal_limit(F, 1));
         CHECK(cc->n_subs && cc->n_subs <= DHC_MAX_SUBS_PER_SYM);
-        CHECK(cc->subs + cc->n_subs <= tables.sub_cache + DHC_SUB_CACHE_CAP);
-        int long_count = 0;
-        for (int k = 0; k < cc->n_subs; ++k) long_count += cc->subs[k].j < d;
+        CHECK(cc->subs + cc->n_subs <= tables->sub_cache + tables->sub_cache_used);
+        int long_count = 0, long_width = 0;
+        for (int k = 0; k < cc->n_subs; ++k) {
+            if (cc->subs[k].j >= d) continue;
+            long_width += 1 << cc->subs[k].j;
+            ++long_count;
+        }
+        if (d) CHECK(long_width <= (1 << d) + (1 << (d-1)) - (1 << (d/2)));
         CHECK(long_count <= d + 1);
         if (2 * F <= L || F == L) continue;
 
@@ -68,13 +88,14 @@ static int check_levels(int B)
         levels[0] = (uint16_t)i;
         for (int bit = 0; bit < B; ++bit)
             if ((L - F) & (1 << bit)) levels[bit + 1] = (uint16_t)level_of(1 << bit);
-        int count = dhc_build_subs(levels, &tables, B, subs, NULL);
+        int count = dhc_build_subs(levels, tables, B, subs, NULL);
         CHECK(count > 0 && count <= DHC_MAX_TOTAL_SUBS);
-        int used = 0, sum = 0, expanded_long = 0;
+        int used = 0, sum = 0, expanded_long = 0, expanded_width = 0;
         while (used < count && subs[used].symbol == 0) {
             const Sub s = subs[used];
             CHECK((1 << s.j) <= L - F);
             expanded_long += s.j < d;
+            if (s.j < d) expanded_width += 1 << s.j;
             sum += 1 << s.j;
             if (4 * F < 3 * L) {
                 CHECK(used < cc->n_subs);
@@ -85,7 +106,8 @@ static int check_levels(int B)
             ++used;
         }
         CHECK(sum == F && used <= cc->n_subs + DHC_MAX_EXPANSION);
-        CHECK(expanded_long == long_count);
+        CHECK(expanded_long == long_count && expanded_width == long_width);
+        CHECK(used + normal_limit(L - F, 255) <= dhc_sub_limit(B));
     }
     return 0;
 }
@@ -161,17 +183,19 @@ int main(void)
 {
     DhcCtx ctx = {0};
     ctx.all_subs = subs;
-    ctx.dhc_cache = &tables;
-    dhc_tables_init(&tables);
+    DhcArena cache;
+    CHECK(dhc_arena_init(&cache, dhc_table_workspace(DHC_B_MAX)) == 0);
+    tables = dhc_tables_create(&cache, DHC_B_MAX);
+    CHECK(tables);
+    ctx.dhc_cache = tables;
     CHECK(check_symbol_order() == 0);
-    CHECK(tables.sub_cache_used <= DHC_SUB_CACHE_CAP);
     CHECK(dhc_arena_init(&ctx.ar, dhc_tree_scratch(DHC_B_MAX)) == 0);
     for (int B = DHC_B_MIN; B <= DHC_B_MAX; ++B) {
         ctx.B = B;
         CHECK(check_levels(B) == 0);
         int L = 1 << B;
-        for (int i = 1; i < tables.n_levels_at_B[B]; ++i) {
-            int f = tables.level_freq[i];
+        for (int i = 1; i < tables->n_levels_at_B[B]; ++i) {
+            int f = tables->level_freq[i];
             if (f <= L / 2 || f == L || !level_of(L - f)) continue;
             CHECK(check_model(&ctx, 0, L - f, 0) == 0);
             CHECK(check_model(&ctx, 255, L - f, 0) == 0);
@@ -182,5 +206,6 @@ int main(void)
     CHECK(check_model(&ctx, 0, 304, 16) == 0);
     CHECK(check_model(&ctx, 255, 184, 8) == 0);
     dhc_arena_free(&ctx.ar);
+    dhc_arena_free(&cache);
     return 0;
 }

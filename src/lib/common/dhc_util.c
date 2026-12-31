@@ -20,13 +20,8 @@
 #elif defined(__GNUC__) || defined(__clang__)
   #if defined(__x86_64__)
     #include <cpuid.h>
-    #if defined(__SSE4_2__)
-      #include <nmmintrin.h>
-      #define DHC_HAS_SSE42_INTRIN 1
-    #else
-      /* 编译时未启用 -msse4.2, 仅走软件路径 */
-      #define DHC_HAS_SSE42_INTRIN 0
-    #endif
+    #include <nmmintrin.h>
+    #define DHC_HAS_SSE42_INTRIN 1
   #else
     #define DHC_HAS_SSE42_INTRIN 0
   #endif
@@ -58,7 +53,7 @@ static int s_detect_sse42(void) {
  * CRC32C (Castagnoli, 多项式 0x1EDC6F41)
  *
  * 提供:
- *   - HW 版 (SSE4.2 _mm_crc32_u64/u32/u8)
+ *   - 硬件版 (x86-64 SSE4.2 或 Linux ARM64 CRC 指令)
  *   - SW 版 (slice-by-8, 需要 8 张 256 项的表)
  * 运行时分发到 s_crc32c_update_impl.
  * ============================================================ */
@@ -124,8 +119,8 @@ static uint32_t s_crc32c_sw(uint32_t crc, const void *data, size_t len) {
 
 /* --- 硬件 SSE4.2 实现 --- */
 #if DHC_HAS_SSE42_INTRIN
-#if defined(__clang__) && defined(_MSC_VER) && defined(_M_X64)
-__attribute__((target("crc32")))
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((target("sse4.2")))
 #endif
 static uint32_t s_crc32c_hw(uint32_t crc, const void *data, size_t len) {
     const uint8_t *p = (const uint8_t*)data;
@@ -165,6 +160,32 @@ static uint32_t s_crc32c_hw(uint32_t crc, const void *data, size_t len) {
 }
 #endif
 
+/* 仅此函数要求 ARM CRC 扩展，通用构建仍能在没有该扩展的机器上运行。 */
+#if defined(__linux__) && defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
+#include <arm_acle.h>
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+#define DHC_HAS_ARM_CRC 1
+#if defined(__clang__)
+__attribute__((target("crc")))
+#else
+__attribute__((target("+crc")))
+#endif
+static uint32_t s_crc32c_arm(uint32_t crc, const void *data, size_t len)
+{
+    const uint8_t *p = data;
+    while (len >= 8) {
+        uint64_t word;
+        memcpy(&word, p, sizeof(word));
+        crc = __crc32cd(crc, word);
+        p += 8;
+        len -= 8;
+    }
+    while (len--) crc = __crc32cb(crc, *p++);
+    return crc;
+}
+#endif
+
 /* --- 分发函数指针 --- */
 typedef uint32_t (*crc32c_fn)(uint32_t, const void*, size_t);
 static DHC_THREAD_LOCAL crc32c_fn s_crc32c_update_impl = NULL;
@@ -175,6 +196,12 @@ static void s_init_crc32c_dispatch(void) {
 #if DHC_HAS_SSE42_INTRIN
     if (s_detect_sse42()) {
         s_crc32c_update_impl = s_crc32c_hw;
+        return;
+    }
+#endif
+#ifdef DHC_HAS_ARM_CRC
+    if (getauxval(AT_HWCAP) & HWCAP_CRC32) {
+        s_crc32c_update_impl = s_crc32c_arm;
         return;
     }
 #endif

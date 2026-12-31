@@ -40,9 +40,8 @@ int main(int argc, char **argv)
 #endif
     if (dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(DHC_DEFAULT_B, BLOCK))) return 1;
     ctx.B = DHC_DEFAULT_B;
-    ctx.dhc_cache = dhc_arena_alloc_aligned(&ctx.ar, sizeof(DhcTables), 8);
+    ctx.dhc_cache = dhc_tables_create(&ctx.ar, ctx.B);
     if (!ctx.dhc_cache) goto done;
-    dhc_tables_init(ctx.dhc_cache);
     for (;;) {
         size_t size = fread(src, 1, BLOCK, stdin);
         if (!size) break;

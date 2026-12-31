@@ -174,6 +174,28 @@ static inline int eg_k_encode(uint64_t *pbitbuf, int *pn_buf,
  * Level 数组 (动态 EG-k)
  * ============================================================ */
 
+/* 五个 12 位计数器并行累计 floor(log2(v+2^k))。前 512 档覆盖 B<=15
+ * 的所有规范输入。每列最多 9*256，不会进位到相邻列。 */
+_Static_assert(DHC_LEVEL_MAX == 2048 && DHC_LEVEL_COUNT == 256 && DHC_EG_K_MAX >= 4,
+               "recheck packed level costs");
+#define LOG2_FLOOR(x) ((x)>=512?9:(x)>=256?8:(x)>=128?7:(x)>=64?6: \
+                       (x)>=32?5:(x)>=16?4:(x)>=8?3:(x)>=4?2:(x)>=2)
+#define COST(v,k) ((uint64_t)LOG2_FLOOR((v)+(1u<<(k))) << (12*(k)))
+#define COST1(v) (COST(v,0) | COST(v,1) | COST(v,2) | COST(v,3) | COST(v,4))
+#define COST4(v) COST1(v), COST1(v+1), COST1(v+2), COST1(v+3)
+#define COST16(v) COST4(v), COST4(v+4), COST4(v+8), COST4(v+12)
+#define COST64(v) COST16(v), COST16(v+16), COST16(v+32), COST16(v+48)
+static const uint64_t level_cost[512] = {
+    COST64(0), COST64(64), COST64(128), COST64(192),
+    COST64(256), COST64(320), COST64(384), COST64(448)
+};
+#undef COST64
+#undef COST16
+#undef COST4
+#undef COST1
+#undef COST
+#undef LOG2_FLOOR
+
 /* dhc_encode_levels_to_stream: 编码 level[0..LEVEL_COUNT-1] 数组
  *
  * 输出格式:
@@ -196,26 +218,35 @@ static int dhc_encode_levels_to_stream(const uint16_t level[DHC_LEVEL_COUNT],
     if (last_nz == 0 && level[0] == 0) return -1;
     int n_syms = last_nz + 1;
 
-    /* 2. 输入合法性: level 值必须在 [0, DHC_LEVEL_MAX) */
-    for (int i = 0; i < n_syms; i++) {
-        if (level[i] >= DHC_LEVEL_MAX) return -1;
+    uint64_t sum = 0;
+    unsigned high = 0;
+    for (int i = 0; i < n_syms; ++i) {
+        high |= level[i];
+        sum += level_cost[level[i] & 511];
     }
-
-    /* 每个码字至少 k+1 位。平局取较小的 k，故下界达到当前最优时即可停止。
-     * 在当前档位范围内，每项不超过 23 位，整张表用 int 计数即可。 */
+    if (high >= DHC_LEVEL_MAX) return -1;
     int best_k = 0, best_bits = INT32_MAX;
-    for (int k = 0; k <= DHC_EG_K_MAX && n_syms * (k + 1) < best_bits; ++k) {
-        int bits = 0;
-        for (int i = 0; i < n_syms; ++i) {
-            const uint32_t x = (uint32_t)level[i] + (1u << k);
-            bits += 2 * (int)BIT_highbit32(x) - k + 1;
+    int k = 0;
+    if (high < 512) {
+        for (; k < 5; ++k, sum >>= 12) {
+            int bits = 2 * (int)(sum & 4095) + n_syms * (1 - k);
+            if (bits < best_bits) {
+                best_bits = bits;
+                best_k = k;
+            }
         }
+    }
+    /* 扩展档位与更大的 k 走通用路径。代价相同时保留较小的 k。 */
+    for (; k <= DHC_EG_K_MAX && n_syms * (k + 1) < best_bits; ++k) {
+        int bits = 0;
+        for (int i = 0; i < n_syms; ++i)
+            bits += 2 * (int)BIT_highbit32(level[i] + (1u << k)) - k + 1;
         if (bits < best_bits) {
             best_bits = bits;
             best_k = k;
         }
     }
-    int k = best_k;
+    k = best_k;
 
     /* 4. 写 header: last_nz (1 字节) */
     if (max < 1) return -1;

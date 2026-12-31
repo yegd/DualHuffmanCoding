@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static DhcTables tables;
+static DhcTables *tables;
 static Sub leaves[DHC_MAX_TOTAL_SUBS];
 static unsigned weight[2u << DHC_B_MAX];
 
@@ -52,19 +52,23 @@ static int check_tree(const Sub *s, int n, int B, int local, unsigned total)
 int main(void)
 {
     DhcArena arena;
-    dhc_tables_init(&tables);
-    if (dhc_arena_init(&arena, dhc_tree_scratch(DHC_B_MAX)) < 0) return 2;
+    if (dhc_arena_init(&arena, dhc_tree_scratch(DHC_B_MAX) + dhc_table_workspace(DHC_B_MAX)) < 0) return 2;
+    tables = dhc_tables_create(&arena, DHC_B_MAX);
+    if (!tables) {
+        dhc_arena_free(&arena);
+        return 2;
+    }
     int models = 0, skew = 0, local_trees = 0;
     for (int B = DHC_B_MIN; B <= DHC_B_MAX; ++B) {
         int L = 1 << B;
-        for (int level = 1; level < tables.n_levels_at_B[B]; ++level) {
-            int F = tables.level_freq[level];
+        for (int level = 1; level < tables->n_levels_at_B[B]; ++level) {
+            int F = tables->level_freq[level];
             if (F == L) continue;
             uint16_t levels[256] = {0};
             levels[0] = (uint16_t)level;
             for (int bit = 0; bit < B; ++bit)
-                if ((L - F) & (1 << bit)) levels[bit+1] = tables.lvl_base[bit];
-            int n = dhc_build_subs(levels, &tables, B, leaves, NULL);
+                if ((L - F) & (1 << bit)) levels[bit+1] = tables->lvl_base[bit];
+            int n = dhc_build_subs(levels, tables, B, leaves, NULL);
             if (n <= 0 || n > dhc_sub_limit(B) ||
                 dhc_build_tree(arena, leaves, n, B) < 0 ||
                 !check_tree(leaves, n, B, 0, (unsigned)L)) goto failed;
@@ -74,7 +78,7 @@ int main(void)
                 int start = pos;
                 while (pos < n && leaves[pos].symbol == sym) ++pos;
                 if (!check_tree(leaves+start, pos-start, B, 1,
-                                tables.level_freq[levels[sym]])) goto failed;
+                                tables->level_freq[levels[sym]])) goto failed;
                 ++local_trees;
             }
             if (pos != n) goto failed;

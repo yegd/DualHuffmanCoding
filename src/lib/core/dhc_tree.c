@@ -77,9 +77,8 @@ static inline int insert_parent(uint16_t *restrict ids, uint16_t *restrict keys,
     return leaves;
 }
 
-/* Merge one already sorted native-leaf row with its sorted parent keys.
- * Writing from the end makes this linear and preserves the historical order
- * where equal-key parents precede equal-key leaves. */
+/* 原生叶子按键的高四位稳定分桶，桶内不做完整排序。两端从尾部
+ * 比较完整键并倒填，平局先取叶子，故对应父节点排在它前面。 */
 static void merge_level(uint16_t *restrict ids, uint16_t *restrict keys,
                         int dst, int src, int leaves, int count, int n)
 {

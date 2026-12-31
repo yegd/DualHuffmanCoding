@@ -11,6 +11,8 @@
 #endif
 #include "dhc_bench.h"
 #include "dhc_stream.h"
+#include "dhc_workspace.h"
+#include "dhc_temp.h"
 #include "dhc_profile.h"
 #include "dhc_platform.h"
 
@@ -50,8 +52,8 @@ static int identical(FILE *a, FILE *b)
 
 int dhc_bench_stream(FILE *source, const char *name, DhcBenchStats *bs, int report)
 {
-    FILE *archive = tmpfile();
-    FILE *restored = tmpfile();
+    FILE *archive = dhc_temp_stream();
+    FILE *restored = dhc_temp_stream();
     DhcStats enc = {0}, dec = {0};
     DhcStatus status = DHC_IO_ERROR;
     double wall_enc = 0, wall_dec = 0;
@@ -182,12 +184,36 @@ static int prob_space_available(FILE *file, size_t size)
 #endif
 }
 
+/* 合成样本必须能在此构建中完成往返。倍率待压缩后由解码器核实。 */
+static int prob_fits(size_t size)
+{
+    const size_t blocks = 1 + ((size - 1) >> DHC_DEFAULT_BLOCK_LOG2);
+    if (size > DHC_DECODE_MAX_BYTES || blocks > DHC_DECODE_MAX_BLOCKS) return 0;
+    const size_t index = blocks > 1 ? blocks * sizeof(uint32_t) : 0;
+    const uint32_t block = 1u << DHC_DEFAULT_BLOCK_LOG2;
+    const uint32_t raw = size < block ? (uint32_t)size : block;
+    int sync = 1;
+    return dhc_pipeline_capacity(DHC_DEFAULT_B, dhc_encode_scratch(DHC_DEFAULT_B, raw),
+                                 raw, raw + DHC_BLK_HDR_MAX_SIZE, index, DHC_MEMORY_BUDGET, &sync) != 0;
+}
+
 int dhc_bench_prob(double p, size_t size) {
-    if (!size) size = (size_t)PROB_DEFAULT_MB << 20;
+    if (!size) {
+        size = (size_t)PROB_DEFAULT_MB << 20;
+        if (size > ((size_t)DHC_PROB_LIMIT_MIB << 20)) size = (size_t)DHC_PROB_LIMIT_MIB << 20;
+        if (size > DHC_DECODE_MAX_BYTES) size = (size_t)DHC_DECODE_MAX_BYTES;
+        const uint64_t by_count = (uint64_t)DHC_DECODE_MAX_BLOCKS << DHC_DEFAULT_BLOCK_LOG2;
+        if (size > by_count) size = (size_t)by_count;
+        while (size && !prob_fits(size)) size >>= 1;
+    }
+    if (!size || !prob_fits(size)) {
+        fprintf(stderr, "prob: sample exceeds local output, block count or workspace limit\n");
+        return 1;
+    }
     if (size > ((size_t)DHC_PROB_LIMIT_MIB << 20) || !(p > 0.0 && p <= 1.0)) return 2;
     if (p < 0.005) p = 0.005;
     double h;
-    FILE *file = tmpfile();
+    FILE *file = dhc_temp_stream();
     if (file && !prob_space_available(file, size)) {
         fprintf(stderr, "prob: insufficient temporary space for requested sample\n");
         fclose(file);
@@ -220,9 +246,11 @@ int dhc_bench_selftest(void) {
     int all_ok = 1;
     unsigned seed = 42;
     for (int c = 0; c < 4; c++) {
-        FILE *f = tmpfile();
+        FILE *f = dhc_temp_stream();
         if (!f) return 1;
-        for (int i = 0; i < cases[c].n; i++) {
+        int n = cases[c].n;
+        while (n > 1 && !prob_fits((size_t)n)) n >>= 1;
+        for (int i = 0; i < n; i++) {
             seed = seed * 1103515245u + 12345u;
             uint8_t b;
             if (cases[c].kind == 0) {

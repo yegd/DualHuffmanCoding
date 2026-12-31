@@ -20,8 +20,10 @@ typedef struct {
     uint32_t deltaNbBits;
 } DhcSymbolTransform;
 
-/** 重建各精度共享的档位表和子信道缓存。T 可指向未初始化的完整存储。 */
-void dhc_tables_init(DhcTables *T);
+/** 含最坏对齐开销。实际分配与容量计算共用同一份布局。 */
+size_t dhc_table_workspace(int B);
+/** 在 arena 中构建精度不超过 B 的全部模板。失败时不推进游标。 */
+DhcTables *dhc_tables_create(DhcArena *arena, int B);
 
 /**
  * 统计 block 的 n_bytes 个字节并归一化到 B 位精度。

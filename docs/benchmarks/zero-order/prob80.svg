@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1150" height="780" viewBox="0 0 1150 780">
+<title>Proba80 · Median block throughput (MiB/s)</title>
+<rect width="1150" height="780" fill="#F5F8FB" rx="18"/>
+<g font-family="Segoe UI,Arial,sans-serif" style="font-variant-numeric:tabular-nums">
+<text x="32" y="48" fill="#132E48" font-size="29" font-weight="700" text-anchor="start">Proba80   /   Block throughput</text>
+<text x="34" y="77" fill="#47617A" font-size="16" font-weight="400" text-anchor="start">16 MiB    ·    MiB/s    ·    18 paired runs</text>
+<rect x="676" y="44" width="17.0" height="17" rx="4" fill="#95A9BF"/>
+<text x="701" y="58" fill="#132E48" font-size="17" font-weight="600" text-anchor="start">DHC  01d57548</text>
+<rect x="880" y="44" width="17.0" height="17" rx="4" fill="#087E7C"/>
+<text x="905" y="58" fill="#132E48" font-size="17" font-weight="600" text-anchor="start">DHC  new</text>
+<rect x="1033" y="44" width="17.0" height="17" rx="4" fill="#D88936"/>
+<text x="1058" y="58" fill="#132E48" font-size="17" font-weight="600" text-anchor="start">FSE</text>
+<rect x="20" y="102" width="1110.0" height="304" rx="14" fill="#FFFFFF"/>
+<text x="40" y="137" fill="#132E48" font-size="18" font-weight="700" text-anchor="start">128 KiB   /   B = 14</text>
+<text x="224" y="137" fill="#132E48" font-size="18" font-weight="600" text-anchor="start">Encode</text>
+<text x="644" y="137" fill="#47617A" font-size="14" font-weight="500" text-anchor="end">vs base</text>
+<text x="40" y="191" fill="#47617A" font-size="16" font-weight="600" text-anchor="start">Intel · GCC</text>
+<rect x="224" y="159" width="266.0" height="13" rx="2" fill="#95A9BF"/>
+<text x="497.0" y="171" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">704.4</text>
+<rect x="224" y="180" width="265.8" height="13" rx="2" fill="#087E7C"/>
+<text x="496.7671346148917" y="192" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">703.8</text>
+<rect x="224" y="201" width="225.5" height="13" rx="2" fill="#D88936"/>
+<text x="456.54747534329493" y="213" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">597.3</text>
+<text x="644" y="192" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+0.12%</text>
+<rect x="224" y="226" width="420.0" height="1" rx="0" fill="#E6EDF4"/>
+<text x="40" y="273" fill="#47617A" font-size="16" font-weight="600" text-anchor="start">Intel · MSVC</text>
+<rect x="224" y="241" width="199.6" height="13" rx="2" fill="#95A9BF"/>
+<text x="430.615110240843" y="253" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">528.6</text>
+<rect x="224" y="262" width="202.6" height="13" rx="2" fill="#087E7C"/>
+<text x="433.59358926799587" y="274" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">536.5</text>
+<rect x="224" y="283" width="202.0" height="13" rx="2" fill="#D88936"/>
+<text x="432.9532161016934" y="295" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">534.8</text>
+<text x="644" y="274" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+0.54%</text>
+<rect x="224" y="308" width="420.0" height="1" rx="0" fill="#E6EDF4"/>
+<text x="40" y="355" fill="#47617A" font-size="16" font-weight="600" text-anchor="start">Kunpeng 920 · GCC</text>
+<rect x="224" y="323" width="158.7" height="13" rx="2" fill="#95A9BF"/>
+<text x="389.7389677932524" y="335" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">420.4</text>
+<rect x="224" y="344" width="173.5" height="13" rx="2" fill="#087E7C"/>
+<text x="404.5471756354615" y="356" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">459.6</text>
+<rect x="224" y="365" width="146.4" height="13" rx="2" fill="#D88936"/>
+<text x="377.404889482559" y="377" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">387.7</text>
+<text x="644" y="356" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+9.42%</text>
+<text x="674" y="137" fill="#132E48" font-size="18" font-weight="600" text-anchor="start">Decode</text>
+<text x="1094" y="137" fill="#47617A" font-size="14" font-weight="500" text-anchor="end">vs base</text>
+<rect x="674" y="159" width="265.9" height="13" rx="2" fill="#95A9BF"/>
+<text x="946.9148757029279" y="171" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">3,951.7</text>
+<rect x="674" y="180" width="266.0" height="13" rx="2" fill="#087E7C"/>
+<text x="947.0" y="192" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">3,953.0</text>
+<rect x="674" y="201" width="44.9" height="13" rx="2" fill="#D88936"/>
+<text x="725.9409374956916" y="213" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">667.9</text>
+<text x="1094" y="192" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+0.98%</text>
+<rect x="674" y="226" width="420.0" height="1" rx="0" fill="#E6EDF4"/>
+<rect x="674" y="241" width="221.6" height="13" rx="2" fill="#95A9BF"/>
+<text x="902.57113088352" y="253" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">3,292.8</text>
+<rect x="674" y="262" width="222.2" height="13" rx="2" fill="#087E7C"/>
+<text x="903.1611559273026" y="274" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">3,301.5</text>
+<rect x="674" y="283" width="42.0" height="13" rx="2" fill="#D88936"/>
+<text x="722.9995938793069" y="295" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">624.2</text>
+<text x="1094" y="274" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+1.61%</text>
+<rect x="674" y="308" width="420.0" height="1" rx="0" fill="#E6EDF4"/>
+<rect x="674" y="323" width="175.6" height="13" rx="2" fill="#95A9BF"/>
+<text x="856.5547259704424" y="335" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">2,608.9</text>
+<rect x="674" y="344" width="176.6" height="13" rx="2" fill="#087E7C"/>
+<text x="857.5878370565746" y="356" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">2,624.3</text>
+<rect x="674" y="365" width="24.7" height="13" rx="2" fill="#D88936"/>
+<text x="705.6630972431634" y="377" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">366.5</text>
+<text x="1094" y="356" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+0.85%</text>
+<rect x="20" y="418" width="1110.0" height="304" rx="14" fill="#FFFFFF"/>
+<text x="40" y="453" fill="#132E48" font-size="18" font-weight="700" text-anchor="start">4 KiB   /   B = 10</text>
+<text x="224" y="453" fill="#132E48" font-size="18" font-weight="600" text-anchor="start">Encode</text>
+<text x="644" y="453" fill="#47617A" font-size="14" font-weight="500" text-anchor="end">vs base</text>
+<text x="40" y="507" fill="#47617A" font-size="16" font-weight="600" text-anchor="start">Intel · GCC</text>
+<rect x="224" y="475" width="266.0" height="13" rx="2" fill="#95A9BF"/>
+<text x="497.0" y="487" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">619.1</text>
+<rect x="224" y="496" width="264.8" height="13" rx="2" fill="#087E7C"/>
+<text x="495.7948699911113" y="508" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">616.2</text>
+<rect x="224" y="517" width="214.5" height="13" rx="2" fill="#D88936"/>
+<text x="445.5035639344136" y="529" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">499.2</text>
+<text x="644" y="508" fill="#A84E2C" font-size="16" font-weight="600" text-anchor="end">-0.19%</text>
+<rect x="224" y="542" width="420.0" height="1" rx="0" fill="#E6EDF4"/>
+<text x="40" y="589" fill="#47617A" font-size="16" font-weight="600" text-anchor="start">Intel · MSVC</text>
+<rect x="224" y="557" width="204.0" height="13" rx="2" fill="#95A9BF"/>
+<text x="435.02463443179056" y="569" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">474.8</text>
+<rect x="224" y="578" width="206.8" height="13" rx="2" fill="#087E7C"/>
+<text x="437.817144054409" y="590" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">481.3</text>
+<rect x="224" y="599" width="199.9" height="13" rx="2" fill="#D88936"/>
+<text x="430.90221600430704" y="611" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">465.2</text>
+<text x="644" y="590" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+1.38%</text>
+<rect x="224" y="624" width="420.0" height="1" rx="0" fill="#E6EDF4"/>
+<text x="40" y="671" fill="#47617A" font-size="16" font-weight="600" text-anchor="start">Kunpeng 920 · GCC</text>
+<rect x="224" y="639" width="162.5" height="13" rx="2" fill="#95A9BF"/>
+<text x="393.49650860170186" y="651" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">378.2</text>
+<rect x="224" y="660" width="171.6" height="13" rx="2" fill="#087E7C"/>
+<text x="402.5722649672119" y="672" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">399.3</text>
+<rect x="224" y="681" width="142.0" height="13" rx="2" fill="#D88936"/>
+<text x="373.00694372606455" y="693" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">330.5</text>
+<text x="644" y="672" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+5.77%</text>
+<text x="674" y="453" fill="#132E48" font-size="18" font-weight="600" text-anchor="start">Decode</text>
+<text x="1094" y="453" fill="#47617A" font-size="14" font-weight="500" text-anchor="end">vs base</text>
+<rect x="674" y="475" width="262.9" height="13" rx="2" fill="#95A9BF"/>
+<text x="943.8525082350789" y="487" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">1,339.2</text>
+<rect x="674" y="496" width="266.0" height="13" rx="2" fill="#087E7C"/>
+<text x="947.0" y="508" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">1,355.2</text>
+<rect x="674" y="517" width="113.1" height="13" rx="2" fill="#D88936"/>
+<text x="794.1237280994931" y="529" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">576.4</text>
+<text x="1094" y="508" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+0.76%</text>
+<rect x="674" y="542" width="420.0" height="1" rx="0" fill="#E6EDF4"/>
+<rect x="674" y="557" width="201.8" height="13" rx="2" fill="#95A9BF"/>
+<text x="882.7931892309892" y="569" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">1,028.1</text>
+<rect x="674" y="578" width="211.4" height="13" rx="2" fill="#087E7C"/>
+<text x="892.4382852487049" y="590" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">1,077.3</text>
+<rect x="674" y="599" width="107.2" height="13" rx="2" fill="#D88936"/>
+<text x="788.2294892569014" y="611" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">546.3</text>
+<text x="1094" y="590" fill="#07746B" font-size="16" font-weight="600" text-anchor="end">+3.43%</text>
+<rect x="674" y="624" width="420.0" height="1" rx="0" fill="#E6EDF4"/>
+<rect x="674" y="639" width="169.1" height="13" rx="2" fill="#95A9BF"/>
+<text x="850.111919294846" y="651" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">861.6</text>
+<rect x="674" y="660" width="167.6" height="13" rx="2" fill="#087E7C"/>
+<text x="848.6467509228487" y="672" fill="#132E48" font-size="15" font-weight="600" text-anchor="start">854.1</text>
+<rect x="674" y="681" width="62.8" height="13" rx="2" fill="#D88936"/>
+<text x="743.7777306527225" y="693" fill="#132E48" font-size="15" font-weight="400" text-anchor="start">319.8</text>
+<text x="1094" y="672" fill="#A84E2C" font-size="16" font-weight="600" text-anchor="end">-1.06%</text>
+<text x="32" y="757" fill="#47617A" font-size="15" font-weight="400" text-anchor="start">Each panel has its own zero-based scale. Changes use the median of paired ratios. File I/O and CRC32C excluded.</text>
+</g></svg>

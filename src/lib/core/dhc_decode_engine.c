@@ -55,16 +55,16 @@ static inline size_t table_slots(int B, int main_bits)
     const int d = B - main_bits;
     const size_t main = (size_t)1 << main_bits;
     if (!d) return main;
-    /* 二级表只接收 j < d 的叶子，每个入口至少两片叶子，最多占 2^d 项。
-     * 对非幂次 F = 2^s + r，M = 2^s - r 的低 s 位是 r-1 的反码，
-     * H = 2r。只计低 d 位，两段置位数之和至多 d+1（r 相对 r-1
-     * 最多多一个 1）。幂次档最多两项。高频展开的 j >= floor((B-1)/2)，
-     * 在当前主表位宽下不会产生新长码。 */
+    /* 长码的状态数可直接限制二级表容量。每个跳转占满 W 个状态，
+     * 对应二级表最多 W 项。对 F=2^s+r，若 s<d 或 F 是幂次，
+     * 长码总宽至多 W。否则令 t=r mod W，长码宽度为
+     * (-t mod W)+(2t mod W)。只有 0<t<W/2 时超过 W，为 W+t。
+     * t 是 2^floor(d/2) 的倍数。高频拆分不会产生新的长码。 */
     _Static_assert(DHC_MAIN_BITS >= DHC_B_MAX - (DHC_B_MAX - 1) / 2,
                    "dominant expansion must fit the main table");
-    size_t secondary = (size_t)DHC_MAX_SYMBOLS * (d + 1) / 2;
-    if (secondary > main) secondary = main;
-    return main + (secondary << d);
+    const size_t width = (size_t)1 << d;
+    const size_t step = (size_t)1 << (d / 2);
+    return main + DHC_MAX_SYMBOLS * (width + width / 2 - step);
 }
 
 size_t dhc_decode_scratch(int B)

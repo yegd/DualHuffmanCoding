@@ -10,7 +10,7 @@
  * 区间大小为 2^j，属于同一符号的这些区间大小之和为 F。较大的
  * 区间在状态树中拥有较短的前缀。同一符号的各个前缀可以不同长。
  *
- * dhc_tables_init 预计算各档的 j、ell、sigma 和排序键。
+ * dhc_tables_create 预计算各档的 j、ell、sigma 和排序键。
  * dhc_build_subs 按块绑定 symbol、检查总量，限制高频符号的最短前缀，
  * 并在编码方向填充状态变换参数。两端共用同一份档位和配对规则。
  */
@@ -26,6 +26,9 @@
 #include <math.h>
 #ifdef DHC_ENABLE_X86_OPT
 #include <immintrin.h>
+#elif defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__) && !defined(_M_ARM64EC)
+#define DHC_SUB_SSE2 1
+#include <emmintrin.h>
 #endif
 
 /* ============================================================
@@ -181,15 +184,27 @@ MEM_STATIC void normalize_levels(const DhcTables *T, int B,
     int present[256], n_present = 0;
     if (n_bytes <= 0) return;
     const uint64_t total_raw = (unsigned)n_bytes;
-    /* 对所有满块直接移位，尾块按实际长度做同样的四舍五入。 */
+    /* 长度为二次幂时用移位代替除法。 */
     const unsigned shift = ctz_u64(total_raw);
     const int power2 = (total_raw & (total_raw - 1)) == 0;
+    uint64_t rounding = total_raw / 2;
+    /* 满页每四次出现对应一个状态。至少半数字母出现且没有符号
+     * 超过 1/4 时，把恰好半个状态的平局向下舍入，缓和最低一项
+     * 和随后映射到档位时的向上偏差。完整档位仍按 v0 写入。 */
+    if (B == 10 && n_bytes == 4096) {
+        unsigned count = 0, peak = 0;
+        for (int i = 0; i < 256; ++i) {
+            count += raw[i] != 0;
+            if (raw[i] > peak) peak = raw[i];
+        }
+        if (count >= 128 && peak <= 1024) rounding = total_raw / 4;
+    }
     int k_max = 0;
     int64_t sum_freq = 0;
     for (int sym = 0; sym < 256; ++sym) {
         if (!raw[sym]) continue;
         present[n_present++] = sym;
-        uint64_t scaled = raw[sym] * (uint64_t)L + total_raw / 2;
+        uint64_t scaled = raw[sym] * (uint64_t)L + rounding;
         uint64_t ideal = power2 ? scaled >> shift : scaled / total_raw;
         if (ideal < 1) ideal = 1;
 
@@ -545,17 +560,33 @@ MEM_STATIC void s_build_level_cache(DhcTables *T, int level)
                     info.ell_max, F);
 }
 
-/* 空档位槽复位: subs 指向池尾游标, 其余清零 */
-MEM_STATIC void s_cache_reset(DhcTables *T, int lv)
+/* 每个区间 (2^s, 2^(s+1)] 有 N=2^q 个档，q=ceil(s/2)。
+ * 内点 i=1..N-1 各需 q+1-ctz(i) 项，合计 q*N 项。
+ * 幂次档 1、2 各一项，其余各两项。另留一个最大模板，既能在
+ * 写入前检查余量，也能让最后一个模板安全地按四项批读。 */
+typedef struct { unsigned levels, subs; } TableLayout;
+
+static TableLayout table_layout(int B)
 {
-    SubCache *cc = &T->cache[lv];
-    cc->subs   = &T->sub_cache[T->sub_cache_used];
-    cc->n_subs = 0;
-    cc->F      = 0;
+    TableLayout size = {2, 2u * (unsigned)B + DHC_MAX_SUBS_PER_SYM};
+    for (int s = 0; s < B; ++s) {
+        unsigned q = (unsigned)(s + 1) / 2;
+        size.levels += 1u << q;
+        size.subs += q << q;
+    }
+    return size;
+}
+
+size_t dhc_table_workspace(int B)
+{
+    if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
+    TableLayout size = table_layout(B);
+    return DHC_ARENA_BYTES(sizeof(DhcTables) + size.levels * sizeof(SubCache) +
+                           size.subs * sizeof(Sub), 8);
 }
 
 /* ============================================================
- * dhc_tables_init — 初始化所有精度共用的档位表
+ * dhc_tables_create — 初始化当前精度以内的档位表
  *
  *  档位表: 等 KL 预算 (步距 ∝ sqrt(F)), 密度 t = DHC_QDENS_LOG2.
  *  生成 = 逐区间发射: 区间 (2^s, 2^(s+1)] 发 2^(s-k) 个档,
@@ -566,13 +597,22 @@ MEM_STATIC void s_cache_reset(DhcTables *T, int lv)
  *  每次初始化都重新构建，后续块复用同一张表。
  * ============================================================ */
 
-void dhc_tables_init(DhcTables *T)
+DhcTables *dhc_tables_create(DhcArena *arena, int B)
 {
-    /* 调用者传入未初始化的 arena 空间，不能读取旧的 n_levels。 */
+    if (!arena || B < DHC_B_MIN || B > DHC_B_MAX) return NULL;
+    _Static_assert(sizeof(DhcTables) % _Alignof(SubCache) == 0 &&
+                   sizeof(SubCache) % _Alignof(Sub) == 0, "table layout padding");
+    TableLayout size = table_layout(B);
+    DhcArena a = *arena;
+    DhcTables *T = dhc_arena_alloc_aligned(&a, sizeof(*T), 8);
+    if (!T || size.levels > DHC_N_LEVELS_MAX) return NULL;
     memset(T, 0, sizeof(*T));
-
-    const uint32_t L_MAX = 1u << DHC_B_MAX;
-
+    T->cache = dhc_arena_alloc(&a, size.levels * sizeof(SubCache));
+    T->sub_cache = dhc_arena_alloc(&a, size.subs * sizeof(Sub));
+    if (!T->cache || !T->sub_cache) return NULL;
+    T->cache[0] = (SubCache){0};
+    memset(T->sub_cache, 0, size.subs * sizeof(Sub));
+    const uint32_t L_MAX = 1u << B;
 
     uint32_t freq = 0;
     int      lv   = 1;
@@ -583,7 +623,8 @@ void dhc_tables_init(DhcTables *T)
     uint32_t step     = 1;
     int      seg_left = 1;
 
-    while (freq < L_MAX && lv < (int)DHC_N_LEVELS_MAX) {
+    while (freq < L_MAX) {
+        if ((unsigned)lv >= size.levels) return NULL;
         /* (a) 定档频 */
         freq += step;
         T->level_freq[lv] = (uint16_t)freq;
@@ -597,12 +638,9 @@ void dhc_tables_init(DhcTables *T)
         }
 
         /* (b) 建该档 Sub 缓存 (带池越界防御) */
-        if (T->sub_cache_used + DHC_MAX_SUBS_PER_SYM > DHC_SUB_CACHE_CAP) {
-            s_cache_reset(T, lv);
-        } else {
-            s_build_level_cache(T, lv);
-            T->sub_cache_used += T->cache[lv].n_subs;   /* 紧凑推进 */
-        }
+        if (T->sub_cache_used + DHC_MAX_SUBS_PER_SYM > size.subs) return NULL;
+        s_build_level_cache(T, lv);
+        T->sub_cache_used += T->cache[lv].n_subs;
         lv++;
 
         /* (c) 区间推进: k = clamp((s + 2 - t) / 2, 0, s) */
@@ -616,7 +654,11 @@ void dhc_tables_init(DhcTables *T)
             seg_left = 1 << (s - k);
         }
     }
+    if ((unsigned)lv != size.levels ||
+        T->sub_cache_used + DHC_MAX_SUBS_PER_SYM != size.subs) return NULL;
     T->n_levels = (uint16_t)lv;
+    *arena = a;
+    return T;
 }
 
 /* ============================================================
@@ -672,6 +714,19 @@ static inline uint32_t s_present_mask(const uint16_t *levels)
     const __m256i v = _mm256_permute4x64_epi64(_mm256_packs_epi16(lo, hi), 0xd8);
     return ~(uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(v, _mm256_setzero_si256()));
 }
+#elif defined(DHC_SUB_SSE2)
+/* MSVC x64 基线指令集。两次饱和压缩仅检测零，保留 32 个符号的顺序。 */
+static inline uint32_t s_present_mask(const uint16_t *levels)
+{
+    const __m128i a = _mm_loadu_si128((const __m128i *)levels);
+    const __m128i b = _mm_loadu_si128((const __m128i *)(levels + 8));
+    const __m128i c = _mm_loadu_si128((const __m128i *)(levels + 16));
+    const __m128i d = _mm_loadu_si128((const __m128i *)(levels + 24));
+    const __m128i z = _mm_setzero_si128();
+    const unsigned lo = (unsigned)_mm_movemask_epi8(_mm_cmpeq_epi8(_mm_packs_epi16(a, b), z));
+    const unsigned hi = (unsigned)_mm_movemask_epi8(_mm_cmpeq_epi8(_mm_packs_epi16(c, d), z));
+    return ~(lo | (hi << 16));
+}
 #endif
 
 int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
@@ -683,7 +738,7 @@ int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
     int      n_subs   = 0;
     const int capacity = dhc_sub_limit(B);
 
-#ifdef DHC_ENABLE_X86_OPT
+#if defined(DHC_ENABLE_X86_OPT) || defined(DHC_SUB_SSE2)
     int base = 0;
     uint32_t present = s_present_mask(enc_bytes);
     for (;;) {
@@ -722,16 +777,24 @@ int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
             continue;
         }
 
-#ifdef DHC_ENABLE_X86_OPT
+#if defined(DHC_ENABLE_X86_OPT) || defined(DHC_SUB_SSE2)
         /* 初始化每个模板前保证池内至少还剩 DHC_MAX_SUBS_PER_SYM 项，
          * 模板的 symbol 初值为零。只在输出有四项空间时整组写入，
          * 游标按实际项数推进，多写的尾项不参与构树。 */
         _Static_assert(sizeof(Sub) == 8 && offsetof(Sub, symbol) == 4 &&
                        DHC_MAX_SUBS_PER_SYM >= 4, "unexpected subchannel layout");
         if (cc->n_subs <= 4 && capacity - n_subs >= 4) {
+#ifdef DHC_ENABLE_X86_OPT
             const __m256i subs = _mm256_loadu_si256((const __m256i *)cc->subs);
             const __m256i symbol = _mm256_set1_epi64x((int64_t)b << 32);
             _mm256_storeu_si256((__m256i *)(all_subs + n_subs), _mm256_or_si256(subs, symbol));
+#else
+            const __m128i symbol = _mm_set_epi32(b, 0, b, 0);
+            const __m128i a = _mm_loadu_si128((const __m128i *)cc->subs);
+            const __m128i c = _mm_loadu_si128((const __m128i *)(cc->subs + 2));
+            _mm_storeu_si128((__m128i *)(all_subs + n_subs), _mm_or_si128(a, symbol));
+            _mm_storeu_si128((__m128i *)(all_subs + n_subs + 2), _mm_or_si128(c, symbol));
+#endif
             n_subs += (int)cc->n_subs;
             continue;
         }

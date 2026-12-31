@@ -7,6 +7,7 @@
  * 开源软件与实时系统教育部工程研究中心
  */
 #include <dhc.h>
+#include "dhc_resource_limits.h"
 #ifndef _WIN32
 #include <sys/stat.h>
 #endif
@@ -45,6 +46,16 @@ static void expect(const char *path, const unsigned char *data, size_t size)
     CHECK(fclose(f) == 0);
 }
 
+static int exceeds_limit(size_t n, uint32_t blocks, uint64_t archive_bytes)
+{
+#if DHC_DECODE_MAX_RATIO > 0
+    if (n && (n - 1) / DHC_DECODE_MAX_RATIO >= archive_bytes) return 1;
+#else
+    (void)archive_bytes;
+#endif
+    return n > DHC_DECODE_MAX_BYTES || blocks > DHC_DECODE_MAX_BLOCKS;
+}
+
 static void roundtrip(void)
 {
     enum { BLOCK = 1 << 17, CONFIGURED = 1 << DHC_DEFAULT_BLOCK_LOG2 };
@@ -68,6 +79,15 @@ static void roundtrip(void)
             CHECK(enc.output_bytes == 36 + (DHC_DEFAULT_BLOCK_LOG2 + 8) / 8);
         CHECK(enc.block_count == (n + CONFIGURED - 1) / CONFIGURED);
         CHECK(enc.precision_bits == DHC_DEFAULT_B && enc.block_log2 == DHC_DEFAULT_BLOCK_LOG2);
+        if (exceeds_limit(n, enc.block_count, enc.output_bytes)) {
+            put("round.out", "!", 1);
+            memset(&dec, 0x55, sizeof(dec));
+            CHECK(dhc_decompress_file("round.dhc", "round.out", &dec) == DHC_SIZE_LIMIT);
+            CHECK(!dec.input_bytes && !dec.output_bytes && !dec.block_count &&
+                  !dec.precision_bits && !dec.block_log2 && !dec.codec_seconds);
+            expect("round.out", (const unsigned char *)"!", 1);
+            continue;
+        }
         CHECK(dhc_decompress_file("round.dhc", "round.out", &dec) == DHC_OK);
         CHECK(dec.input_bytes == enc.output_bytes && dec.output_bytes == n);
         CHECK(dec.block_count == enc.block_count);
@@ -85,36 +105,38 @@ static void skew_data(unsigned char *data)
         data[i] = (unsigned char)((i * 73 + 17) % 100 < 80 ? 0 : 1 + i % 13);
 }
 
+static void check_vector(const char *path, const unsigned char *data, size_t n, uint32_t blocks,
+                   DhcStatus expected)
+{
+    FILE *file = fopen(path, "rb");
+    CHECK(file && fseek(file, 0, SEEK_END) == 0);
+    long length = ftell(file);
+    CHECK(length > 0 && fclose(file) == 0);
+    if (exceeds_limit(n, blocks, (uint64_t)length)) expected = DHC_SIZE_LIMIT;
+    put("compat.out", "!", 1);
+    CHECK(dhc_decompress_file(path, "compat.out", NULL) == expected);
+    if (expected == DHC_OK) expect("compat.out", data, n);
+    else expect("compat.out", (const unsigned char *)"!", 1);
+}
+
 static void compatibility(void)
 {
     static unsigned char data[131072 + 3];
-    CHECK(dhc_decompress_file("vectors/empty.dhc", "compat.out", NULL) == DHC_OK);
-    expect("compat.out", data, 0);
+    check_vector("vectors/empty.dhc", data, 0, 0, DHC_OK);
     for (size_t i = 0; i < 32; ++i) data[i] = (unsigned char)i;
-    CHECK(dhc_decompress_file("vectors/raw.dhc", "compat.out", NULL) == DHC_OK);
-    expect("compat.out", data, 32);
-
+    check_vector("vectors/raw.dhc", data, 32, 1, DHC_OK);
     memset(data, 'Z', 131072);
     memcpy(data + 131072, "abc", 3);
-    CHECK(dhc_decompress_file("vectors/rle.dhc", "compat.out", NULL) == DHC_OK);
-    expect("compat.out", data, 3499);
-    CHECK(dhc_decompress_file("vectors/mixed.dhc", "compat.out", NULL) == DHC_OK);
-    expect("compat.out", data, sizeof(data));
-
+    check_vector("vectors/rle.dhc", data, 3499, 1, DHC_OK);
+    check_vector("vectors/mixed.dhc", data, sizeof(data), 2, DHC_OK);
     for (size_t i = 0; i < 4096; ++i) data[i] = (i % 4 == 3);
-    CHECK(dhc_decompress_file("vectors/multi.dhc", "compat.out", NULL) == DHC_OK);
-    expect("compat.out", data, 4096);
-    CHECK(dhc_decompress_file("vectors/page-multi.dhc", "compat.out", NULL) == DHC_OK);
-    expect("compat.out", data, 4096);
-    CHECK(dhc_decompress_file("vectors/truncated.dhc", "compat.out", NULL) == DHC_INVALID_FORMAT);
-    expect("compat.out", data, 4096);
-    CHECK(dhc_decompress_file("vectors/bad-crc.dhc", "compat.out", NULL) == DHC_CHECKSUM_MISMATCH);
-    expect("compat.out", data, 4096);
+    check_vector("vectors/multi.dhc", data, 4096, 1, DHC_OK);
+    check_vector("vectors/page-multi.dhc", data, 4096, 1, DHC_OK);
+    check_vector("vectors/truncated.dhc", data, 3499, 1, DHC_INVALID_FORMAT);
+    check_vector("vectors/bad-crc.dhc", data, 3499, 1, DHC_CHECKSUM_MISMATCH);
     skew_data(data);
-    CHECK(dhc_decompress_file("vectors/skew.dhc", "compat.out", NULL) == DHC_OK);
-    expect("compat.out", data, 4096);
-    CHECK(dhc_decompress_file("vectors/page-skew.dhc", "compat.out", NULL) == DHC_OK);
-    expect("compat.out", data, 4096);
+    check_vector("vectors/skew.dhc", data, 4096, 1, DHC_OK);
+    check_vector("vectors/page-skew.dhc", data, 4096, 1, DHC_OK);
     remove("compat.out");
 }
 
@@ -186,7 +208,9 @@ static void errors(void)
     const size_t cuts[] = {0, 4, 20, 25, 33, sizeof(bytes) - 1};
     for (size_t i = 0; i < sizeof(cuts) / sizeof(cuts[0]); ++i) {
         put("error.dhc", bytes, cuts[i]);
-        CHECK(dhc_decompress_file("error.dhc", "error.out", NULL) == DHC_INVALID_FORMAT);
+        DhcStatus expected = cuts[i] >= 32 && exceeds_limit(4096, 1, cuts[i])
+                           ? DHC_SIZE_LIMIT : DHC_INVALID_FORMAT;
+        CHECK(dhc_decompress_file("error.dhc", "error.out", NULL) == expected);
         expect("error.out", original, sizeof(original));
     }
     /* 此样本的版本、参数 ID、精度、块前缀及 CRC 分别位于下列固定偏移。 */
@@ -197,6 +221,7 @@ static void errors(void)
         put("error.dhc", bytes, sizeof(bytes));
         bytes[at] ^= 0xff;
         DhcStatus code = at == 28 ? DHC_CHECKSUM_MISMATCH : DHC_INVALID_FORMAT;
+        if ((at == 28 || at == 35) && exceeds_limit(4096, 1, sizeof(bytes))) code = DHC_SIZE_LIMIT;
         memset(&stats, 0x55, sizeof(stats));
         CHECK(dhc_decompress_file("error.dhc", "error.out", &stats) == code);
         CHECK(!stats.input_bytes && !stats.output_bytes && !stats.block_count && !stats.codec_seconds);

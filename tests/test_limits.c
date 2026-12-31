@@ -12,8 +12,13 @@
 } while (0)
 
 enum { MIB = 1 << 20 };
+#ifdef DHC_TEST_VARIABLE
+static const char archive[] = "variable.dhc";
+static const char target[] = "variable.out";
+#else
 static const char archive[] = "limit.dhc";
 static const char target[] = "limit.out";
+#endif
 
 static void check_decode(const DhcFileHeader *h, const uint32_t *sizes,
                          const uint8_t *payload, size_t length, DhcStatus expected)
@@ -38,6 +43,36 @@ static void check_decode(const DhcFileHeader *h, const uint32_t *sizes,
     CHECK(fclose(f) == 0);
 }
 
+#ifdef DHC_TEST_VARIABLE
+int main(void)
+{
+    DhcFileHeader h;
+    dhc_hdr_init_defaults(&h);
+    h.has_param[DHC_PARAM_B] = h.has_param[DHC_PARAM_BLOCK_LOG2] = 1;
+    h.has_param[DHC_PARAM_BLK_SIZES_BITS] = 1;
+    h.B = 14;
+    h.block_log2 = 29;
+    h.block_sizes_bits = 4;
+    h.n_blocks = 4;
+    uint32_t sizes[4] = {2, 2, 2, 2};
+    uint8_t payload[] = {82, 'a', 82, 'b', 82, 'c', 82, 'd'};
+    h.total_size = MIB;
+    check_decode(&h, sizes, payload, sizeof(payload), DHC_OK);
+    h.has_param[DHC_PARAM_CRC32C_D] = 1;
+    h.crc32c_d = 1;
+    check_decode(&h, sizes, payload, sizeof(payload), DHC_CHECKSUM_MISMATCH);
+    h.has_param[DHC_PARAM_CRC32C_D] = 0;
+    payload[0] = 84; /* exceeds logical size after reserving later blocks */
+    check_decode(&h, sizes, payload, sizeof(payload), DHC_INVALID_FORMAT);
+    h.total_size += 3 * MIB / 4;
+    check_decode(&h, sizes, payload, sizeof(payload), DHC_RESOURCE_ERROR);
+    payload[0] = 0x80;
+    check_decode(&h, sizes, payload, sizeof(payload), DHC_INVALID_FORMAT);
+    remove(archive);
+    remove(target);
+    return 0;
+}
+#else
 int main(void)
 {
     DhcFileHeader h;
@@ -95,3 +130,4 @@ int main(void)
     remove(target);
     return 0;
 }
+#endif

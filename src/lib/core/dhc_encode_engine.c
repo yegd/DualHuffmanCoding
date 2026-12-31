@@ -252,7 +252,8 @@ MEM_STATIC int dhc_encode_phase(DhcArena ar, DhcEncCtx *ectx,
     const uint16_t      msb  = (uint16_t)(1u << B);
 
     /* ---- Tier 1: 每符号 RMW 热值, 提升为标量 ---- */
-#ifdef DHC_ENABLE_X86_OPT
+#if defined(DHC_ENABLE_X86_OPT) || defined(__aarch64__) || defined(_M_ARM64)
+    /* ARM64 热循环使用原生 32 位运算。查表时仍读取 16 位状态。 */
     uint32_t st0 = msb, st1 = msb, st2 = msb, st3 = msb;
 #else
     uint16_t st0 = msb, st1 = msb, st2 = msb, st3 = msb;

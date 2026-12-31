@@ -4,6 +4,9 @@
 
 add_executable(dhc_test_api test_api.c)
 dhc_configure_target(dhc_test_api)
+dhc_apply_limits(dhc_test_api)
+target_include_directories(dhc_test_api PRIVATE ../src/lib/common)
+
 target_link_libraries(dhc_test_api PRIVATE dhc::dhc)
 target_compile_definitions(dhc_test_api PRIVATE DHC_TEST_VERSION="${PROJECT_VERSION}")
 foreach(name empty raw rle mixed multi skew page-multi page-skew truncated bad-crc)
@@ -15,8 +18,15 @@ foreach(test roundtrip errors compatibility)
 endforeach()
 add_test(NAME format.golden COMMAND dhc_test_api golden)
 
+add_executable(dhc_test_crc test_crc.c)
+dhc_configure_target(dhc_test_crc)
+target_include_directories(dhc_test_crc PRIVATE ../src/lib/common ../include)
+target_include_directories(dhc_test_crc SYSTEM PRIVATE ../third_party)
+add_test(NAME codec.crc32c COMMAND dhc_test_crc)
+
 add_executable(dhc_test_format test_format.c)
 dhc_configure_target(dhc_test_format)
+dhc_apply_limits(dhc_test_format)
 target_link_libraries(dhc_test_format PRIVATE dhc::dhc)
 target_include_directories(dhc_test_format PRIVATE ../src/lib/common ../src/lib/format)
 add_test(NAME format.fields COMMAND dhc_test_format)
@@ -30,6 +40,14 @@ target_compile_definitions(dhc_test_limits PRIVATE DHC_DECODE_MAX_OUTPUT_MIB=1
     DHC_DECODE_MAX_BLOCKS=4 DHC_DECODE_MAX_RATIO=31 DHC_MEMORY_LIMIT_MIB=2)
 target_link_libraries(dhc_test_limits PRIVATE dhc::dhc)
 add_test(NAME api.limits COMMAND dhc_test_limits)
+
+add_executable(dhc_test_variable test_limits.c ../src/lib/dhc_stream.c)
+dhc_configure_target(dhc_test_variable)
+target_include_directories(dhc_test_variable PRIVATE ../src/lib/common ../src/lib/core ../src/lib/format)
+target_include_directories(dhc_test_variable SYSTEM PRIVATE ../third_party)
+target_compile_definitions(dhc_test_variable PRIVATE DHC_TEST_VARIABLE DHC_MEMORY_LIMIT_MIB=1)
+target_link_libraries(dhc_test_variable PRIVATE dhc::dhc)
+add_test(NAME api.variable_blocks COMMAND dhc_test_variable)
 
 add_executable(dhc_test_bounds test_bounds.c)
 dhc_configure_target(dhc_test_bounds)
@@ -55,7 +73,16 @@ endforeach()
 
 if(TARGET dhc_cli)
     add_test(NAME cli.selftest COMMAND dhc_cli selftest)
-    add_test(NAME cli.prob COMMAND dhc_cli prob 80 1)
+    add_test(NAME cli.prob COMMAND dhc_cli prob80)
+    # The deterministic prob80 stream exceeds 8x. The self-test text exceeds 1x.
+    if(DHC_DECODE_MAX_RATIO AND DHC_DECODE_MAX_RATIO LESS 9)
+        set_tests_properties(cli.prob PROPERTIES
+            PASS_REGULAR_EXPRESSION "File exceeds a local size, block count or expansion limit")
+    endif()
+    if(DHC_DECODE_MAX_RATIO STREQUAL "1")
+        set_tests_properties(cli.selftest PROPERTIES
+            PASS_REGULAR_EXPRESSION "File exceeds a local size, block count or expansion limit")
+    endif()
     foreach(test files options silesia)
         add_test(NAME cli.${test} COMMAND ${CMAKE_COMMAND}
             "-DDHC=$<TARGET_FILE:dhc_cli>" "-DVERSION=${PROJECT_VERSION}"

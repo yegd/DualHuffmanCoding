@@ -78,6 +78,10 @@ Windows 下，部分 C 运行库的 `tmpfile()` 需要在当前盘符根目录�
 
 ## 性能实测
 
+[零阶优化报告](docs/OPTIMIZATION.zh-CN.md)给出了与优化前 DHC、FSE 的 18 轮对照。[prob80](docs/benchmarks/zero-order/prob80.svg) 下，鲲鹏 920 的 128 KiB 编码提高 **9.42%**。[Silesia](docs/benchmarks/zero-order/silesia.svg) 下，默认归档大小保持不变，独立页归档减少 **202,692 字节**。MSVC 独立页编码和解码分别提高 **8.25% 和 5.80%**。满页编码工作区从 73,018 降至 28,250 字节。报告附逐轮数据、码长分解和回退样本。
+
+### 历史基准
+
 两种算法采用相同的块边界。表中速率为预热一轮后的中位数，单位为 MiB/s，计时排除文件 I/O、外层封装和 CRC32C。Intel 数据来自 [`cdf4c2e`](https://github.com/yegd/DualHuffmanCoding/tree/cdf4c2e25fb817a958a50c63f5ce25bd228069a5)，运行于 Windows x64，固定逻辑 CPU 2，分别使用 GCC 15.2 的 x86 优化路径和 MSVC 19.44 的通用路径。鲲鹏 920 数据来自 [Linux AArch64 的 QEMU 虚拟机存档](docs/PLATFORMS.md)。请在同一行内比较两种算法。
 
 ### Proba80 · 高偏斜数据

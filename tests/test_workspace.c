@@ -7,6 +7,7 @@
 #include "dhc_subchannel.h"
 #include "dhc_async_io.h"
 #include "dhc_file_format.h"
+#include "dhc_temp.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,14 +86,44 @@ static void check_threshold(DhcCtx *ctx, const uint8_t *src, int n,
     }
 }
 
+static void check_tables(void)
+{
+    static const unsigned counts[] = {20, 30, 56, 82, 148, 214, 376, 538, 924, 1310, 2208, 3106};
+    CHECK(!dhc_table_workspace(DHC_B_MIN - 1) && !dhc_table_workspace(DHC_B_MAX + 1));
+    for (int B = DHC_B_MIN; B <= DHC_B_MAX; ++B) {
+        size_t bytes = dhc_table_workspace(B);
+        uint8_t *buf = malloc(bytes + 2);
+        CHECK(buf);
+        memset(buf, 0xa5, bytes + 2);
+        DhcArena a = {buf + 1, bytes - 1, 0}; /* seven bytes of padding */
+        CHECK(!dhc_tables_create(&a, B) && !a.top);
+        a.capacity = bytes;
+        DhcTables *t = dhc_tables_create(&a, B);
+        CHECK(t && a.top == bytes && t->sub_cache_used == counts[B - DHC_B_MIN]);
+        if (B < DHC_B_MAX) {
+            uint8_t src[] = {1, 2}, dst[16];
+            DhcCtx wrong = {0};
+            wrong.B = B + 1;
+            wrong.dhc_cache = t;
+            CHECK(dhc_compress_block(&wrong, src, 2, dst, sizeof(dst)) < 0);
+        }
+        CHECK(t->n_levels == t->n_levels_at_B[B] && t->cache[t->n_levels-1].F == (1u << B));
+        CHECK(buf[0] == 0xa5 && buf[bytes + 1] == 0xa5);
+        free(buf);
+    }
+}
+
 static void check_scratch(void)
 {
     enum { BLOCK = 1 << 17, CAP = BLOCK + DHC_BLK_HDR_MAX_SIZE };
-    static DhcTables tables;
+    static DhcTables *tables;
     static uint8_t src[BLOCK], packed[CAP], restored[BLOCK];
     DhcCtx ctx = {0};
-    ctx.dhc_cache = &tables;
-    dhc_tables_init(&tables);
+    DhcArena cache;
+    CHECK(dhc_arena_init(&cache, dhc_table_workspace(DHC_B_MAX)) == 0);
+    tables = dhc_tables_create(&cache, DHC_B_MAX);
+    CHECK(tables);
+    ctx.dhc_cache = tables;
     CHECK(dhc_encode_scratch(DHC_B_MIN - 1, BLOCK) == 0);
     CHECK(dhc_decode_scratch(DHC_B_MAX + 1) == 0);
     for (int B = DHC_B_MIN; B <= DHC_B_MAX; ++B) {
@@ -122,7 +153,7 @@ static void check_scratch(void)
          * 255 rare symbols to exercise the secondary tables at high B. */
         for (int many = 0; many <= (B > DHC_MAIN_BITS); ++many) {
             const int L = 1 << B;
-            const int tail = many ? 512 : L - tables.level_freq[tables.n_levels_at_B[B] - 2];
+            const int tail = many ? 512 : L - tables->level_freq[tables->n_levels_at_B[B] - 2];
             for (int i = 0; i < BLOCK; ++i) {
                 int x = (i * 73 + 17) & (L - 1);
                 if (x >= tail) src[i] = 0;
@@ -139,6 +170,7 @@ static void check_scratch(void)
         }
         free(mem);
     }
+    dhc_arena_free(&cache);
 }
 
 /* Probe every writer size, including 512 MiB, without allocating the buffers. */
@@ -146,38 +178,38 @@ static void check_pipeline(void)
 {
     const size_t index = DHC_DEFAULT_MAX_BLOCKS * sizeof(uint32_t);
     CHECK(index == (32u << 20));
-    for (int log = 17; log <= DHC_BLOCK_LOG2_MAX; ++log) {
+    for (int log = 12; log <= DHC_BLOCK_LOG2_MAX; log = log == 12 ? 17 : log + 1) {
         const uint32_t raw = 1u << log;
         for (int B = DHC_B_MIN; B <= DHC_B_MAX; ++B) {
             for (int decode = 0; decode <= 1; ++decode) {
                 size_t scratch = decode ? dhc_decode_scratch(B) : dhc_encode_scratch(B, raw);
                 uint32_t packed = decode ? dhc_max_encoded_block(log) : raw + DHC_BLK_HDR_MAX_SIZE;
                 size_t pair = (size_t)raw + packed + 2 * (DHC_BUFFER_ALIGNMENT - 1);
-                size_t one = DHC_CACHE_BYTES + scratch + pair;
+                size_t one = dhc_table_workspace(B) + scratch + pair;
                 size_t two = one + pair;
                 int sync = 0;
                 CHECK(scratch && one + index <= DHC_DEFAULT_MEMORY_BUDGET);
-                CHECK(!dhc_pipeline_capacity(scratch, raw, packed, index, index + one - 1, &sync));
-                CHECK(dhc_pipeline_capacity(scratch, raw, packed, index, index + one, &sync) == one && sync);
+                CHECK(!dhc_pipeline_capacity(B, scratch, raw, packed, index, index + one - 1, &sync));
+                CHECK(dhc_pipeline_capacity(B, scratch, raw, packed, index, index + one, &sync) == one && sync);
                 sync = 0;
-                CHECK(dhc_pipeline_capacity(scratch, raw, packed, index, index + two - 1, &sync) == one && sync);
-                CHECK(dhc_pipeline_capacity(scratch, raw, packed, index, index + two, &sync) == one && sync);
+                CHECK(dhc_pipeline_capacity(B, scratch, raw, packed, index, index + two - 1, &sync) == one && sync);
+                CHECK(dhc_pipeline_capacity(B, scratch, raw, packed, index, index + two, &sync) == one && sync);
                 sync = 0;
-                CHECK(dhc_pipeline_capacity(scratch, raw, packed, index, index + two, &sync) == two && !sync);
+                CHECK(dhc_pipeline_capacity(B, scratch, raw, packed, index, index + two, &sync) == two && !sync);
             }
         }
     }
     int sync = 0;
-    CHECK(!dhc_pipeline_capacity(SIZE_MAX, 1, 1, 0, SIZE_MAX, &sync));
-    CHECK(!dhc_pipeline_capacity(1, 1, 1, SIZE_MAX, 1024, &sync));
-    CHECK(!dhc_pipeline_capacity(0, 1, 1, 0, SIZE_MAX, &sync));
+    CHECK(!dhc_pipeline_capacity(14, SIZE_MAX, 1, 1, 0, SIZE_MAX, &sync));
+    CHECK(!dhc_pipeline_capacity(14, 1, 1, 1, SIZE_MAX, 1024, &sync));
+    CHECK(!dhc_pipeline_capacity(14, 0, 1, 1, 0, SIZE_MAX, &sync));
 }
 
 static void check_reader(void)
 {
     uint8_t first[4] = {0}, second[4] = {0};
     AsyncReader reader;
-    FILE *f = tmpfile();
+    FILE *f = dhc_temp_stream();
     CHECK(f && fwrite("abcdefgh", 1, 8, f) == 8);
     rewind(f);
     CHECK(dhc_async_reader_init(&reader, f, 4, first, first) < 0);
@@ -198,6 +230,7 @@ static void check_reader(void)
 int main(void)
 {
     check_arena();
+    check_tables();
     check_scratch();
     check_pipeline();
     check_reader();

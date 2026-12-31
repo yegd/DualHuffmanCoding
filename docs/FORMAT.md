@@ -32,7 +32,7 @@ SPDX-License-Identifier: MIT
 | `0x03` | 1 | 长度表位宽 W | 18 |
 | `0x07` | 4 | 原始数据 CRC32C | 按原文计算 |
 
-默认输出的文件头大小为 `32 + ceil(18 × N / 8)` 字节。空文件只有 32 字节的文件头。解码器按各块长度确定边界。最后一个块之后不允许额外字节。解码器核对原始总长度，并在头部存在 `0x07` 时核对 CRC32C。`0x04` 至 `0x06` 是已登记的其他校验字段，当前编码器不写入。
+默认输出的文件头大小为 `32 + ceil(18 × N / 8)` 字节。空文件只有 32 字节的文件头。解码器按各块长度确定边界。最后一个块之后不允许额外字节。解码器核对原始总长度，并在头部存在 `0x07` 时核对 CRC32C。`0x04` 至 `0x06` 是已登记的其他校验字段。当前编码器不写入这些字段，解码器识别并读取它们，但不校验其值。
 
 可在 [dhc_file_format.h](../src/lib/format/dhc_file_format.h) 和 [dhc_file_format.c](../src/lib/format/dhc_file_format.c) 中查看注册表、字段范围和位打包逻辑。
 
@@ -58,7 +58,7 @@ SPDX-License-Identifier: MIT
 
 每条非空流都包含完整的 B 位初态和结束标记。编码时省略最先写入的连续零位，解码到物理起点后可继续补零。若状态以外还有显式符号位，流起始字节的最低位必须为 1。解码器按最后一个实际输出符号检查状态回到 0，并要求没有未消费的非零位。空输出段必须对应空流。
 
-流长字段的具体位宽见 [dhc_stream_sizes.c](../src/lib/format/dhc_stream_sizes.c)。编码和解码必须用相同的[量化规则](../src/lib/core/dhc_subchannel.c)和[构树规则](../src/lib/core/dhc_tree.c)，两者共同决定档位和码字的含义。
+流长字段的具体位宽见 [dhc_stream_sizes.c](../src/lib/format/dhc_stream_sizes.c)。编码和解码须共用[档位到频率的映射](../src/lib/core/dhc_subchannel.c)和[构树规则](../src/lib/core/dhc_tree.c)。从原始频数选择档位时如何舍入由编码器决定。解码器直接读取档位，无需知道当时的原始直方图或舍入策略。
 
 ## 兼容性与边界
 

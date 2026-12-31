@@ -9,6 +9,8 @@
 
 #include "dhc_block_format.h"
 #include "dhc_file_format.h"
+#include "dhc_resource_limits.h"
+#include "dhc_temp.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,7 +52,7 @@ static void check_header(void)
     CHECK(dhc_hdr_pack(&original, NULL, bytes, sizeof(bytes)) == 0);
     CHECK(dhc_hdr_pack(&original, sizes, bytes, n - 1) == 0);
     CHECK(dhc_hdr_pack(&original, sizes, bytes, sizeof(bytes)) == n);
-    FILE *f = tmpfile();
+    FILE *f = dhc_temp_stream();
     CHECK(f && fwrite(bytes, 1, n, f) == n);
     rewind(f);
     CHECK(dhc_hdr_read_meta(f, &parsed) == DHC_OK);
@@ -62,7 +64,7 @@ static void check_header(void)
     CHECK(fclose(f) == 0);
     /* The last index byte has two unused high bits. */
     bytes[n - 1] |= 0x80;
-    f = tmpfile();
+    f = dhc_temp_stream();
     CHECK(f && fwrite(bytes, 1, n, f) == n);
     rewind(f);
     CHECK(dhc_hdr_read_meta(f, &parsed) == DHC_OK);
@@ -101,7 +103,7 @@ static void check_large_header(void)
     for (size_t i = 0; i < N; ++i) sizes[i] = 2;
     size_t n = dhc_hdr_pack(&h, sizes, bytes, sizeof(bytes));
     CHECK(n == 27 + (N + 3) / 4);
-    FILE *f = tmpfile();
+    FILE *f = dhc_temp_stream();
     CHECK(f && fwrite(bytes, 1, n, f) == n);
     rewind(f);
     CHECK(dhc_hdr_read_meta(f, &parsed) == DHC_OK && parsed.total_size == h.total_size);
@@ -110,7 +112,7 @@ static void check_large_header(void)
 
     /* Reject an impossible index width before applying local size limits. */
     bytes[26] = 1;
-    f = tmpfile();
+    f = dhc_temp_stream();
     CHECK(f && fwrite(bytes, 1, 27, f) == 27);
     rewind(f);
     CHECK(dhc_hdr_read_meta(f, &parsed) == DHC_ERR_BAD_BITS_WIDTH);
@@ -127,7 +129,7 @@ static void check_large_header(void)
     const uint64_t totals[] = {h.total_size, h.total_size + 1, UINT64_MAX, UINT32_MAX - 1u};
     for (size_t i = 0; i < sizeof(totals) / sizeof(totals[0]); ++i) {
         memcpy(bytes + 8, &totals[i], 8);
-        f = tmpfile();
+        f = dhc_temp_stream();
         CHECK(f && fwrite(bytes, 1, 27, f) == 27);
         rewind(f);
         int rc = dhc_hdr_read_meta(f, &parsed);
@@ -165,7 +167,13 @@ static void check_small_blocks(void)
     FILE *f = fopen("short-blocks.dhc", "wb");
     CHECK(f && fwrite(bytes, 1, len, f) == len && fclose(f) == 0);
     DhcStats stats;
-    CHECK(dhc_decompress_file("short-blocks.dhc", "short-blocks.out", &stats) == DHC_OK);
+    DhcStatus status = dhc_decompress_file("short-blocks.dhc", "short-blocks.out", &stats);
+    if (h.n_blocks > DHC_DECODE_MAX_BLOCKS) {
+        CHECK(status == DHC_SIZE_LIMIT && !stats.input_bytes && !stats.output_bytes);
+        remove("short-blocks.dhc");
+        return;
+    }
+    CHECK(status == DHC_OK);
     CHECK(stats.input_bytes == len && stats.block_count == 3 && stats.output_bytes == 3);
     f = fopen("short-blocks.out", "rb");
     CHECK(f && fread(bytes, 1, sizeof(bytes), f) == 3 && fclose(f) == 0);
@@ -197,7 +205,7 @@ static void check_index_batches(void)
             h.total_size = h.n_blocks = n;
             size_t len = dhc_hdr_pack(&h, sizes, reference, sizeof(reference));
             CHECK(len && len == dhc_hdr_calc_size(&h));
-            FILE *f = tmpfile();
+            FILE *f = dhc_temp_stream();
             CHECK(f && dhc_hdr_write(f, &h, sizes) == DHC_OK);
             rewind(f);
             CHECK(fread(actual, 1, sizeof(actual), f) == len);
@@ -216,7 +224,7 @@ static void check_index_batches(void)
     CHECK(len > 1);
     reference[len - 1] |= 0x80;
     for (size_t trim = 0; trim < 2; ++trim) {
-        FILE *f = tmpfile();
+        FILE *f = dhc_temp_stream();
         CHECK(f && fwrite(reference, 1, len - trim, f) == len - trim);
         rewind(f);
         CHECK(dhc_hdr_read_meta(f, &h) == DHC_OK);
@@ -275,8 +283,45 @@ static void check_blocks(void)
     }
 }
 
+/* Compare the selected k and encoded size against exhaustive scalar costs. */
+static void check_level_costs(void)
+{
+    uint16_t levels[256], restored[256];
+    uint8_t out[DHC_ENC_FREQ_MAX_BYTES];
+    for (unsigned v = 0; v < DHC_LEVEL_MAX; ++v) {
+        unsigned count = 1 + (v & 255);
+        for (unsigned i = 0; i < 256; ++i)
+            levels[i] = i < count ? (uint16_t)(i % 3 ? v : (v ^ 17)) : 0;
+        if (!levels[count - 1]) levels[count - 1] = 1;
+        int best = INT32_MAX, choice = -1;
+        for (int k = 0; k <= DHC_EG_K_MAX; ++k) {
+            int bits = 12;
+            for (unsigned i = 0; i < count; ++i) {
+                unsigned x = levels[i] + (1u << k);
+                bits += 1 - k;
+                while ((x >>= 1)) bits += 2;
+            }
+            if (bits < best) {
+                best = bits;
+                choice = k;
+            }
+        }
+        int n = dhc_blk_write_freq(levels, out, sizeof(out));
+        if ((best + 7) / 8 > DHC_ENC_FREQ_MAX_BYTES) {
+            CHECK(n < 0);
+            continue;
+        }
+        CHECK(n == (best + 7) / 8 && (out[1] >> 4) == choice);
+        CHECK(dhc_blk_parse_freq(out, n, restored) == 0);
+        CHECK(!memcmp(levels, restored, sizeof(levels)));
+    }
+    levels[0] = DHC_LEVEL_MAX;
+    CHECK(dhc_blk_write_freq(levels, out, sizeof(out)) < 0);
+}
+
 int main(void)
 {
+    check_level_costs();
     check_header();
     check_large_header();
     check_index_batches();

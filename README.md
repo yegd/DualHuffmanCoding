@@ -78,6 +78,10 @@ Starting at index `1280`, all eight possible three-bit inputs produce `AAAB`. On
 
 ## Measurements
 
+The [zero-order optimization report (Chinese)](docs/OPTIMIZATION.zh-CN.md) compares the current encoder with the previous DHC and FSE over 18 paired runs. On [prob80](docs/benchmarks/zero-order/prob80.svg), 128 KiB encoding improved **9.42%** on Kunpeng 920. On [Silesia](docs/benchmarks/zero-order/silesia.svg), default archive sizes stayed identical and 4 KiB archives shrank by **202,692 bytes**. MSVC page encoding and decoding improved **8.25% and 5.80%**. The encoder arena for one full page fell from 73,018 to 28,250 bytes. See [paired measurements and regressions](docs/benchmarks/zero-order/speed.csv).
+
+### Historical measurements
+
 Both codecs use the same block boundaries. Rates are median MiB/s after one warm-up, excluding file I/O, outer framing and CRC32C. The Intel runs used [`cdf4c2e`](https://github.com/yegd/DualHuffmanCoding/tree/cdf4c2e25fb817a958a50c63f5ce25bd228069a5), Windows x64, CPU 2, GCC 15.2 with x86 optimizations or portable MSVC 19.44. The Kunpeng 920 results come from [earlier Linux AArch64 runs](docs/PLATFORMS.md) in a QEMU guest. Compare codecs within each row.
 
 ### Proba80 · skewed byte frequencies

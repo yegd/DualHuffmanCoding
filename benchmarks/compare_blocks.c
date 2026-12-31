@@ -143,9 +143,8 @@ int main(int argc, char **argv)
     if (!src || !packed || !restored || !lens || dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(DHC_DEFAULT_B, BLOCK)) < 0)
         goto cleanup;
     ctx.B = DHC_DEFAULT_B;
-    ctx.dhc_cache = dhc_arena_alloc_aligned(&ctx.ar, sizeof(DhcTables), 8);
+    ctx.dhc_cache = dhc_tables_create(&ctx.ar, ctx.B);
     if (!ctx.dhc_cache || fread(src, 1, size, stdin) != size) goto cleanup;
-    dhc_tables_init(ctx.dhc_cache);
     memset(packed, 0, count * CAP);
     for (int i = 0; i < CODECS; ++i) {
         enum Codec codec = (enum Codec)((i + first) % CODECS);

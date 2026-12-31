@@ -1,0 +1,98 @@
+[
+  {
+    "build": "def",
+    "size_mib": 16,
+    "rc": 0,
+    "peak_working_set": 5840896,
+    "peak_pagefile": 1732608,
+    "verified": true,
+    "block_kib": 128,
+    "count": 128,
+    "bytes": 1904696
+  },
+  {
+    "build": "pages",
+    "size_mib": 16,
+    "rc": 0,
+    "peak_working_set": 5500928,
+    "peak_pagefile": 1048576,
+    "verified": true,
+    "block_kib": 4,
+    "count": 4096,
+    "bytes": 1962064
+  },
+  {
+    "build": "large",
+    "size_mib": 129,
+    "rc": 0,
+    "peak_working_set": 162541568,
+    "peak_pagefile": 328888320,
+    "verified": true,
+    "block_kib": 65536,
+    "count": 3,
+    "bytes": 15337624
+  },
+  {
+    "build": "l184",
+    "size_mib": 64,
+    "rc": 1,
+    "peak_working_set": 2064384,
+    "peak_pagefile": 385024,
+    "expected_resource_refusal": true
+  },
+  {
+    "build": "l185",
+    "size_mib": 129,
+    "rc": 0,
+    "peak_working_set": 155213824,
+    "peak_pagefile": 194433024,
+    "verified": true,
+    "block_kib": 65536,
+    "count": 3,
+    "bytes": 15337624
+  },
+  {
+    "build": "log27",
+    "size_mib": 128,
+    "rc": 0,
+    "peak_working_set": 166641664,
+    "peak_pagefile": 387706880,
+    "verified": true,
+    "block_kib": 131072,
+    "count": 1,
+    "bytes": 15218359
+  },
+  {
+    "build": "log28",
+    "size_mib": 256,
+    "rc": 0,
+    "peak_working_set": 327491584,
+    "peak_pagefile": 774311936,
+    "verified": true,
+    "block_kib": 262144,
+    "count": 1,
+    "bytes": 30436667
+  },
+  {
+    "build": "log29",
+    "size_mib": 512,
+    "rc": 0,
+    "peak_working_set": 648777728,
+    "peak_pagefile": 1547534336,
+    "verified": true,
+    "block_kib": 524288,
+    "count": 1,
+    "bytes": 60873283
+  },
+  {
+    "build": "log29",
+    "size_mib": 513,
+    "rc": 0,
+    "peak_working_set": 648826880,
+    "peak_pagefile": 1547587584,
+    "verified": true,
+    "block_kib": 524288,
+    "count": 2,
+    "bytes": 60992534
+  }
+]

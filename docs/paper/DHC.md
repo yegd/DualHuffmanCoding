@@ -4,7 +4,7 @@
 
 叶国栋 · 开源软件与实时系统教育部工程研究中心
 
-Technical report · 31 December 2026 · DHC 0.0.0 · Format v0 · Source `cdf4c2e`
+Technical report · 31 December 2026 · DHC 0.0.0 · Format v0 · Benchmark source `cdf4c2e`
 
 [Project](../../README.md) · [简体中文](DHC.zh-CN.md) · [PDF](DHC.pdf) · [Reproduction materials](README.md)
 
@@ -83,6 +83,8 @@ $$
 t_s=\max\left(1,\left\lfloor\frac{c_sL+\lfloor N/2\rfloor}{N}\right\rfloor\right).
 $$
 
+The current page encoder changes one tie rule relative to the original benchmark. At $B=10$, $N=4096$, at least 128 distinct bytes and a maximum count at most 1024, it substitutes $N/4$ for $N/2$ in the numerator. This rounds half states down. For example, six occurrences initially receive one state. The transmitted levels fully describe the result.
+
 It maps these targets to predefined levels. The current density parameter is 2. The spacing on $(2^a,2^{a+1}]$ is $2^{\lfloor a/2\rfloor}$. When the sum exceeds $L$, the algorithm selects an occupied level to lower and favors its members with smaller raw counts. It adjusts in the other direction for a deficit. Tie handling contributes to the final model. The block stores level information so the decoder can reconstruct the model directly.
 
 Quantization reduces the number of possible frequencies and introduces model error. The construction below starts with legal $F_s$ and requires no global optimality assumption about quantization.
@@ -125,7 +127,7 @@ $$
 
 The builder uses buckets and within-layer merges. Parent keys are rounded-up means of child keys. The key controls placement. The weight in the Huffman criterion remains $w$. Exchanging equal-weight nodes at a fixed depth can change transitions, so the encoder and decoder must reproduce the same ordering.
 
-The implementation stores each layer in one contiguous array, so adjacent entries are an implicit sibling pair and the parent number follows from the merge order. It keeps node references and keys in separate columns, then reuses the key column for final prefixes. Ordinary levels merge the two sorted runs backwards in linear time. The maximum folded depth is recovered by primary-table slot instead of being propagated through every node. This removes the explicit child and per-node depth arrays while preserving stable buckets, the strict seam-reversal rule and tie ordering. The tree scratch upper bound is 19,439 bytes at the default $B=14$ and 9,215 bytes at $B=10$, compared with 37,993 bytes in the previous implementation.
+The implementation stores each layer in one contiguous array, so adjacent entries are an implicit sibling pair and the parent number follows from the merge order. It keeps node references and keys in separate columns, then reuses the key column for final prefixes. At ordinary levels, a stable bucket pass uses the high four key bits and preserves input order within each bucket. A backward linear pass compares full eight-bit keys at the two cursors. Equal keys place the parent before the leaf. This rule does not require either input to be fully sorted. The maximum folded depth is recovered by primary-table slot instead of being propagated through every node. This removes the explicit child and per-node depth arrays while preserving stable buckets, the strict seam-reversal rule and tie ordering. The [updated workspace bounds](../OPTIMIZATION.zh-CN.md) give 9,783 bytes of tree scratch at $B=14$ and 5,407 bytes at $B=10$. They follow from the fixed sum of frequencies and the minimum frequency needed for each template size.
 
 ### 5.2　Proposition 1 and proof
 

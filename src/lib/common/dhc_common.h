@@ -31,17 +31,24 @@ _Static_assert(DHC_QDENS_LOG2 == 2 && DHC_B_MAX <= 15, "recheck level and split 
 #define DHC_MAX_TOTAL_SUBS        (DHC_MAX_SYMBOLS * DHC_MAX_SUBS_PER_SYM + DHC_MAX_EXPANSION)
 _Static_assert(2 * DHC_MAX_TOTAL_SUBS <= UINT16_MAX, "tree node ids must fit");
 
-/* 每个子信道至少覆盖一个状态，所有子信道的状态数之和为 2^B。
- * 取状态数与模板推导上界的较小者。调用处已校验 B。 */
+/* 普通模板至少有 k 项时，k=1..8 对应的最小 F 依次是
+ * 1,3,10,36,136,528,2080,8256。连接相邻点得到 2k<=F+1、
+ * 7k<=F+11、26k<=F+68、100k<=F+364。对至多 256 个符号
+ * 求和后按 B 选最紧的一条。若有展开，其他符号共占至多 L/4，
+ * 按更低两位的界计算再加展开项也不超过下列上界。
+ * test_skew 逐档验证普通项和每一种展开。调用处已校验 B。 */
 static inline int dhc_sub_limit(int B)
 {
     const int states = 1 << B;
-    return states < DHC_MAX_TOTAL_SUBS ? states : DHC_MAX_TOTAL_SUBS;
+    if (B <= 8) return states;
+    if (B == 9) return (states + DHC_MAX_SYMBOLS) / 2;
+    if (B <= 11) return (states + 11 * DHC_MAX_SYMBOLS) / 7;
+    if (B <= 13) return (states + 68 * DHC_MAX_SYMBOLS) / 26;
+    return (states + 364 * DHC_MAX_SYMBOLS) / 100;
 }
 
 /* 量化档位与子信道模板的容量上界。 */
 #define DHC_N_LEVELS_MAX   ((257 << ((DHC_QDENS_LOG2 + 1) >> 1)) + 8)
-#define DHC_SUB_CACHE_CAP  (DHC_N_LEVELS_MAX * DHC_MAX_SUBS_PER_SYM)
 
 /* 每个子信道覆盖 2^j 个状态，对应树中一个深 B - j 的前缀。
  * sigma 与 ell 描述符号侧变换，不能把状态前缀长度当作实际补读位数。 */
@@ -61,14 +68,14 @@ typedef struct {
 } SubCache;
 
 typedef struct {
-    uint32_t sub_cache_used;                      /* 池实际用量 (实测用) */
+    uint32_t sub_cache_used;                      /* 已生成的模板项数 */
     uint16_t n_levels;                            /* 有效档位数 */
     uint16_t n_levels_at_B[DHC_B_MAX + 1];
     uint16_t level_freq[DHC_N_LEVELS_MAX];        /* level → 代表频率 */
     uint16_t lvl_base  [DHC_B_MAX + 1];
     uint8_t  lvl_kshift[DHC_B_MAX + 1];
-    SubCache cache[DHC_N_LEVELS_MAX];             /* level → Sub 模板 */
-    Sub      sub_cache[DHC_SUB_CACHE_CAP];        /* 紧凑 Sub 池 */
+    SubCache *cache;                              /* level → Sub 模板 */
+    Sub      *sub_cache;                          /* 紧凑 Sub 池 */
 } DhcTables;
 
 /* 单次操作私有。ar 按值借给每个块，all_subs 仅在处理当前块期间有效。 */

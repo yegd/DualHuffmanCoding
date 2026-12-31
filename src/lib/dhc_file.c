@@ -120,11 +120,17 @@ static void discard_file(HANDLE handle)
 
 static FILE *open_temporary(Temporary *tmp, const char *path, char *name, size_t capacity)
 {
+    /* 由系统解析盘符相对路径及多字节分隔符，临时名不附加到目标文件名。 */
+    char *leaf = NULL;
+    if (capacity > UINT32_MAX) return NULL;
+    DWORD npath = GetFullPathNameA(path, (DWORD)capacity, name, &leaf);
+    if (!npath || npath >= capacity || !leaf) return NULL;
+    size_t available = capacity - (size_t)(leaf - name);
     for (int i = 0; i < 8; ++i) {
         unsigned a, b, c;
         if (rand_s(&a) || rand_s(&b) || rand_s(&c)) return NULL;
-        int n = snprintf(name, capacity, "%s.dhc-tmp-%08x%08x%08x", path, a, b, c);
-        if (n < 0 || (size_t)n >= capacity) return NULL;
+        int n = snprintf(leaf, available, ".dhc-tmp-%08x%08x%08x", a, b, c);
+        if (n < 0 || (size_t)n >= available) return NULL;
         HANDLE file = create_private_file(name);
         if (file == INVALID_HANDLE_VALUE) {
             if (GetLastError() == ERROR_FILE_EXISTS) continue;
@@ -202,8 +208,13 @@ static void finish_temporary(Temporary *tmp, int published)
 
 static FILE *open_temporary(Temporary *tmp, const char *path, char *name, size_t capacity)
 {
-    int n = snprintf(name, capacity, "%s.dhc-tmp-XXXXXX", path);
-    if (n < 0 || (size_t)n >= capacity || !mkdtemp(name)) return NULL;
+    const char *slash = strrchr(path, '/');
+    size_t dir_len = slash ? (size_t)(slash + 1 - path) : 0;
+    static const char pattern[] = ".dhc-tmp-XXXXXX";
+    if (dir_len > capacity || sizeof(pattern) > capacity - dir_len) return NULL;
+    memcpy(name, path, dir_len);
+    memcpy(name + dir_len, pattern, sizeof(pattern));
+    if (!mkdtemp(name)) return NULL;
     tmp->name = name;
     tmp->dir = open(name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (tmp->dir < 0) {
@@ -260,6 +271,9 @@ static DhcStatus process_file(const char *source, const char *target,
         return DHC_SIZE_LIMIT;
     }
     size_t capacity = length + 48;
+#ifdef _WIN32
+    if (capacity < MAX_PATH + 48) capacity = MAX_PATH + 48;
+#endif
     char *temporary = malloc(capacity);
     FILE *output = temporary ? open_temporary(&tmp, target, temporary, capacity) : NULL;
     if (!output) {

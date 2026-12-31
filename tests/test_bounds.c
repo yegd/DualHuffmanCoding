@@ -20,10 +20,13 @@ int main(void)
 {
     enum { BLOCK = 1 << 17, GUARD = 32 };
     static uint8_t src[BLOCK], dst[BLOCK + 5 + 2 * GUARD], decoded[BLOCK];
-    static DhcTables tables;
+    static DhcTables *tables;
     DhcCtx ctx = {0};
-    ctx.dhc_cache = &tables;
-    dhc_tables_init(&tables);
+    DhcArena cache;
+    CHECK(dhc_arena_init(&cache, dhc_table_workspace(DHC_B_MAX)) == 0);
+    tables = dhc_tables_create(&cache, DHC_B_MAX);
+    CHECK(tables);
+    ctx.dhc_cache = tables;
     CHECK(dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(DHC_B_MAX, BLOCK)) == 0);
 
     /* Block fingerprints from d90b307. Unequal symbol distributions keep the
@@ -88,5 +91,6 @@ int main(void)
             CHECK(dst[j] == 0xcd && dst[GUARD + BLOCK + 1 + j] == 0xcd);
     }
     dhc_arena_free(&ctx.ar);
+    dhc_arena_free(&cache);
     return 0;
 }

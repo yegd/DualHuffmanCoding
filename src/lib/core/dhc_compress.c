@@ -80,6 +80,7 @@ int dhc_compress_block(DhcCtx *ctx,
         ctx->B < DHC_B_MIN || ctx->B > DHC_B_MAX) return -1;
     DhcArena ar = ctx->ar;
     int B = ctx->B;
+    if (src_size && !ctx->dhc_cache->n_levels_at_B[B]) return -1;
 
     /* 空块 → RAW */
     if (src_size == 0) return dhc_blk_write_raw(dst, dst_cap, src, 0);

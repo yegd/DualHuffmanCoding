@@ -22,7 +22,7 @@
 int main(void)
 {
     enum { EXAMPLE_B = 14 };  /* docs/ALGORITHM.md 中的固定状态图。 */
-    static DhcTables tables;
+    static DhcTables *tables;
     static Sub subs[DHC_MAX_TOTAL_SUBS];
     static uint64_t cells[(2u << EXAMPLE_B) + (2u << DHC_MAIN_BITS)];
     uint8_t input[4096];
@@ -30,13 +30,16 @@ int main(void)
     DhcCtx ctx = {0};
     ctx.B = EXAMPLE_B;
     ctx.all_subs = subs;
-    ctx.dhc_cache = &tables;
     CHECK(dhc_arena_init(&ctx.ar, dhc_decode_scratch(ctx.B)) == 0);
-    dhc_tables_init(&tables);
+    DhcArena cache;
+    CHECK(dhc_arena_init(&cache, dhc_table_workspace(DHC_B_MAX)) == 0);
+    tables = dhc_tables_create(&cache, DHC_B_MAX);
+    CHECK(tables);
+    ctx.dhc_cache = tables;
     for (size_t i = 0; i < sizeof(input); i++) input[i] = "AAAB"[i % 4];
-    dhc_normalize_freq_quantized(input, &tables, ctx.B, sizeof(input), levels);
-    CHECK(tables.level_freq[levels['A']] == 12288);
-    CHECK(tables.level_freq[levels['B']] == 4096);
+    dhc_normalize_freq_quantized(input, tables, ctx.B, sizeof(input), levels);
+    CHECK(tables->level_freq[levels['A']] == 12288);
+    CHECK(tables->level_freq[levels['B']] == 4096);
     CHECK(dhc_build_model(ctx.ar, levels, &ctx, NULL) == 0);
     CHECK(ctx.n_subs == 5);
 
@@ -97,5 +100,6 @@ int main(void)
     memcpy(original, basic, sizeof(original));
     CHECK(decompress_multi_streams(&h, basic, decoded, DHC_MAIN_BITS, ctx.B, original) < 0);
     dhc_arena_free(&ctx.ar);
+    dhc_arena_free(&cache);
     return 0;
 }
