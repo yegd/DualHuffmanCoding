@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="405" viewBox="0 0 980 405" role="img" aria-labelledby="title">
+<title id="title">prob80 解压吞吐量</title>
+<style>text{font-family:Segoe UI,Arial,Microsoft YaHei,Noto Sans CJK SC,sans-serif;fill:#183345}</style>
+<rect width="980" height="405" rx="16" fill="#f5f8fa"/>
+<text x="28" y="37" font-size="24" font-weight="700">prob80 解压吞吐量</text>
+<text x="28" y="62" font-size="14">16 MiB · 128 KiB · MiB/s · 15 轮中位数</text>
+<rect x="28" y="79" width="16" height="12" rx="2" fill="#087f8c"/><text x="51" y="90" font-size="14">DHC</text>
+<rect x="112" y="79" width="16" height="12" rx="2" fill="#65758b"/><text x="135" y="90" font-size="14">FSE 0.9.0</text>
+<text x="28" y="140" font-size="15" font-weight="600">Intel 225H · GCC</text>
+<rect x="250" y="118" width="508.62" height="19" rx="3" fill="#087f8c"/>
+<text x="765.6" y="133" font-size="14">3,913.0</text>
+<rect x="250" y="143" width="88.18" height="19" rx="3" fill="#65758b"/>
+<text x="345.2" y="158" font-size="14">678.4</text>
+<path d="M28 182 H950" stroke="#d4dfe5"/>
+<text x="28" y="228" font-size="15" font-weight="600">Intel 225H · MSVC</text>
+<rect x="250" y="206" width="440.75" height="19" rx="3" fill="#087f8c"/>
+<text x="697.8" y="221" font-size="14">3,390.9</text>
+<rect x="250" y="231" width="83.30" height="19" rx="3" fill="#65758b"/>
+<text x="340.3" y="246" font-size="14">640.8</text>
+<path d="M28 270 H950" stroke="#d4dfe5"/>
+<text x="28" y="316" font-size="15" font-weight="600">Kunpeng 920 · GCC</text>
+<rect x="250" y="294" width="337.17" height="19" rx="3" fill="#087f8c"/>
+<text x="594.2" y="309" font-size="14">2,594.0</text>
+<rect x="250" y="319" width="47.66" height="19" rx="3" fill="#65758b"/>
+<text x="304.7" y="334" font-size="14">366.6</text>
+<path d="M28 358 H950" stroke="#d4dfe5"/>
+<text x="28" y="394" font-size="13">含建表 · 不含文件 I/O</text></svg>

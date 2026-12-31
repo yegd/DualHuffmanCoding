@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 """Plot the checked-in 16 MiB prob80 comparisons."""
 import json
+import argparse
 from pathlib import Path
 from html import escape
 
@@ -15,11 +16,12 @@ PLATFORMS = [
 ]
 
 
-def render(metric, lang):
+def render(metric, lang, intel_dir):
     zh = lang == "zh"
     rows = []
     for name, file in PLATFORMS:
-        d = json.loads((ROOT / "docs/benchmarks" / file).read_text(encoding="utf8"))
+        folder = ROOT / "docs/benchmarks" if file == "prob80-kunpeng.json" else intel_dir
+        d = json.loads((folder / file).read_text(encoding="utf8"))
         rows.append((name, [d["summary"][c][metric + "_MiB_s"]["median"] for c in ("dhc", "fse")]))
     maximum = max(max(v) for _, v in rows) * 1.16
     title = {("encode", True): "prob80 压缩吞吐量", ("decode", True): "prob80 解压吞吐量",
@@ -49,6 +51,11 @@ def render(metric, lang):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--intel-dir", type=Path, default=ROOT / "docs/benchmarks")
+    parser.add_argument("--out", type=Path, default=ROOT / "docs/images")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
     for metric in ("encode", "decode"):
         for lang in ("en", "zh"):
-            (ROOT / "docs/images" / f"prob80-{metric}-{lang}.svg").write_text(render(metric, lang), encoding="utf8")
+            (args.out / f"prob80-{metric}-{lang}.svg").write_text(render(metric, lang, args.intel_dir), encoding="utf8")

@@ -6,6 +6,10 @@ SPDX-License-Identifier: MIT
 
 # Platform measurements · 平台测试
 
+> **Earlier measurements · 历史测试**
+>
+> See the [technical report and data](paper/README.md) for the Intel rerun at `cdf4c2e` and the archived Kunpeng 920 comparison. 本页保留原有测量记录，新版 Intel 数据及鲲鹏存档对照见[中文报告](paper/DHC.zh-CN.md)。
+
 [中文说明](#中文说明) · [Home](../README.md) · [Benchmark method](BENCHMARKS.md)
 
 ## Linux AArch64 and Windows x64

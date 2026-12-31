@@ -6,6 +6,10 @@ SPDX-License-Identifier: MIT
 
 # Silesia benchmarks
 
+> **Earlier measurements · 历史测试**
+>
+> See the [technical report and data](paper/README.md) for the Intel rerun at `cdf4c2e` and the archived Kunpeng 920 comparison. 本页保留原有测量记录，新版 Intel 数据及鲲鹏存档对照见[中文报告](paper/DHC.zh-CN.md)。
+
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [How the decoder works](ALGORITHM.md) · [Build options](INSTALL.md)
 
 These measurements cover all 12 [Silesia files](../tests/silesia.sha256), totaling **211,938,580 bytes**. Each file starts on its own block boundary. The corpus is excluded from the repository.

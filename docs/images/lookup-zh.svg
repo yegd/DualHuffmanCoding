@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 324" width="1080" height="324" role="img" aria-labelledby="title description">
+  <!-- 作者：叶国栋 · 开源软件与实时系统教育部工程研究中心 · SPDX-License-Identifier: MIT -->
+  <title id="title">DHC · 一次查表合并四步转移</title>
+  <desc id="description">主表索引 1280 对应四步转移，补读 0、1、0、2 位，依次输出 AAAB。合并项一次读取三位，后继索引为 0 至 7。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M1 1L6 4L1 7" fill="none" stroke="#497082" stroke-width="1.5" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text{font-family:'Segoe UI','Microsoft YaHei','Noto Sans CJK SC',Arial,sans-serif;text-anchor:middle;fill:#17374a}
+      .heading{font-weight:700;font-size:16px;letter-spacing:2px;text-anchor:start;fill:#436274}
+      .num{font-family:Consolas,'DejaVu Sans Mono',monospace;font-size:23px;font-weight:700}
+      .sym{font-size:22px;font-weight:700;fill:#006856}
+      .bits{font-size:18px;fill:#38586a}
+      .line{stroke:#497082;stroke-width:2;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1080" height="324" rx="20" fill="#f2f7f9"/>
+  <text class="heading" x="30" y="35">同一条码流上的四步转移</text>
+  <path d="M30 169H1050" stroke="#c9dce1"/>
+  <text class="heading" x="30" y="206">合并后的一次查表</text>
+  <rect x="30" y="71" width="140" height="56" rx="10" fill="#e0effe" stroke="#b4ced6" stroke-width="1.5"/>
+  <text class="num" x="100" y="107">1280</text>
+  <path class="line" d="M176 99H241"/>
+  <text class="sym" x="210" y="83">A</text>
+  <text class="bits" x="210" y="130">0 位</text>
+  <rect x="250" y="71" width="140" height="56" rx="10" fill="#ffffff" stroke="#b4ced6" stroke-width="1.5"/>
+  <text class="num" x="320" y="107">256</text>
+  <path class="line" d="M396 99H461"/>
+  <text class="sym" x="430" y="83">A</text>
+  <text class="bits" x="430" y="130">1 位</text>
+  <rect x="470" y="71" width="140" height="56" rx="10" fill="#ffffff" stroke="#b4ced6" stroke-width="1.5"/>
+  <text class="num" x="540" y="107">1536 + x</text>
+  <path class="line" d="M616 99H681"/>
+  <text class="sym" x="650" y="83">A</text>
+  <text class="bits" x="650" y="130">0 位</text>
+  <rect x="690" y="71" width="140" height="56" rx="10" fill="#ffffff" stroke="#b4ced6" stroke-width="1.5"/>
+  <text class="num" x="760" y="107">512 + x</text>
+  <path class="line" d="M836 99H901"/>
+  <text class="sym" x="870" y="83">B</text>
+  <text class="bits" x="870" y="130">2 位</text>
+  <rect x="910" y="71" width="140" height="56" rx="10" fill="#e0effe" stroke="#b4ced6" stroke-width="1.5"/>
+  <text class="num" x="980" y="107">4x + y</text>
+  <rect x="30" y="232" width="140" height="56" rx="10" fill="#e0effe" stroke="#b4ced6" stroke-width="1.5"/>
+  <text class="num" x="100" y="268">1280</text>
+  <rect x="910" y="232" width="140" height="56" rx="10" fill="#e0effe" stroke="#b4ced6" stroke-width="1.5"/>
+  <text class="num" x="980" y="268">0 … 7</text>
+  <path class="line" d="M183 260H332"/>
+  <path class="line" d="M745 260H895"/>
+  <rect x="347" y="226" width="386" height="68" rx="12" fill="#006856"/>
+  <text class="num" x="453" y="269" style="fill:white;font-size:29px;letter-spacing:6px">AAAB</text>
+  <path d="M540 239V281" stroke="#74b9a8"/>
+  <text x="636" y="268" style="fill:white;font-size:23px;font-weight:600">3 位</text>
+</svg>

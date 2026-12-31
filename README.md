@@ -6,116 +6,22 @@ SPDX-License-Identifier: MIT
 
 # DHC · Dual Huffman Coding
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Algorithm](docs/ALGORITHM.md) · [Measurements](#measurements) · [C API](#use-the-library) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Measurements](#measurements) · [C API](#use-the-library) · [MIT](LICENSE)
 
-**A symbol with probability ¾ carries about 0.415 bits of information. How can a decoder express that with integer-length binary prefixes?**
+DHC is a C11 lossless compression library. It models byte frequencies in independent blocks and uses paired prefix codes to build a tabled asymmetric numeral system (tANS). A single table lookup can decode **up to four consecutive bytes from one stream**.
 
-DHC assigns a symbol to several state intervals. Each interval has two prefixes. One identifies the symbol and subchannel, and the other identifies the subchannel within that symbol. The difference in their lengths tells the decoder how many bits to read. Some steps read a bit, others only change the state. Over many steps the average can fall below one bit.
+[**Technical report**](docs/paper/DHC.md) · [PDF](docs/paper/DHC.pdf) · [中文报告](docs/paper/DHC.zh-CN.md) · [Experiments and source data](docs/paper/README.md)
 
-DHC is a lossless file compression library written in C11. It uses a zero-order asymmetric numeral systems (ANS) model of byte frequencies in each block. When the state already determines several successive symbols, the decoder can emit **up to four bytes from one stream in a single lookup**.
+> **Beta · Library `0.0.0` · [Format v0](docs/FORMAT.md)**
+>
+> The API and file format may change in any release. Cross-version compatibility is not guaranteed. [Retaining archives](#beta-compatibility)
 
-**Beta** · **128 KiB** default block · Library `0.0.0` · [Format v0](docs/FORMAT.md) · 叶国栋 · 开源软件与实时系统教育部工程研究中心
+With the default **128 KiB** blocks, the optimized GCC build on an Intel Core Ultra 5 225H gave the following results against the bundled FSE 0.9.0. Rates include model and table construction.
 
-> **Beta software.** The file format can change in any release. Cross-version compatibility is not guaranteed. See [compatibility](#beta-compatibility).
-
-## Two prefixes, one state transition
-
-Take a block of 3,072 A's and 1,024 B's. At the default precision of 14 bits, A gets 12,288 of the 16,384 states. B gets the other 4,096. Divide A's share into three intervals of 4,096 states and B's into two intervals of 2,048. Each interval is a **subchannel**.
-
-![One global tree and two symbol-specific trees. The five matching pairs consume zero, zero, one, two and two bits.](docs/images/prefixes.svg)
-
-Read from the two outer roots toward the center. Each row pairs a global state prefix G with a prefix S local to the output symbol. G identifies both the symbol and the subchannel. S only has to identify the subchannel within that symbol.
-
-- `10` selects A. Replace `10` with `00` and keep the suffix. Both prefixes have the same length, so the decoder reads **zero bits**.
-- `00` also selects A. Replacing it with `1` leaves room for **one bit** from the stream.
-- `010` selects B. Replacing it with `0` leaves room for **two bits**.
-
-The encoder knows the symbol, so it can start at that symbol's tree on the right. It writes the low bits of the state and restores the global prefix. Both directions reconstruct these trees from the same frequency levels. See [the derivation](docs/ALGORITHM.md#two-prefixes-per-transition) for how the subchannels partition the states and how the average bit cost relates to `−log₂ p`.
-
-## How one lookup emits four bytes
-
-Start at primary index `1280`. Its 11-bit representation is `10100000000`. The first two bits select A. Replacing `10` with `00` gives `00100000000`, or index `256`. The decoder has yet to read a single new bit.
-
-![Four transitions on the same stream emit AAAB. One combined lookup reads three bits to select an index from zero to seven.](docs/images/lookup.svg)
-
-Let `x` be the next bit and `y` the value of the following two bits. Step two can reach either `1536` or `1537`. Both emit A, and both paths then emit B. For all eight possible inputs, the three bits only affect the final index `4x + y`.
-
-The table builder can combine the four steps. At runtime the decoder writes `AAAB` and reads three bits once. If those bits are `101`, the next index is `5`. The [lookup tests](tests/test_lookup.c) check all eight possibilities.
-
-Three different ideas are at work here.
-
-- **Zero-order modeling** uses individual byte counts. Shuffling the 4,096 bytes preserves the histogram and the model, but it can change the path through the states. The ordered example illustrates a transition.
-- **Table fusion** shortens the chain of dependent lookups within a stream. The builder checks for consistent outputs, a common bit count and a fixed stride between successor bases.
-- **Four-stream interleaving** gives the processor four independent state chains to advance. A combined entry only emits bytes from its own stream.
-
-## Measurements
-
-### Proba80 · a highly skewed distribution
-
-On the 16 MiB Proba80 sample, the optimized Intel build decoded at **3,973 MiB/s**, about **5.78×** FSE. On the Kunpeng server the rate was **2,594 MiB/s**, about **7.08×** FSE. Both codecs produced similarly sized blocks.
-
-| Build | DHC encode | FSE encode | DHC decode | FSE decode |
+| Input | DHC decode | FSE decode | Speedup | DHC / FSE block size |
 | --- | ---: | ---: | ---: | ---: |
-| Intel · GCC x86 optimized | 728.1 | 608.3 | 3,973.1 | 687.5 |
-| Intel · MSVC portable | 544.8 | 538.5 | 3,383.2 | 642.4 |
-| Kunpeng · GCC AArch64 | 420.4 | 389.6 | 2,594.0 | 366.6 |
-
-Rates are MiB/s, median of 15 measured rounds after one warm-up. The deterministic sample has a zero-order entropy of 0.9044 bits per byte. DHC produced 1,904,376 block bytes and FSE 1,897,928 bytes. The block totals exclude outer file framing.
-
-![Proba80 encode throughput across the three builds](docs/images/prob80-encode-en.svg)
-
-![Proba80 decode throughput across the three builds](docs/images/prob80-decode-en.svg)
-
-[Raw measurements and reproduction](docs/PLATFORMS.md#proba80)
-
-### Silesia
-
-On Silesia with 128 KiB blocks, DHC decoded at **1,326 MiB/s**, about **1.70×** FSE's throughput, while producing nearly the same block size. Encoding reached **728 MiB/s**, about **10.9%** above FSE on this machine.
-
-| Codec | Block output / input | Encode MiB/s | Decode MiB/s |
-| --- | ---: | ---: | ---: |
-| DHC | 61.931% | 727.7 | 1,326.2 |
-| FSE 0.9.0 | 61.957% | 656.4 | 778.5 |
-
-DHC decoded faster on all 12 files in this run. On `nci`, it reached 2,227 MiB/s versus 687 MiB/s for FSE, about 3.24× the throughput.
-
-These are five-run medians on an Intel Core Ultra 5 225H, Windows x64, GCC 15.2. Both codecs used the same logical CPU and block boundaries with native CPU optimization. Timing includes model and table construction and excludes file I/O, outer framing and CRC32C. Block sizes include each codec's block representation. Results depend on the processor, compiler and input.
-
-#### Compression ratio by file
-
-![DHC and FSE compressed block size as a percentage of input for each Silesia file](docs/images/silesia-size-en.svg)
-
-#### Encoding speed by file
-
-![DHC and FSE encoding throughput for each Silesia file](docs/images/silesia-encode-en.svg)
-
-#### Decoding speed by file
-
-![DHC and FSE decoding throughput for each Silesia file](docs/images/silesia-decode-en.svg)
-
-#### Kunpeng server · Linux AArch64
-
-On the Kunpeng 920 AArch64 virtual machine, DHC decoded Silesia at **915.8 MiB/s** versus **436.6 MiB/s** for FSE, about **2.10×** the throughput. Encoding reached 416.7 versus 408.8 MiB/s. The QEMU guest exposed two logical CPUs.
-
-![Silesia encoding throughput on the Kunpeng server](docs/images/kunpeng-encode-en.svg)
-
-![Silesia decoding throughput on the Kunpeng server](docs/images/kunpeng-decode-en.svg)
-
-[Platform measurements, including 4 KiB and MSVC](docs/PLATFORMS.md) · [Size chart](docs/images/kunpeng-size-en.svg)
-
-### What does table fusion contribute?
-
-With fusion enabled, the default decoder reduced Silesia lookups from **216.5 million to 150.1 million**. In the paired experiment, decoding rose from **1,077.4 to 1,314.0 MiB/s**, a **22.0%** gain. Fusion was faster in all eight measured rounds. The two builds produced equal compressed sizes.
-
-![Distribution of output bytes and ANS block types on Silesia](docs/images/files.svg)
-
-On 1,610 ANS blocks, the decoder emitted **1.403 bytes per lookup** on average. Entries emitting two to four bytes accounted for 31.33% of lookups and 53.86% of output bytes. Secondary-table redirects count as zero-output lookups.
-
-### Smaller blocks
-
-At 4 KiB, DHC produced 61.406% of input versus FSE's 62.724%. Decode throughput was 528.4 versus 545.9 MiB/s. DHC defaults to 128 KiB for the balance shown above.
-
-[Full benchmark report, raw data and reproduction commands](docs/BENCHMARKS.md) · [Regenerate charts](#regenerate-charts)
+| Proba80 · 16 MiB | 3,913.0 MiB/s | 678.4 MiB/s | **5.77×** | 0.9081 / 0.9050 bits per byte |
+| Silesia · 12 files | 1,270.0 MiB/s | 753.8 MiB/s | **1.68×** | 61.931% / 61.957% of input |
 
 ## Quick start
 
@@ -132,6 +38,8 @@ cmake -E compare_files README.md build/restored.md
 ```
 
 The last command exits with status zero when the files match. In PowerShell use `.\build\dhc.exe`. With GCC 13+ on x86-64 with BMI2 and AVX2, add `-DDHC_ENABLE_X86_OPT=ON` at configure time to target the local CPU. See [installation](docs/INSTALL.md) for other generators and CMake 3.16–3.19.
+
+On Windows, some C runtimes create `tmpfile()` files in the root of the current drive. If tests or benchmarks fail to create temporary files, build and run on a drive where that location is writable.
 
 | Encoder setting | Block size | ANS states | Maximum input |
 | --- | ---: | ---: | ---: |
@@ -150,9 +58,92 @@ Choose a block size at build time. The decoder reads it from the archive. Blocks
 
 These commands run the self-test, benchmark one file, generate a skewed sample and test the full corpus, respectively. Supply the [12 unpacked Silesia files](tests/silesia.sha256) for the final command.
 
-## Regenerate charts
+## How it works
 
-Run `python3 benchmarks/plot_results.py` from the repository root to render the six English and Chinese charts from the checked-in 128 KiB measurements. See [benchmark reproduction](docs/BENCHMARKS.md).
+**How can a decoder read less than one bit per symbol on average?** Consider a block of 3,072 A's and 1,024 B's. DHC assigns A three state intervals and B two. Each interval, or *subchannel*, has a global prefix `G` and a prefix `S` local to its symbol.
+
+![Read from the two outer roots toward the middle. The five pairs consume zero, zero, one, two and two bits.](docs/images/prefixes.svg)
+
+The decoder uses `G` to identify the symbol, replaces `G` with `S`, keeps the suffix and reads `b = |G| − |S|` bits. For A, `10 → 00` reads **zero bits** and `00 → 1` reads **one bit**. The encoder starts with the known symbol and reverses the substitution.
+
+With this fixed table and independent draws at probabilities ¾ and ¼, the stationary mean is **23/28 ≈ 0.8214 bits per symbol**. The three A intervals have equal widths but different visit frequencies. The [technical report](docs/paper/DHC.md) derives this average, proves the one-step inverse and explains the weights that make both sides Huffman trees.
+
+### Four bytes in one lookup
+
+![Four successive steps on one stream emit AAAB. The three bits select a successor from zero to seven.](docs/images/lookup.svg)
+
+Starting at index `1280`, all eight possible three-bit inputs produce `AAAB`. Only the next index changes. The builder can combine these steps so that `101` emits `AAAB` and selects index `5` in one lookup. This example traces **one stream**. Four-stream interleaving separately lets the CPU advance independent states.
+
+[Check all eight inputs](tests/test_lookup.c) · [Implementation notes](docs/ALGORITHM.md) · [Report and verification programs](docs/paper/README.md)
+
+## Measurements
+
+Both codecs use the same block boundaries. Rates are median MiB/s after one warm-up, excluding file I/O, outer framing and CRC32C. The Intel runs used [`cdf4c2e`](https://github.com/yegd/DualHuffmanCoding/tree/cdf4c2e25fb817a958a50c63f5ce25bd228069a5), Windows x64, CPU 2, GCC 15.2 with x86 optimizations or portable MSVC 19.44. The Kunpeng 920 results come from [earlier Linux AArch64 runs](docs/PLATFORMS.md) in a QEMU guest. Compare codecs within each row.
+
+### Proba80 · skewed byte frequencies
+
+One byte occupies about 80% of the generator's probability table. The 16 MiB sample has an empirical entropy of 0.9044 bits per byte. DHC stored 1,904,376 block bytes and FSE stored 1,897,928. Across 15 measured rounds, median DHC decode throughput reached **3,913 MiB/s on Intel GCC** and **2,594 MiB/s on Kunpeng**.
+
+| Platform and build | DHC encode | FSE encode | DHC decode | FSE decode | Decode ratio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Intel GCC | 706.0 | 593.3 | 3,913.0 | 678.4 | 5.77× |
+| Intel MSVC | 544.4 | 541.4 | 3,390.9 | 640.8 | 5.29× |
+| Kunpeng GCC (archived) | 420.4 | 389.6 | 2,594.0 | 366.6 | 7.08× |
+
+![Proba80 decode throughput](docs/images/cdf4c2e/prob80-decode-en.svg)
+
+<details>
+<summary>Proba80 encoding chart</summary>
+
+![Proba80 encode throughput](docs/images/cdf4c2e/prob80-encode-en.svg)
+
+</details>
+
+### Silesia
+
+DHC decoded **all 12 files faster** in each of the three builds at 128 KiB. On `nci`, Intel GCC reached 2,212.6 MiB/s versus 674.9 for FSE. Across the corpus, DHC produced 54,772 fewer block bytes. Each row summarizes five measured rounds.
+
+| Platform and build | DHC encode | FSE encode | DHC decode | FSE decode | Decode ratio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Intel GCC | 689.7 | 641.0 | 1,270.0 | 753.8 | 1.68× |
+| Intel MSVC | 534.3 | 561.3 | 1,131.4 | 676.1 | 1.67× |
+| Kunpeng GCC (archived) | 416.7 | 408.8 | 915.8 | 436.6 | 2.10× |
+
+![Intel GCC decode throughput by file](docs/images/cdf4c2e/silesia-decode-en.svg)
+
+<details>
+<summary>Intel GCC size and encoding charts</summary>
+
+![Block output as a fraction of input](docs/images/cdf4c2e/silesia-size-en.svg)
+
+![Encode throughput](docs/images/cdf4c2e/silesia-encode-en.svg)
+
+</details>
+
+<details>
+<summary>Kunpeng 920 decode, encode and size charts (archived)</summary>
+
+![Kunpeng decode throughput](docs/images/kunpeng-decode-en.svg)
+
+![Kunpeng encode throughput](docs/images/kunpeng-encode-en.svg)
+
+![Kunpeng block size](docs/images/kunpeng-size-en.svg)
+
+</details>
+
+### What does table fusion contribute?
+
+A paired test on Intel GCC held the encoded sizes constant. Fusion reduced logical lookups by **30.70%**, from 216,531,227 to 150,055,209. Median decoding rose from 1,080.1 to 1,310.3 MiB/s, a **21.3% gain**. The fused build was faster in all eight pairs.
+
+![Silesia block types and bytes per lookup](docs/images/files.svg)
+
+Across 1,610 ANS blocks, the decoder emitted **1.403 bytes per lookup** on average. Entries emitting two to four bytes produced 53.86% of output. Counts include zero-output secondary-table redirects.
+
+### 4 KiB pages
+
+At 4 KiB the Intel GCC build produced 61.406% of input versus 62.724% for FSE. The respective decode medians were 457.9 and 502.9 MiB/s. The archived Kunpeng medians were 444.0 and 338.3 MiB/s. Table construction recurs on every page.
+
+[Reproduce the experiments and charts](docs/paper/README.md) · [Detailed analysis](docs/paper/DHC.md) · [Earlier Silesia benchmarks](docs/BENCHMARKS.md)
 
 ## Use the library
 
@@ -191,3 +182,7 @@ The [public header](include/dhc.h) exposes synchronous file operations. The stat
 ## Beta compatibility
 
 The API and file format may change in any release, including patch releases. Backward and forward file compatibility are not guaranteed. Keep the matching decoder with archives you need to retain, or decompress and re-encode before upgrading. The current format identifier is 0.
+
+---
+
+叶国栋 · 开源软件与实时系统教育部工程研究中心

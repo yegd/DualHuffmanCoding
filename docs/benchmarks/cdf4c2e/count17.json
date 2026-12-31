@@ -1,0 +1,180 @@
+{
+  "author": "叶国栋",
+  "affiliation": "开源软件与实时系统教育部工程研究中心",
+  "license": "MIT",
+  "exe_sha256": "a7b0d785fa6bc68c45882a7170f19a1bd99aa9a76f40b1259d63fa947ba50c1e",
+  "block_bytes": 131072,
+  "files": {
+    "dickens": {
+      "input_bytes": 10192446,
+      "multi_bytes": 10192446,
+      "multi_blocks": 78,
+      "counts": [
+        91658,
+        2423512,
+        3734674,
+        99270,
+        444
+      ],
+      "sha256": "b24c37886142e11d0ee687db6ab06f936207aa7f2ea1fd1d9a36763c7a507e6a"
+    },
+    "mozilla": {
+      "input_bytes": 51220480,
+      "multi_bytes": 49909760,
+      "multi_blocks": 381,
+      "counts": [
+        2661982,
+        29991358,
+        5203348,
+        1198094,
+        1479356
+      ],
+      "sha256": "657fc3764b0c75ac9de9623125705831ebbfbe08fed248df73bc2dc66e2a963b"
+    },
+    "mr": {
+      "input_bytes": 9970564,
+      "multi_bytes": 9970564,
+      "multi_blocks": 77,
+      "counts": [
+        503550,
+        2696917,
+        1996545,
+        143111,
+        712806
+      ],
+      "sha256": "68637ed52e3e4860174ed2dc0840ac77d5f1a60abbcb13770d5754e3774d53e6"
+    },
+    "nci": {
+      "input_bytes": 33553445,
+      "multi_bytes": 33553445,
+      "multi_blocks": 256,
+      "counts": [
+        318604,
+        4065831,
+        1291306,
+        1345818,
+        5716887
+      ],
+      "sha256": "fc63a31770947b8c2062d3b19ca94c00485a232bb91b502021948fee983e1635"
+    },
+    "ooffice": {
+      "input_bytes": 6152192,
+      "multi_bytes": 6152192,
+      "multi_blocks": 47,
+      "counts": [
+        340789,
+        4620509,
+        649623,
+        48859,
+        21465
+      ],
+      "sha256": "e7ee013880d34dd5208283d0d3d91b07f442e067454276095ded14f322a656eb"
+    },
+    "osdb": {
+      "input_bytes": 10085684,
+      "multi_bytes": 10085684,
+      "multi_blocks": 77,
+      "counts": [
+        560766,
+        8989678,
+        548003,
+        0,
+        0
+      ],
+      "sha256": "60f027179302ca3ad87c58ac90b6be72ec23588aaa7a3b7fe8ecc0f11def3fa3"
+    },
+    "reymont": {
+      "input_bytes": 6627202,
+      "multi_bytes": 6627202,
+      "multi_blocks": 51,
+      "counts": [
+        59408,
+        2115308,
+        2137767,
+        75492,
+        2471
+      ],
+      "sha256": "0eac0114a3dfe6e2ee1f345a0f79d653cb26c3bc9f0ed79238af4933422b7578"
+    },
+    "samba": {
+      "input_bytes": 21606400,
+      "multi_bytes": 21475328,
+      "multi_blocks": 164,
+      "counts": [
+        287164,
+        10614154,
+        4780501,
+        281636,
+        113816
+      ],
+      "sha256": "93ba07bc44d8267789c1d911992f40b089ffa2140b4a160fac11ccae9a40e7b2"
+    },
+    "sao": {
+      "input_bytes": 7251944,
+      "multi_bytes": 7251944,
+      "multi_blocks": 56,
+      "counts": [
+        262202,
+        7118964,
+        66490,
+        0,
+        0
+      ],
+      "sha256": "c2d0ea2cc59d4c21b7fe43a71499342a00cbe530a1d5548770e91ecd6214adcc"
+    },
+    "webster": {
+      "input_bytes": 41458703,
+      "multi_bytes": 41458703,
+      "multi_blocks": 317,
+      "counts": [
+        496977,
+        14474856,
+        13485001,
+        4615,
+        0
+      ],
+      "sha256": "6a68f69b26daf09f9dd84f7470368553194a0b294fcfa80f1604efb11143a383"
+    },
+    "xml": {
+      "input_bytes": 5345280,
+      "multi_bytes": 5345280,
+      "multi_blocks": 41,
+      "counts": [
+        39603,
+        1985177,
+        1596314,
+        55825,
+        0
+      ],
+      "sha256": "0e82e54e695c1938e4193448022543845b33020c8be6bf3bf3ead2224903e08c"
+    },
+    "x-ray": {
+      "input_bytes": 8474240,
+      "multi_bytes": 8474240,
+      "multi_blocks": 65,
+      "counts": [
+        300923,
+        8030178,
+        202813,
+        12728,
+        63
+      ],
+      "sha256": "7de9fce1405dc44ae5e6813ed21cd5751e761bd4265655a005d39b9685d1c9ad"
+    }
+  },
+  "counts": [
+    5923626,
+    97126442,
+    35692385,
+    3265448,
+    8047308
+  ],
+  "multi_bytes": 210496788,
+  "multi_blocks": 1610,
+  "lookups": 150055209,
+  "symbols_per_lookup": 1.4027956070488696,
+  "multi_output_fraction": 0.31325231102107226,
+  "source_commit": "cdf4c2e25fb817a958a50c63f5ce25bd228069a5",
+  "cpu": "Intel Core Ultra 5 225H",
+  "build": "Windows x64 GCC 15.2.0 -O3 -march=native DHC_ENABLE_X86_OPT=ON"
+}

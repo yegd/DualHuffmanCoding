@@ -1,0 +1,1435 @@
+{
+  "author": "叶国栋",
+  "affiliation": "开源软件与实时系统教育部工程研究中心",
+  "license": "MIT",
+  "when": "2026-12-31T17:09:06+08:00",
+  "cpu": "Intel Core Ultra 5 225H",
+  "cpu_index": 2,
+  "os": "Windows-11-10.0.26300-SP0",
+  "build": "Windows x64 GCC 15.2.0 -O3 -march=native DHC_ENABLE_X86_OPT=ON cdf4c2e",
+  "block_bytes": 4096,
+  "versions": {
+    "dhc": "0.0.0",
+    "fse": "0.9.0"
+  },
+  "exe_sha256": "7b535dff76a165294875d5d18de4e48bd33d8abced7b0fe6232f33f60ab0db10",
+  "warmups": 1,
+  "runs": 5,
+  "files": {
+    "dickens": {
+      "size": 10192446,
+      "sha256": "b24c37886142e11d0ee687db6ab06f936207aa7f2ea1fd1d9a36763c7a507e6a"
+    },
+    "mozilla": {
+      "size": 51220480,
+      "sha256": "657fc3764b0c75ac9de9623125705831ebbfbe08fed248df73bc2dc66e2a963b"
+    },
+    "mr": {
+      "size": 9970564,
+      "sha256": "68637ed52e3e4860174ed2dc0840ac77d5f1a60abbcb13770d5754e3774d53e6"
+    },
+    "nci": {
+      "size": 33553445,
+      "sha256": "fc63a31770947b8c2062d3b19ca94c00485a232bb91b502021948fee983e1635"
+    },
+    "ooffice": {
+      "size": 6152192,
+      "sha256": "e7ee013880d34dd5208283d0d3d91b07f442e067454276095ded14f322a656eb"
+    },
+    "osdb": {
+      "size": 10085684,
+      "sha256": "60f027179302ca3ad87c58ac90b6be72ec23588aaa7a3b7fe8ecc0f11def3fa3"
+    },
+    "reymont": {
+      "size": 6627202,
+      "sha256": "0eac0114a3dfe6e2ee1f345a0f79d653cb26c3bc9f0ed79238af4933422b7578"
+    },
+    "samba": {
+      "size": 21606400,
+      "sha256": "93ba07bc44d8267789c1d911992f40b089ffa2140b4a160fac11ccae9a40e7b2"
+    },
+    "sao": {
+      "size": 7251944,
+      "sha256": "c2d0ea2cc59d4c21b7fe43a71499342a00cbe530a1d5548770e91ecd6214adcc"
+    },
+    "webster": {
+      "size": 41458703,
+      "sha256": "6a68f69b26daf09f9dd84f7470368553194a0b294fcfa80f1604efb11143a383"
+    },
+    "xml": {
+      "size": 5345280,
+      "sha256": "0e82e54e695c1938e4193448022543845b33020c8be6bf3bf3ead2224903e08c"
+    },
+    "x-ray": {
+      "size": 8474240,
+      "sha256": "7de9fce1405dc44ae5e6813ed21cd5751e761bd4265655a005d39b9685d1c9ad"
+    }
+  },
+  "rounds": [
+    {
+      "dhc": [
+        {
+          "file": "dickens",
+          "position": 0,
+          "blocks": 2489,
+          "bytes": 5876011,
+          "encode_ns": 19369500,
+          "decode_ns": 14536200,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 1,
+          "blocks": 12505,
+          "bytes": 34489823,
+          "encode_ns": 137742700,
+          "decode_ns": 91791000,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 0,
+          "blocks": 2435,
+          "bytes": 4397388,
+          "encode_ns": 23986000,
+          "decode_ns": 16073900,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 1,
+          "blocks": 8192,
+          "bytes": 10527469,
+          "encode_ns": 56833400,
+          "decode_ns": 43655300,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 0,
+          "blocks": 1502,
+          "bytes": 4843665,
+          "encode_ns": 17860300,
+          "decode_ns": 12625600,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 1,
+          "blocks": 2463,
+          "bytes": 8650467,
+          "encode_ns": 28405900,
+          "decode_ns": 19305200,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 0,
+          "blocks": 1618,
+          "bytes": 4033978,
+          "encode_ns": 14025900,
+          "decode_ns": 10012400,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 1,
+          "blocks": 5275,
+          "bytes": 13998764,
+          "encode_ns": 48708300,
+          "decode_ns": 38791300,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 0,
+          "blocks": 1771,
+          "bytes": 6892618,
+          "encode_ns": 43389100,
+          "decode_ns": 34539600,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 1,
+          "blocks": 10122,
+          "bytes": 26150959,
+          "encode_ns": 83216200,
+          "decode_ns": 61489900,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 0,
+          "blocks": 1305,
+          "bytes": 3330609,
+          "encode_ns": 10503600,
+          "decode_ns": 7716700,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 1,
+          "blocks": 2069,
+          "bytes": 6950702,
+          "encode_ns": 23865500,
+          "decode_ns": 16828600,
+          "verified": true
+        }
+      ],
+      "fse": [
+        {
+          "file": "dickens",
+          "position": 1,
+          "blocks": 2489,
+          "bytes": 5919748,
+          "encode_ns": 20898700,
+          "decode_ns": 15595600,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 0,
+          "blocks": 12505,
+          "bytes": 35699834,
+          "encode_ns": 153259400,
+          "decode_ns": 96876200,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 1,
+          "blocks": 2435,
+          "bytes": 4717974,
+          "encode_ns": 23116900,
+          "decode_ns": 16990100,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 0,
+          "blocks": 8192,
+          "bytes": 10544544,
+          "encode_ns": 61405100,
+          "decode_ns": 50250200,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 1,
+          "blocks": 1502,
+          "bytes": 5025593,
+          "encode_ns": 19339300,
+          "decode_ns": 12565600,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 0,
+          "blocks": 2463,
+          "bytes": 8911081,
+          "encode_ns": 23883400,
+          "decode_ns": 17812100,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 1,
+          "blocks": 1618,
+          "bytes": 4054565,
+          "encode_ns": 13086500,
+          "decode_ns": 10254500,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 0,
+          "blocks": 5275,
+          "bytes": 14095980,
+          "encode_ns": 48852100,
+          "decode_ns": 35036200,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 1,
+          "blocks": 1771,
+          "bytes": 7058830,
+          "encode_ns": 50543700,
+          "decode_ns": 25698400,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 0,
+          "blocks": 10122,
+          "bytes": 26454326,
+          "encode_ns": 84094900,
+          "decode_ns": 69362600,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 1,
+          "blocks": 1305,
+          "bytes": 3347268,
+          "encode_ns": 10260700,
+          "decode_ns": 8184100,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 0,
+          "blocks": 2069,
+          "bytes": 7106510,
+          "encode_ns": 23897300,
+          "decode_ns": 15676900,
+          "verified": true
+        }
+      ]
+    },
+    {
+      "dhc": [
+        {
+          "file": "dickens",
+          "position": 1,
+          "blocks": 2489,
+          "bytes": 5876011,
+          "encode_ns": 19533600,
+          "decode_ns": 14833300,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 0,
+          "blocks": 12505,
+          "bytes": 34489823,
+          "encode_ns": 137089900,
+          "decode_ns": 93060900,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 1,
+          "blocks": 2435,
+          "bytes": 4397388,
+          "encode_ns": 22997100,
+          "decode_ns": 16057000,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 0,
+          "blocks": 8192,
+          "bytes": 10527469,
+          "encode_ns": 58615800,
+          "decode_ns": 54500700,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 1,
+          "blocks": 1502,
+          "bytes": 4843665,
+          "encode_ns": 19819500,
+          "decode_ns": 13947700,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 0,
+          "blocks": 2463,
+          "bytes": 8650467,
+          "encode_ns": 34165300,
+          "decode_ns": 22865500,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 1,
+          "blocks": 1618,
+          "bytes": 4033978,
+          "encode_ns": 13047600,
+          "decode_ns": 9480100,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 0,
+          "blocks": 5275,
+          "bytes": 13998764,
+          "encode_ns": 46498800,
+          "decode_ns": 31841900,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 1,
+          "blocks": 1771,
+          "bytes": 6892618,
+          "encode_ns": 24746800,
+          "decode_ns": 28369900,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 0,
+          "blocks": 10122,
+          "bytes": 26150959,
+          "encode_ns": 163354000,
+          "decode_ns": 115957600,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 1,
+          "blocks": 1305,
+          "bytes": 3330609,
+          "encode_ns": 16571000,
+          "decode_ns": 14268700,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 0,
+          "blocks": 2069,
+          "bytes": 6950702,
+          "encode_ns": 39327600,
+          "decode_ns": 26181900,
+          "verified": true
+        }
+      ],
+      "fse": [
+        {
+          "file": "dickens",
+          "position": 0,
+          "blocks": 2489,
+          "bytes": 5919748,
+          "encode_ns": 20297700,
+          "decode_ns": 15653100,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 1,
+          "blocks": 12505,
+          "bytes": 35699834,
+          "encode_ns": 152099700,
+          "decode_ns": 96244400,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 0,
+          "blocks": 2435,
+          "bytes": 4717974,
+          "encode_ns": 23506200,
+          "decode_ns": 17300000,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 1,
+          "blocks": 8192,
+          "bytes": 10544544,
+          "encode_ns": 64203000,
+          "decode_ns": 51513300,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 0,
+          "blocks": 1502,
+          "bytes": 5025593,
+          "encode_ns": 26721900,
+          "decode_ns": 12925700,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 1,
+          "blocks": 2463,
+          "bytes": 8911081,
+          "encode_ns": 27648200,
+          "decode_ns": 22597300,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 0,
+          "blocks": 1618,
+          "bytes": 4054565,
+          "encode_ns": 13934200,
+          "decode_ns": 10184500,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 1,
+          "blocks": 5275,
+          "bytes": 14095980,
+          "encode_ns": 47242100,
+          "decode_ns": 35580500,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 0,
+          "blocks": 1771,
+          "bytes": 7058830,
+          "encode_ns": 24770900,
+          "decode_ns": 17078600,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 1,
+          "blocks": 10122,
+          "bytes": 26454326,
+          "encode_ns": 183906100,
+          "decode_ns": 112338400,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 0,
+          "blocks": 1305,
+          "bytes": 3347268,
+          "encode_ns": 18834900,
+          "decode_ns": 20598700,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 1,
+          "blocks": 2069,
+          "bytes": 7106510,
+          "encode_ns": 52426800,
+          "decode_ns": 39207800,
+          "verified": true
+        }
+      ]
+    },
+    {
+      "dhc": [
+        {
+          "file": "dickens",
+          "position": 0,
+          "blocks": 2489,
+          "bytes": 5876011,
+          "encode_ns": 40424800,
+          "decode_ns": 29163500,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 1,
+          "blocks": 12505,
+          "bytes": 34489823,
+          "encode_ns": 137117500,
+          "decode_ns": 92697200,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 0,
+          "blocks": 2435,
+          "bytes": 4397388,
+          "encode_ns": 23273400,
+          "decode_ns": 16158500,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 1,
+          "blocks": 8192,
+          "bytes": 10527469,
+          "encode_ns": 61260000,
+          "decode_ns": 44553100,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 0,
+          "blocks": 1502,
+          "bytes": 4843665,
+          "encode_ns": 19232800,
+          "decode_ns": 13447600,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 1,
+          "blocks": 2463,
+          "bytes": 8650467,
+          "encode_ns": 29430700,
+          "decode_ns": 19288200,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 0,
+          "blocks": 1618,
+          "bytes": 4033978,
+          "encode_ns": 13277100,
+          "decode_ns": 9571900,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 1,
+          "blocks": 5275,
+          "bytes": 13998764,
+          "encode_ns": 47770100,
+          "decode_ns": 31340700,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 0,
+          "blocks": 1771,
+          "bytes": 6892618,
+          "encode_ns": 22342600,
+          "decode_ns": 15912200,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 1,
+          "blocks": 10122,
+          "bytes": 26150959,
+          "encode_ns": 102795900,
+          "decode_ns": 126481700,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 0,
+          "blocks": 1305,
+          "bytes": 3330609,
+          "encode_ns": 26544500,
+          "decode_ns": 14061400,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 1,
+          "blocks": 2069,
+          "bytes": 6950702,
+          "encode_ns": 45686200,
+          "decode_ns": 41228300,
+          "verified": true
+        }
+      ],
+      "fse": [
+        {
+          "file": "dickens",
+          "position": 1,
+          "blocks": 2489,
+          "bytes": 5919748,
+          "encode_ns": 40861500,
+          "decode_ns": 28449900,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 0,
+          "blocks": 12505,
+          "bytes": 35699834,
+          "encode_ns": 204117800,
+          "decode_ns": 113716300,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 1,
+          "blocks": 2435,
+          "bytes": 4717974,
+          "encode_ns": 23059500,
+          "decode_ns": 17237500,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 0,
+          "blocks": 8192,
+          "bytes": 10544544,
+          "encode_ns": 62144800,
+          "decode_ns": 52415400,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 1,
+          "blocks": 1502,
+          "bytes": 5025593,
+          "encode_ns": 20417600,
+          "decode_ns": 12612400,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 0,
+          "blocks": 2463,
+          "bytes": 8911081,
+          "encode_ns": 24862200,
+          "decode_ns": 18360500,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 1,
+          "blocks": 1618,
+          "bytes": 4054565,
+          "encode_ns": 12019300,
+          "decode_ns": 10062700,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 0,
+          "blocks": 5275,
+          "bytes": 14095980,
+          "encode_ns": 49313900,
+          "decode_ns": 36829500,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 1,
+          "blocks": 1771,
+          "bytes": 7058830,
+          "encode_ns": 23019300,
+          "decode_ns": 15637000,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 0,
+          "blocks": 10122,
+          "bytes": 26454326,
+          "encode_ns": 80265900,
+          "decode_ns": 65195300,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 1,
+          "blocks": 1305,
+          "bytes": 3347268,
+          "encode_ns": 17869400,
+          "decode_ns": 11117300,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 0,
+          "blocks": 2069,
+          "bytes": 7106510,
+          "encode_ns": 27957700,
+          "decode_ns": 20267000,
+          "verified": true
+        }
+      ]
+    },
+    {
+      "dhc": [
+        {
+          "file": "dickens",
+          "position": 1,
+          "blocks": 2489,
+          "bytes": 5876011,
+          "encode_ns": 35744000,
+          "decode_ns": 23226900,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 0,
+          "blocks": 12505,
+          "bytes": 34489823,
+          "encode_ns": 184511300,
+          "decode_ns": 142807400,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 1,
+          "blocks": 2435,
+          "bytes": 4397388,
+          "encode_ns": 25336600,
+          "decode_ns": 29525300,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 0,
+          "blocks": 8192,
+          "bytes": 10527469,
+          "encode_ns": 106576500,
+          "decode_ns": 50820800,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 1,
+          "blocks": 1502,
+          "bytes": 4843665,
+          "encode_ns": 26542500,
+          "decode_ns": 20492600,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 0,
+          "blocks": 2463,
+          "bytes": 8650467,
+          "encode_ns": 46605000,
+          "decode_ns": 34333400,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 1,
+          "blocks": 1618,
+          "bytes": 4033978,
+          "encode_ns": 33038700,
+          "decode_ns": 17498300,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 0,
+          "blocks": 5275,
+          "bytes": 13998764,
+          "encode_ns": 78666800,
+          "decode_ns": 42499000,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 1,
+          "blocks": 1771,
+          "bytes": 6892618,
+          "encode_ns": 27764100,
+          "decode_ns": 15493200,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 0,
+          "blocks": 10122,
+          "bytes": 26150959,
+          "encode_ns": 83495000,
+          "decode_ns": 61243300,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 1,
+          "blocks": 1305,
+          "bytes": 3330609,
+          "encode_ns": 11326400,
+          "decode_ns": 8325300,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 0,
+          "blocks": 2069,
+          "bytes": 6950702,
+          "encode_ns": 24951200,
+          "decode_ns": 17838200,
+          "verified": true
+        }
+      ],
+      "fse": [
+        {
+          "file": "dickens",
+          "position": 0,
+          "blocks": 2489,
+          "bytes": 5919748,
+          "encode_ns": 29536400,
+          "decode_ns": 26413500,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 1,
+          "blocks": 12505,
+          "bytes": 35699834,
+          "encode_ns": 158733800,
+          "decode_ns": 95632600,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 0,
+          "blocks": 2435,
+          "bytes": 4717974,
+          "encode_ns": 23198400,
+          "decode_ns": 16982800,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 1,
+          "blocks": 8192,
+          "bytes": 10544544,
+          "encode_ns": 80357200,
+          "decode_ns": 54852700,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 0,
+          "blocks": 1502,
+          "bytes": 5025593,
+          "encode_ns": 24458300,
+          "decode_ns": 17365400,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 1,
+          "blocks": 2463,
+          "bytes": 8911081,
+          "encode_ns": 47061600,
+          "decode_ns": 24208900,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 0,
+          "blocks": 1618,
+          "bytes": 4054565,
+          "encode_ns": 24095900,
+          "decode_ns": 16811500,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 1,
+          "blocks": 5275,
+          "bytes": 14095980,
+          "encode_ns": 49258900,
+          "decode_ns": 35319500,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 0,
+          "blocks": 1771,
+          "bytes": 7058830,
+          "encode_ns": 24326000,
+          "decode_ns": 20589600,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 1,
+          "blocks": 10122,
+          "bytes": 26454326,
+          "encode_ns": 80924100,
+          "decode_ns": 74762800,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 0,
+          "blocks": 1305,
+          "bytes": 3347268,
+          "encode_ns": 11307200,
+          "decode_ns": 8579600,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 1,
+          "blocks": 2069,
+          "bytes": 7106510,
+          "encode_ns": 24825800,
+          "decode_ns": 17545700,
+          "verified": true
+        }
+      ]
+    },
+    {
+      "dhc": [
+        {
+          "file": "dickens",
+          "position": 0,
+          "blocks": 2489,
+          "bytes": 5876011,
+          "encode_ns": 19803000,
+          "decode_ns": 14876800,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 1,
+          "blocks": 12505,
+          "bytes": 34489823,
+          "encode_ns": 139100900,
+          "decode_ns": 93878600,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 0,
+          "blocks": 2435,
+          "bytes": 4397388,
+          "encode_ns": 24117200,
+          "decode_ns": 16716400,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 1,
+          "blocks": 8192,
+          "bytes": 10527469,
+          "encode_ns": 58399500,
+          "decode_ns": 42959300,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 0,
+          "blocks": 1502,
+          "bytes": 4843665,
+          "encode_ns": 17992000,
+          "decode_ns": 13012900,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 1,
+          "blocks": 2463,
+          "bytes": 8650467,
+          "encode_ns": 42646700,
+          "decode_ns": 37846900,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 0,
+          "blocks": 1618,
+          "bytes": 4033978,
+          "encode_ns": 14344400,
+          "decode_ns": 9814500,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 1,
+          "blocks": 5275,
+          "bytes": 13998764,
+          "encode_ns": 50264400,
+          "decode_ns": 34882100,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 0,
+          "blocks": 1771,
+          "bytes": 6892618,
+          "encode_ns": 22313200,
+          "decode_ns": 15656300,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 1,
+          "blocks": 10122,
+          "bytes": 26150959,
+          "encode_ns": 88308600,
+          "decode_ns": 64701000,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 0,
+          "blocks": 1305,
+          "bytes": 3330609,
+          "encode_ns": 11085200,
+          "decode_ns": 8151900,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 1,
+          "blocks": 2069,
+          "bytes": 6950702,
+          "encode_ns": 24054500,
+          "decode_ns": 17095600,
+          "verified": true
+        }
+      ],
+      "fse": [
+        {
+          "file": "dickens",
+          "position": 1,
+          "blocks": 2489,
+          "bytes": 5919748,
+          "encode_ns": 20717700,
+          "decode_ns": 16241600,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 0,
+          "blocks": 12505,
+          "bytes": 35699834,
+          "encode_ns": 152987200,
+          "decode_ns": 95768300,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 1,
+          "blocks": 2435,
+          "bytes": 4717974,
+          "encode_ns": 23963000,
+          "decode_ns": 17701400,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 0,
+          "blocks": 8192,
+          "bytes": 10544544,
+          "encode_ns": 63514000,
+          "decode_ns": 51934700,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 1,
+          "blocks": 1502,
+          "bytes": 5025593,
+          "encode_ns": 19354700,
+          "decode_ns": 12450600,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 0,
+          "blocks": 2463,
+          "bytes": 8911081,
+          "encode_ns": 24264500,
+          "decode_ns": 18352800,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 1,
+          "blocks": 1618,
+          "bytes": 4054565,
+          "encode_ns": 12964500,
+          "decode_ns": 10661000,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 0,
+          "blocks": 5275,
+          "bytes": 14095980,
+          "encode_ns": 51673000,
+          "decode_ns": 37390300,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 1,
+          "blocks": 1771,
+          "bytes": 7058830,
+          "encode_ns": 23068700,
+          "decode_ns": 15625600,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 0,
+          "blocks": 10122,
+          "bytes": 26454326,
+          "encode_ns": 82961600,
+          "decode_ns": 68200100,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 1,
+          "blocks": 1305,
+          "bytes": 3347268,
+          "encode_ns": 10564900,
+          "decode_ns": 8566000,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 0,
+          "blocks": 2069,
+          "bytes": 7106510,
+          "encode_ns": 25297100,
+          "decode_ns": 17291300,
+          "verified": true
+        }
+      ]
+    },
+    {
+      "dhc": [
+        {
+          "file": "dickens",
+          "position": 1,
+          "blocks": 2489,
+          "bytes": 5876011,
+          "encode_ns": 19416300,
+          "decode_ns": 14110900,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 0,
+          "blocks": 12505,
+          "bytes": 34489823,
+          "encode_ns": 138696100,
+          "decode_ns": 95461700,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 1,
+          "blocks": 2435,
+          "bytes": 4397388,
+          "encode_ns": 24729600,
+          "decode_ns": 16830500,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 0,
+          "blocks": 8192,
+          "bytes": 10527469,
+          "encode_ns": 58897500,
+          "decode_ns": 73004400,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 1,
+          "blocks": 1502,
+          "bytes": 4843665,
+          "encode_ns": 21195600,
+          "decode_ns": 13666500,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 0,
+          "blocks": 2463,
+          "bytes": 8650467,
+          "encode_ns": 31821800,
+          "decode_ns": 21581300,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 1,
+          "blocks": 1618,
+          "bytes": 4033978,
+          "encode_ns": 13911100,
+          "decode_ns": 10277000,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 0,
+          "blocks": 5275,
+          "bytes": 13998764,
+          "encode_ns": 46312700,
+          "decode_ns": 31671500,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 1,
+          "blocks": 1771,
+          "bytes": 6892618,
+          "encode_ns": 21961400,
+          "decode_ns": 15610900,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 0,
+          "blocks": 10122,
+          "bytes": 26150959,
+          "encode_ns": 84506800,
+          "decode_ns": 64265700,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 1,
+          "blocks": 1305,
+          "bytes": 3330609,
+          "encode_ns": 10540300,
+          "decode_ns": 7681300,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 0,
+          "blocks": 2069,
+          "bytes": 6950702,
+          "encode_ns": 23947300,
+          "decode_ns": 16935400,
+          "verified": true
+        }
+      ],
+      "fse": [
+        {
+          "file": "dickens",
+          "position": 0,
+          "blocks": 2489,
+          "bytes": 5919748,
+          "encode_ns": 20147600,
+          "decode_ns": 15613500,
+          "verified": true
+        },
+        {
+          "file": "mozilla",
+          "position": 1,
+          "blocks": 12505,
+          "bytes": 35699834,
+          "encode_ns": 157087400,
+          "decode_ns": 97166800,
+          "verified": true
+        },
+        {
+          "file": "mr",
+          "position": 0,
+          "blocks": 2435,
+          "bytes": 4717974,
+          "encode_ns": 24524800,
+          "decode_ns": 18204200,
+          "verified": true
+        },
+        {
+          "file": "nci",
+          "position": 1,
+          "blocks": 8192,
+          "bytes": 10544544,
+          "encode_ns": 72404900,
+          "decode_ns": 54247000,
+          "verified": true
+        },
+        {
+          "file": "ooffice",
+          "position": 0,
+          "blocks": 1502,
+          "bytes": 5025593,
+          "encode_ns": 39785700,
+          "decode_ns": 30603700,
+          "verified": true
+        },
+        {
+          "file": "osdb",
+          "position": 1,
+          "blocks": 2463,
+          "bytes": 8911081,
+          "encode_ns": 27162400,
+          "decode_ns": 17964000,
+          "verified": true
+        },
+        {
+          "file": "reymont",
+          "position": 0,
+          "blocks": 1618,
+          "bytes": 4054565,
+          "encode_ns": 12408800,
+          "decode_ns": 10622100,
+          "verified": true
+        },
+        {
+          "file": "samba",
+          "position": 1,
+          "blocks": 5275,
+          "bytes": 14095980,
+          "encode_ns": 47130200,
+          "decode_ns": 33152200,
+          "verified": true
+        },
+        {
+          "file": "sao",
+          "position": 0,
+          "blocks": 1771,
+          "bytes": 7058830,
+          "encode_ns": 23193000,
+          "decode_ns": 16643100,
+          "verified": true
+        },
+        {
+          "file": "webster",
+          "position": 1,
+          "blocks": 10122,
+          "bytes": 26454326,
+          "encode_ns": 80379800,
+          "decode_ns": 64789600,
+          "verified": true
+        },
+        {
+          "file": "xml",
+          "position": 0,
+          "blocks": 1305,
+          "bytes": 3347268,
+          "encode_ns": 11390500,
+          "decode_ns": 8440000,
+          "verified": true
+        },
+        {
+          "file": "x-ray",
+          "position": 1,
+          "blocks": 2069,
+          "bytes": 7106510,
+          "encode_ns": 24141900,
+          "decode_ns": 16551800,
+          "verified": true
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "dhc": {
+      "input": 211938580,
+      "output": 130142453,
+      "output_percent": 61.40573981386494,
+      "encode_MiB_s": {
+        "min": 295.25672167433464,
+        "median": 355.12323941222985,
+        "max": 407.5529435756621
+      },
+      "decode_MiB_s": {
+        "min": 435.50693606108143,
+        "median": 457.9436267327178,
+        "max": 546.8738942927419
+      }
+    },
+    "fse": {
+      "input": 211938580,
+      "output": 132936253,
+      "output_percent": 62.723951910973454,
+      "encode_MiB_s": {
+        "min": 308.302225915324,
+        "median": 349.63866887351816,
+        "max": 395.28293792065244
+      },
+      "decode_MiB_s": {
+        "min": 447.93969713290176,
+        "median": 502.9111173742658,
+        "max": 546.0002166535461
+      }
+    }
+  },
+  "source_commit": "cdf4c2e25fb817a958a50c63f5ce25bd228069a5"
+}
