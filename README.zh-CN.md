@@ -37,7 +37,12 @@ ctest --test-dir build --output-on-failure
 cmake -E compare_files README.md build/restored.md
 ```
 
-最后一条命令逐字节比较两份文件，一致时返回 0。在 PowerShell 中可使用 `.\build\dhc.exe`。使用 GCC 13 及以上版本和支持 BMI2、AVX2 的 x86-64 处理器时，可在配置阶段加上 `-DDHC_ENABLE_X86_OPT=ON`。[构建说明](docs/INSTALL.md)还列出了 CMake 3.16 至 3.19 的用法。
+最后一条命令逐字节比较两份文件，一致时返回 0。在 PowerShell 中可使用 `.\build\dhc.exe`。[构建说明](docs/INSTALL.md)还列出了 CMake 3.16 至 3.19 的用法。
+
+在 x86-64 平台上，可根据编译器选择 CMake 优化选项。
+
+- **GCC 13 及以上版本** · `-DDHC_ENABLE_X86_OPT=ON` 针对本机处理器优化，要求支持 BMI2 和 AVX2。
+- **MSVC x64** · `-DDHC_ENABLE_MSVC_BMI2=ON` 使用 MASM 编入四流汇编解码循环。处理器不支持 BMI2 时自动使用 C 实现。
 
 Windows 下，部分 C 运行库的 `tmpfile()` 需要在当前盘符根目录创建文件。若自检或基准提示临时文件写入失败，可在允许创建临时文件的数据盘上构建并运行。
 

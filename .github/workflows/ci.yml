@@ -55,13 +55,14 @@ jobs:
     strategy:
       matrix:
         block: [12, 17]
+        bmi2: ['OFF', 'ON']
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Build and test with MSVC
         run: |
-          cmake -S . -B build -A x64 -DDHC_DEFAULT_BLOCK_LOG2=${{ matrix.block }}
+          cmake -S . -B build -A x64 -DDHC_DEFAULT_BLOCK_LOG2=${{ matrix.block }} -DDHC_ENABLE_MSVC_BMI2=${{ matrix.bmi2 }}
           cmake --build build --config Release --parallel
           ctest --test-dir build -C Release --output-on-failure --timeout 90
 

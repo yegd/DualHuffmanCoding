@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [API](API.md) · [Examples](EXAMPLES.md)
 
-DHC builds a static library and, by default, a command line tool. The build uses C11, CMake 3.16 or later and a 64-bit little-endian target. The commands below use Ninja. For Windows x64, use a Visual Studio developer shell or a MinGW-w64 UCRT toolchain. The [CI workflow](../.github/workflows/ci.yml) includes GCC and Clang builds on Linux and a MinGW-w64 build on Windows.
+DHC builds a static library and, by default, a command line tool. The build uses C11, CMake 3.16 or later and a 64-bit little-endian target. The commands below use Ninja. For Windows x64, use a Visual Studio developer shell or a MinGW-w64 UCRT toolchain. The [CI workflow](../.github/workflows/ci.yml) tests Linux builds with GCC and Clang and Windows builds with MSVC and MinGW-w64.
 
 ## Build and test
 
@@ -27,6 +27,7 @@ The build helpers `.\scripts\build_main.bat` and `bash scripts/build.sh` honor `
 | `DHC_BUILD_CLI` | ON | Build target `dhc_cli` with output name `dhc` |
 | `DHC_BUILD_TESTS` | ON | Register CTest tests, including format vectors |
 | `DHC_BUILD_EXAMPLES` | OFF | Build `dhc_example` |
+| `DHC_ENABLE_MSVC_BMI2` | OFF | Build the optional four-stream decoder with MSVC x64 and MASM. CPUs without BMI2 use the C loop. |
 | `DHC_ENABLE_X86_OPT` | OFF | Target the local x86-64 CPU with GCC 13+, BMI2 and AVX2. Use AVX2 to pack four streams, build subchannels and pair tree nodes on short pages. Enable AVX-512 table merging when available at compile time. |
 | `DHC_ENABLE_PROFILING` | OFF | Record and print detailed timing for individual codec phases in benchmarks |
 | `DHC_DEFAULT_BLOCK_LOG2` | 17 | Use 12 for independent 4 KiB pages (B = 10) or 17 through 29 for larger blocks (B = 14). Use 26 for 64 MiB. The decoder reads the exponent from each archive. |
@@ -39,6 +40,14 @@ The build helpers `.\scripts\build_main.bat` and `bash scripts/build.sh` honor `
 The `DhcStats.codec_seconds` field remains available with phase profiling disabled. Set `-DDHC_BUILD_CLI=OFF -DDHC_BUILD_TESTS=OFF` for a library-only build. `Threads::Threads` and the platform math library are handled by CMake.
 
 The [decoder limits](API.md#decoder-limits) are private to the library build. Changing them leaves the encoder and the v0 layout unchanged. A restrictive decoder can reject an archive created by the same build.
+
+MSVC x64 uses the optimized C loop by default. To add the BMI2 assembly loop, configure from an x64 Visual Studio developer shell. The library checks CPU support at runtime. The option leaves the encoder and file format unchanged. It does not require a global `/arch:AVX2` flag. Such a flag can make other code in the binary require AVX2.
+
+```sh
+cmake -S . -B build-msvc -G Ninja -DCMAKE_BUILD_TYPE=Release -DDHC_ENABLE_MSVC_BMI2=ON
+cmake --build build-msvc --parallel
+ctest --test-dir build-msvc --output-on-failure
+```
 
 For independent 4 KiB pages, configure a separate build. Each page has its own model. The archive keeps one file header, a packed index of 13-bit block sizes and a file-wide CRC32C. The default writer accepts up to 8,388,608 pages (32 GiB of input).
 

@@ -618,7 +618,24 @@ MEM_STATIC void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
     (p)->op    = op##x;                                \
 } while (0)     /* bd 通过指针原地更新, 无需回写 */
 
+#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__) && !defined(_M_ARM64EC)
+/* MSVC x64 四流循环先读补位数，缩短到下一状态的依赖链。
+ * 零位转移只更新基址和输出，不调用 BIT_readBitsFast。 */
+#define DHC_STEP1_P(x, cells) do {                                      \
+    DHC_TRACE_BEGIN(op##x);                                             \
+    const DhcDecCell *const cell = &(cells)[st##x];                     \
+    const unsigned bits = cell->nbBits;                                 \
+    MEM_write32(op##x, cell->syms);                                     \
+    op##x += cell->outLen;                                              \
+    DHC_TRACE_END(op##x);                                               \
+    st##x = cell->newBase;                                              \
+    if (bits) {                                                         \
+        st##x += (uint32_t)BIT_readBitsFast(pbd##x, bits);              \
+    }                                                                   \
+} while (0)
+#else
 #define DHC_STEP1_P(x, cells) DHC_DEC_STEP(st##x, op##x, pbd##x, cells)
+#endif
 
 /* 双流循环每轮各执行五次表转移，穿插补充位窗口。 */
 MEM_STATIC void run_2s(DecStreamCtx *a, DecStreamCtx *b,
@@ -657,6 +674,8 @@ MEM_STATIC void run_3s(DecStreamCtx *a, DecStreamCtx *b, DecStreamCtx *c,
 #if defined(DHC_ENABLE_X86_OPT)
 #include <stddef.h>
 #include "dhc_decode_x86.h"
+#elif defined(DHC_ENABLE_MSVC_BMI2) && !defined(DHC_COUNT_LOOKUPS)
+#include "dhc_decode_msvc.h"
 #endif
 
 /* 4 流并行主循环: 每流每轮 5 步, 4 条独立依赖链填满乱序窗口 */
@@ -767,6 +786,8 @@ MEM_STATIC int decompress_multi_streams(const DhcAnsBlkHeader *h,
         if (all_ready) {
 #if defined(DHC_ENABLE_X86_OPT)
             dhc_decode_bulk_x86(dc, dec_cells);
+#elif defined(DHC_ENABLE_MSVC_BMI2) && !defined(DHC_COUNT_LOOKUPS)
+            dhc_decode_bulk_msvc(dc, dec_cells);
 #endif
             decode_main_loop_4s(dc, dec_cells);
         }

@@ -38,6 +38,7 @@ SPDX-License-Identifier: MIT
 | `DHC_BUILD_CLI` | `ON` | 构建 `dhc_cli` 目标，输出名 `dhc` |
 | `DHC_BUILD_TESTS` | `ON` | 启用 CTest，关闭 CLI 时仍运行 API 测试 |
 | `DHC_BUILD_EXAMPLES` | `OFF` | 编译可运行示例 `dhc_example` |
+| `DHC_ENABLE_MSVC_BMI2` | `OFF` | 用 MSVC x64 和 MASM 构建四流汇编解码循环。运行时检查 BMI2 支持，不支持时自动使用 C 实现 |
 | `DHC_ENABLE_X86_OPT` | `OFF` | 使用 GCC 13 及以上版本针对本机 x86-64 处理器优化，需要 BMI2 和 AVX2。详见[构建说明](INSTALL.md) |
 | `DHC_ENABLE_PROFILING` | `OFF` | 开启分阶段计时。关闭时仍保留块级耗时统计 |
 | `DHC_DEFAULT_BLOCK_LOG2` | 17 | 编码块长指数，可选 12（4 KiB、B = 10、单文件上限 32 GiB）或 17 至 29（B = 14）。设置 26 得到 64 MiB 块 |
@@ -46,6 +47,8 @@ SPDX-License-Identifier: MIT
 | `DHC_DECODE_MAX_RATIO` | 0 | 原文大小与完整归档大小的最大整数倍率，0 表示关闭 |
 | `DHC_MEMORY_LIMIT_MIB` | 自动计算 | 单次调用中工作区、输入输出和索引的合计预算，单位 MiB |
 | `DHC_PROB_MAX_MIB` | 编码上限 | 命令行合成样本大小上限，单位 MiB。页模式最多 32768，其余配置最多 1048576 |
+
+MSVC x64 默认使用优化后的 C 循环。在 x64 开发者命令提示符中配置 CMake 时，加上 `-DDHC_ENABLE_MSVC_BMI2=ON` 即可编入汇编循环。该选项只影响解码，不改变文件格式，也无需为整个程序指定 `/arch:AVX2`。汇编按批次处理四条流中的完整窗口，余下数据和终态校验仍由 C 代码处理。统计查表次数时使用 C 循环，以便逐次计数。
 
 库目标 `dhc` 始终构建。通过 `add_subdirectory` 引入时，CLI 和测试默认关闭。以下命令可在独立构建目录验证示例并安装到本地目录。
 

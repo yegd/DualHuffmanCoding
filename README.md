@@ -37,7 +37,12 @@ ctest --test-dir build --output-on-failure
 cmake -E compare_files README.md build/restored.md
 ```
 
-The last command exits with status zero when the files match. In PowerShell use `.\build\dhc.exe`. With GCC 13+ on x86-64 with BMI2 and AVX2, add `-DDHC_ENABLE_X86_OPT=ON` at configure time to target the local CPU. See [installation](docs/INSTALL.md) for other generators and CMake 3.16–3.19.
+The last command exits with status zero when the files match. In PowerShell use `.\build\dhc.exe`. See [installation](docs/INSTALL.md) for other generators and CMake 3.16–3.19.
+
+Two optional CMake flags target x86-64 builds.
+
+- **GCC 13+** · `-DDHC_ENABLE_X86_OPT=ON` targets the local CPU and requires BMI2 and AVX2.
+- **MSVC x64** · `-DDHC_ENABLE_MSVC_BMI2=ON` adds a four-stream decoder built with MASM. CPUs without BMI2 use the C loop.
 
 On Windows, some C runtimes create `tmpfile()` files in the root of the current drive. If tests or benchmarks fail to create temporary files, build and run on a drive where that location is writable.
 
