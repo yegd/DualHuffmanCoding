@@ -4,11 +4,23 @@
 SPDX-License-Identifier: MIT
 -->
 
-# DHC · 对偶霍夫曼编码
+# DHC · C11 高性能熵编码库
 
-[English](README.md) · [快速上手](#快速上手) · [算法原理](#算法原理) · [性能实测](#性能实测) · [C 接口](#接入项目) · [MIT](LICENSE)
+[![Build and test](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml/badge.svg)](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-DHC（Dual Huffman Coding）是一个用 C11 编写的无损压缩库。它对每个块独立统计字节频率，用双侧前缀码构建表式非对称数字系统（tANS）。解码时，**一次查表最多能从同一条码流中连续输出四个字节**。
+[English](README.md) · [适用场景](#适用场景) · [快速上手](#快速上手) · [算法原理](#算法原理) · [性能实测](#性能实测) · [C 接口](#接入项目) · [MIT](LICENSE)
+
+DHC（Dual Huffman Coding）是一个面向无损压缩的高性能 **C11 熵编码库**。它用双侧前缀码构建表式**非对称数字系统（tANS/ANS）**，解码时**一次查表最多能从同一条码流中连续输出四个字节**。
+
+DHC 面向块式存储、遥测数据、二进制资源和自定义压缩格式中的熵编码阶段，重点关注解码吞吐与可控的工作区。项目提供 CMake 库目标、命令行压缩工具、通用 C 实现，以及可选的 AVX2/BMI2 加速路径。
+
+## 项目特点
+
+- 通过多符号表项合并提升 tANS 解码吞吐。
+- 对每个数据块独立建立字节频率模型。
+- 使用 C11 编写，支持 CMake 集成，采用 MIT 许可证。
+- 提供高偏斜数据和 Silesia 语料上的 FSE 对比实验。
+- 提供带 CRC32C 和解码资源限制的文件压缩接口。
 
 [**技术报告《对偶霍夫曼编码》**](docs/paper/DHC.zh-CN.md) · [中文 PDF](docs/paper/DHC.zh-CN.pdf) · [English report](docs/paper/DHC.md) · [报告配套实验](docs/paper/README.md)
 
@@ -23,9 +35,21 @@ DHC（Dual Huffman Coding）是一个用 C11 编写的无损压缩库。它对�
 | prob80 · 16 MiB | 5,479.5 MiB/s（**7.47×**） | 2,607.2 MiB/s（**7.11×**） | 0.9081 / 0.9050 比特/字节 |
 | Silesia · 12 个文件 | 1,816.3 MiB/s（**2.13×**） | 935.5 MiB/s（**2.17×**） | 原文的 61.931% / 61.957% |
 
+## 适用场景
+
+DHC 适合存储格式、列式数据、遥测数据块、二进制资源流水线，以及已经处理成字节符号、需要高速解码的自定义压缩格式。当前公开 C API 以文件操作为主，benchmark 和文件格式文档可以帮助你评估集成成本。
+
 ## 快速上手
 
-**Windows x64 推荐配置**与上表 Intel 测试一致。使用支持 AVX2 和 BMI2 的处理器，在 Visual Studio 2022 的 x64 开发人员命令提示符中运行以下命令。需要 CMake 3.20 及以上版本、Ninja 和 MASM。[Linux、ARM64 和通用构建说明](docs/INSTALL.md)
+首次构建可以直接使用平台默认的 C 编译器和 CMake。下面的命令使用通用实现并运行测试。
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+**Windows x64 优化配置**与上表 Intel 测试一致。使用支持 AVX2 和 BMI2 的处理器，在 Visual Studio 2022 的 x64 开发人员命令提示符中运行以下命令。需要 CMake 3.20 及以上版本、Ninja 和 MASM。[Linux、ARM64 和通用构建说明](docs/INSTALL.md)
 
 ```bat
 cmake -S . -B build-msvc -G Ninja -DCMAKE_BUILD_TYPE=Release ^

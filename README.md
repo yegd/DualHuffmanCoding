@@ -4,11 +4,23 @@
 SPDX-License-Identifier: MIT
 -->
 
-# DHC · Dual Huffman Coding
+# DHC · Fast C11 Entropy Coding Library
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Measurements](#measurements) · [C API](#use-the-library) · [MIT](LICENSE)
+[![Build and test](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml/badge.svg)](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-DHC is a C11 lossless compression library. It models byte frequencies in independent blocks and uses paired prefix codes to build a tabled asymmetric numeral system (tANS). A single table lookup can decode **up to four consecutive bytes from one stream**.
+[简体中文](README.zh-CN.md) · [Use cases](#use-cases) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Measurements](#measurements) · [C API](#use-the-library) · [MIT](LICENSE)
+
+DHC (Dual Huffman Coding) is a high-performance **C11 entropy coding library** for lossless compression. It combines paired prefix codes with tabled **Asymmetric Numeral Systems (tANS/ANS)** to decode **up to four consecutive bytes from one stream per table lookup**.
+
+DHC is designed for the entropy-coding stage of block-oriented storage, telemetry, binary assets, and other systems where fast decoding and predictable working memory matter. It provides a CMake library target, a command-line compressor, a portable C implementation, and optional AVX2/BMI2 acceleration.
+
+## Why DHC
+
+- High-throughput tANS decoding with multi-symbol table fusion.
+- Independent byte-frequency modeling for each block.
+- C11 source with CMake integration and an MIT license.
+- Reproducible comparisons with FSE on skewed data and the Silesia corpus.
+- File compression and decompression with CRC32C and decoder resource limits.
 
 [**Technical report**](docs/paper/DHC.md) · [PDF](docs/paper/DHC.pdf) · [中文报告](docs/paper/DHC.zh-CN.md) · [Report experiments](docs/paper/README.md)
 
@@ -23,9 +35,21 @@ With the default **128 KiB** blocks, DHC decoded the full Silesia corpus at more
 | prob80 · 16 MiB | 5,479.5 MiB/s (**7.47×**) | 2,607.2 MiB/s (**7.11×**) | 0.9081 / 0.9050 bits per byte |
 | Silesia · 12 files | 1,816.3 MiB/s (**2.13×**) | 935.5 MiB/s (**2.17×**) | 61.931% / 61.957% of input |
 
+## Use cases
+
+DHC is a practical candidate for storage formats, columnar or telemetry blocks, binary resource pipelines, and custom compression formats that already operate on byte symbols. The current public API is file-oriented, while the benchmark and format documentation expose the codec behavior in detail.
+
 ## Quick start
 
-The **recommended Windows x64 build** matches the Intel measurements above. On a CPU with AVX2 and BMI2, run these commands in the Visual Studio 2022 x64 Native Tools Command Prompt with CMake 3.20+, Ninja and MASM. [Linux, ARM64 and portable builds](docs/INSTALL.md)
+For a first build, use CMake with your platform's default C compiler. This runs the portable implementation and the test suite.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+The **optimized Windows x64 build** matches the Intel measurements above. On a CPU with AVX2 and BMI2, run the following commands in the Visual Studio 2022 x64 Native Tools Command Prompt with CMake 3.20+, Ninja and MASM. [Linux, ARM64 and portable builds](docs/INSTALL.md)
 
 ```bat
 cmake -S . -B build-msvc -G Ninja -DCMAKE_BUILD_TYPE=Release ^
