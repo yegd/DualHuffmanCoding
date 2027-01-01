@@ -40,6 +40,9 @@ static const DhcDTable *build(const DhcFrequency *freq)
     return dt;
 }
 
+/* External entry point required by libFuzzer. */
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);
+
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     if (!fixed) setup();
