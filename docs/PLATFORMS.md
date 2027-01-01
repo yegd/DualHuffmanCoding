@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 > **Earlier measurements · 历史测试**
 >
-> See the [technical report and data](paper/README.md) for the Intel rerun at `cdf4c2e` and the archived Kunpeng 920 comparison. 本页保留原有测量记录，新版 Intel 数据及鲲鹏存档对照见[中文报告](paper/DHC.zh-CN.md)。
+> See the [Intel and Kunpeng measurements used in the README](benchmarks/6b4f9c9/README.md) and the [earlier technical report](paper/README.md). 本页保留历史记录。首页使用的双平台实测见[本轮数据](benchmarks/6b4f9c9/README.md)。
 
 [中文说明](#中文说明) · [Home](../README.md) · [Benchmark method](BENCHMARKS.md)
 

@@ -10,41 +10,46 @@ SPDX-License-Identifier: MIT
 
 DHC（Dual Huffman Coding）是一个用 C11 编写的无损压缩库。它对每个块独立统计字节频率，用双侧前缀码构建表式非对称数字系统（tANS）。解码时，**一次查表最多能从同一条码流中连续输出四个字节**。
 
-[**技术报告《对偶霍夫曼编码》**](docs/paper/DHC.zh-CN.md) · [中文 PDF](docs/paper/DHC.zh-CN.pdf) · [English report](docs/paper/DHC.md) · [复现实验与原始数据](docs/paper/README.md)
+[**技术报告《对偶霍夫曼编码》**](docs/paper/DHC.zh-CN.md) · [中文 PDF](docs/paper/DHC.zh-CN.pdf) · [English report](docs/paper/DHC.md) · [报告配套实验](docs/paper/README.md)
 
 > **Beta 阶段 · 库版本 `0.0.0` · [文件格式 v0](docs/FORMAT.md)**
 >
 > 任何版本更新都可能调整接口和文件格式，**不保证跨版本兼容**。请参阅[归档保留建议](#beta-兼容性)。
 
-默认块长为 **128 KiB**。下表是 Intel Core Ultra 5 225H 上 GCC 优化版与随库 FSE 0.9.0 的对照结果，计时包括建模和建表。
+默认使用 **128 KiB** 独立块。在两台处理器上，DHC 解码完整 Silesia 语料的速度都超过随库 FSE 0.9.0 的两倍。下表给出 DHC 的单线程解码速度，括号内为 DHC 与 FSE 的速度比。[测试方法与原始数据](docs/benchmarks/6b4f9c9/README.md)
 
-| 输入 | DHC 解码 | FSE 解码 | 解码速度比 | 块输出大小（DHC / FSE） |
-| --- | ---: | ---: | ---: | ---: |
-| Proba80 · 16 MiB | 3,913.0 MiB/s | 678.4 MiB/s | **5.77 倍** | 0.9081 / 0.9050 比特/字节 |
-| Silesia · 12 个文件 | 1,270.0 MiB/s | 753.8 MiB/s | **1.68 倍** | 原文的 61.931% / 61.957% |
+| 输入 | Intel Core Ultra 5 225H · MSVC | 鲲鹏 920 · GCC | 块输出大小（DHC / FSE） |
+| --- | ---: | ---: | ---: |
+| prob80 · 16 MiB | 5,479.5 MiB/s（**7.47×**） | 2,607.2 MiB/s（**7.11×**） | 0.9081 / 0.9050 比特/字节 |
+| Silesia · 12 个文件 | 1,816.3 MiB/s（**2.13×**） | 935.5 MiB/s（**2.17×**） | 原文的 61.931% / 61.957% |
 
 ## 快速上手
 
-需要 64 位小端平台、C11 编译器、CMake 3.20 及以上版本和 Ninja。下面的命令构建通用版、运行离线测试，再压缩和还原本页。
+**Windows x64 推荐配置**与上表 Intel 测试一致。使用支持 AVX2 和 BMI2 的处理器，在 Visual Studio 2022 的 x64 开发人员命令提示符中运行以下命令。需要 CMake 3.20 及以上版本、Ninja 和 MASM。[Linux、ARM64 和通用构建说明](docs/INSTALL.md)
 
-```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+```bat
+cmake -S . -B build-msvc -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+  -DDHC_ENABLE_MSVC_BMI2=ON "-DCMAKE_C_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /arch:AVX2"
+cmake --build build-msvc --parallel
+ctest --test-dir build-msvc --output-on-failure
 
-./build/dhc compress README.md build/sample.dhc
-./build/dhc decompress build/sample.dhc build/restored.md
-cmake -E compare_files README.md build/restored.md
+.\build-msvc\dhc.exe compress README.md build-msvc\sample.dhc
+.\build-msvc\dhc.exe decompress build-msvc\sample.dhc build-msvc\restored.md
+cmake -E compare_files README.md build-msvc\restored.md
 ```
 
-最后一条命令逐字节比较两份文件，一致时返回 0。在 PowerShell 中可使用 `.\build\dhc.exe`。[构建说明](docs/INSTALL.md)还列出了 CMake 3.16 至 3.19 的用法。
+最后一条命令逐字节比较还原文件和原文，一致时返回 0。`/arch:AVX2` 对全部 C 代码生效，因此运行该程序需要 AVX2。解码器在运行时检测到 BMI2 后才会启用四流汇编循环。
 
-在 x86-64 平台上，可根据编译器选择 CMake 优化选项。
+```bat
+.\build-msvc\dhc.exe selftest
+.\build-msvc\dhc.exe bench README.md
+.\build-msvc\dhc.exe prob80 16
+.\build-msvc\dhc.exe silesia data\silesia
+```
 
-- **GCC 13 及以上版本** · `-DDHC_ENABLE_X86_OPT=ON` 针对本机处理器优化，要求支持 BMI2 和 AVX2。
-- **MSVC x64** · `-DDHC_ENABLE_MSVC_BMI2=ON` 使用 MASM 编入四流汇编解码循环。处理器不支持 BMI2 时自动使用 C 实现。
+依次执行自检、单文件基准、高偏斜样本测试和完整语料测试。最后一条命令需要先准备 [12 个 Silesia 文件](tests/silesia.sha256)。若 Windows 上的 `tmpfile()` 创建失败，请在允许写入临时文件的盘符上运行。
 
-Windows 下，部分 C 运行库的 `tmpfile()` 需要在当前盘符根目录创建文件。若自检或基准提示临时文件写入失败，可在允许创建临时文件的数据盘上构建并运行。
+### 块长与内存
 
 | 编码设置 | 块长 | ANS 状态数 | 默认编码输入上限 |
 | --- | ---: | ---: | ---: |
@@ -52,16 +57,7 @@ Windows 下，部分 C 运行库的 `tmpfile()` 需要在当前盘符根目录�
 | `-DDHC_DEFAULT_BLOCK_LOG2=12` | 4 KiB | 1,024 | 32 GiB |
 | `-DDHC_DEFAULT_BLOCK_LOG2=26` | 64 MiB | 16,384 | 1 TiB |
 
-块长在构建时选定，解码器直接读取文件头中的参数。单一字节重复块使用 RLE。ANS 编码没有节省空间时，存储原文。编码器对整份原文计算 CRC32C。默认双缓冲编码的工作区约为 701 KiB，另计块索引等开销。解码器可单独设置[输出大小、块数和解压倍率限制](docs/DEVELOPMENT.md#本地资源限制)。详见[内存预算](docs/API.md#memory)和[安全说明](SECURITY.md)。
-
-```sh
-./build/dhc selftest
-./build/dhc bench README.md
-./build/dhc prob80 16
-./build/dhc silesia data/silesia
-```
-
-依次执行自检、文件基准、高偏斜样本测试和完整语料测试。最后一条命令需自行准备 [12 个 Silesia 文件](tests/silesia.sha256)。
+块长在构建时选定，解码器直接读取文件头中的参数。单一字节重复块使用 RLE。ANS 编码没有节省空间时，存储原文。编码器对整份原文计算 CRC32C。默认块长下，双缓冲编码工作区为 699,820 字节（约 683.4 KiB），另计块索引等开销。解码器可单独设置[输出大小、块数和解压倍率限制](docs/DEVELOPMENT.md#本地资源限制)。详见[内存预算](docs/API.md#memory)和[安全说明](SECURITY.md)。
 
 ## 算法原理
 
@@ -83,76 +79,66 @@ Windows 下，部分 C 运行库的 `tmpfile()` 需要在当前盘符根目录�
 
 ## 性能实测
 
-[零阶优化报告](docs/OPTIMIZATION.zh-CN.md)给出了与优化前 DHC、FSE 的 18 轮对照。[prob80](docs/benchmarks/zero-order/prob80.svg) 下，鲲鹏 920 的 128 KiB 编码提高 **9.42%**。[Silesia](docs/benchmarks/zero-order/silesia.svg) 下，默认归档大小保持不变，独立页归档减少 **202,692 字节**。MSVC 独立页编码和解码分别提高 **8.25% 和 5.80%**。满页编码工作区从 73,018 降至 28,250 字节。报告附逐轮数据、码长分解和回退样本。
+本轮测试使用[同一份源码](https://github.com/yegd/DualHuffmanCoding/tree/6b4f9c9d82896a71794b08471c35612c4761eb97)。Intel Core Ultra 5 225H 运行 Windows x64，使用上面的 MSVC 配置。鲲鹏 920 运行 Linux AArch64 虚拟机，使用 GCC 13.3。两种算法固定在同一逻辑核上，交替先后顺序。预热一轮后取 **18 轮中位数**，单位为 **MiB/s**。
 
-### 历史基准
+[内存块对测](docs/benchmarks/6b4f9c9/README.md)包含频率统计、建模、建表和块处理，排除文件 I/O、外层封装和 CRC32C。每次解码后都逐字节核对。以下两组使用默认的 128 KiB 块。
 
-两种算法采用相同的块边界。表中速率为预热一轮后的中位数，单位为 MiB/s，计时排除文件 I/O、外层封装和 CRC32C。Intel 数据来自 [`cdf4c2e`](https://github.com/yegd/DualHuffmanCoding/tree/cdf4c2e25fb817a958a50c63f5ce25bd228069a5)，运行于 Windows x64，固定逻辑 CPU 2，分别使用 GCC 15.2 的 x86 优化路径和 MSVC 19.44 的通用路径。鲲鹏 920 数据来自 [Linux AArch64 的 QEMU 虚拟机存档](docs/PLATFORMS.md)。请在同一行内比较两种算法。
+### prob80 · 高偏斜数据
 
-### Proba80 · 高偏斜数据
+一个字节占生成器概率表的约 80%。16 MiB 样本的经验零阶熵为 0.9044 比特/字节。DHC 的块输出为 **1,904,376 字节**，比 FSE 的 1,897,928 字节多 6,448 字节。两台机器上的 DHC 解码速度均超过 FSE 的 **7 倍**。
 
-最高频字节占生成器概率表的约 80%。16 MiB 样本的经验零阶熵为 0.9044 比特/字节。DHC 块输出共 1,904,376 字节，FSE 为 1,897,928 字节。测量 15 轮，DHC 解码中位数在 **Intel GCC 上达到 3,913 MiB/s**，在**鲲鹏上达到 2,594 MiB/s**。
-
-| 平台与路径 | DHC 编码 | FSE 编码 | DHC 解码 | FSE 解码 | 解码比 |
+| 平台 | DHC 编码 | FSE 编码 | DHC 解码 | FSE 解码 | 解码速度比 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Intel GCC | 706.0 | 593.3 | 3,913.0 | 678.4 | 5.77× |
-| Intel MSVC | 544.4 | 541.4 | 3,390.9 | 640.8 | 5.29× |
-| 鲲鹏 GCC（存档） | 420.4 | 389.6 | 2,594.0 | 366.6 | 7.08× |
+| Intel 225H | 840.6 | 669.1 | 5,479.5 | 733.6 | **7.47×** |
+| 鲲鹏 920 | 456.4 | 388.4 | 2,607.2 | 366.5 | **7.11×** |
 
-![Proba80 解码吞吐量](docs/images/cdf4c2e/prob80-decode-zh.svg)
+![prob80 在两台处理器上的编码与解码速度，左右两栏采用不同量程](docs/images/6b4f9c9/prob80-zh.svg)
 
-<details>
-<summary>展开 Proba80 编码速度图</summary>
+### Silesia · 12 个文件
 
-![Proba80 编码吞吐量](docs/images/cdf4c2e/prob80-encode-zh.svg)
+逐文件比较时，**两台机器上全部 12 个文件的 DHC 编码和解码中位数都高于 FSE**。例如 `nci` 在 Intel 上的解码速度为 2,957.2 MiB/s，FSE 为 741.4 MiB/s。全语料共 211,938,580 字节，DHC 压缩块合计 131,255,321 字节，比 FSE 少 **54,772 字节**。
 
-</details>
-
-### Silesia
-
-在 128 KiB 块下，对三种构建逐一比较，DHC 在 **12 个文件上的解码速度均快于 FSE**。以 `nci` 为例，Intel GCC 下 DHC 为 2,212.6 MiB/s，FSE 为 674.9 MiB/s。全语料的 DHC 压缩块合计少 54,772 字节。每组测量五轮。
-
-| 平台与路径 | DHC 编码 | FSE 编码 | DHC 解码 | FSE 解码 | 解码比 |
+| 平台 | DHC 编码 | FSE 编码 | DHC 解码 | FSE 解码 | 解码速度比 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Intel GCC | 689.7 | 641.0 | 1,270.0 | 753.8 | 1.68× |
-| Intel MSVC | 534.3 | 561.3 | 1,131.4 | 676.1 | 1.67× |
-| 鲲鹏 GCC（存档） | 416.7 | 408.8 | 915.8 | 436.6 | 2.10× |
+| Intel 225H | 793.1 | 696.7 | 1,816.3 | 852.6 | **2.13×** |
+| 鲲鹏 920 | 446.9 | 408.8 | 935.5 | 431.1 | **2.17×** |
 
-![Intel GCC 逐文件解码速度](docs/images/cdf4c2e/silesia-decode-zh.svg)
+![Silesia 两平台逐文件解码速度和全语料结果](docs/images/6b4f9c9/silesia-decode-zh.svg)
 
 <details>
-<summary>Intel GCC 逐文件压缩率和编码速度</summary>
+<summary>展开逐文件编码速度和压缩后占比</summary>
 
-![压缩块占原文比例](docs/images/cdf4c2e/silesia-size-zh.svg)
+![Silesia 两平台逐文件编码速度](docs/images/6b4f9c9/silesia-encode-zh.svg)
 
-![编码速度](docs/images/cdf4c2e/silesia-encode-zh.svg)
+![Silesia 逐文件压缩块占原文比例，两台机器上的输出大小一致](docs/images/6b4f9c9/silesia-size-zh.svg)
 
 </details>
 
-<details>
-<summary>鲲鹏 920 逐文件解码、编码和压缩率（存档）</summary>
+### 块长如何影响速度和大小
 
-![鲲鹏解码速度](docs/images/kunpeng-decode-zh.svg)
+在本次 Silesia 测试中，4 KiB 页更贴合局部字节分布，压缩后最小。代价是需要对 51,746 个独立页分别统计频率。默认 128 KiB 只需处理 1,621 个块。将块长上限调至 64 MiB 后，每个文件各占一个未满的块，解码更快，压缩后也更大。
 
-![鲲鹏编码速度](docs/images/kunpeng-encode-zh.svg)
+| Silesia 块长 | 块输出占原文（DHC / FSE） | Intel 解码（DHC / FSE） | 鲲鹏解码（DHC / FSE） |
+| --- | ---: | ---: | ---: |
+| 4 KiB | 61.310% / 62.724% | 719.0 / 595.1 | 462.7 / 340.4 |
+| **128 KiB** | 61.931% / 61.957% | 1,816.3 / 852.6 | 935.5 / 431.1 |
+| 64 MiB | 64.998% / 64.999% | 2,131.9 / 858.2 | 1,059.1 / 439.2 |
 
-![鲲鹏压缩块占比](docs/images/kunpeng-size-zh.svg)
-
-</details>
+另用 **64 MiB 的 prob80** 填满一个块。Intel 上 DHC 解码为 6,278.4 MiB/s，FSE 为 762.1 MiB/s。鲲鹏上分别为 2,976.7 和 373.8 MiB/s。[查看全部块长的编码、解码和输出字节数](docs/benchmarks/6b4f9c9/README.md#results)
 
 ### 表项合并带来多少收益
 
-在 Intel GCC 配对实验中，两种构建的压缩大小相同。合并使逻辑查表次数从 216,531,227 降至 150,055,209，**减少 30.70%**。解码中位数从 1,080.1 升至 1,310.3 MiB/s，**提高 21.3%**。八轮配对测量均有提升。
+在 Intel 上单独开关多符号表项合并，保持压缩大小相同。Silesia 的逻辑查表次数从 216,531,227 降至 150,055,209，**减少 30.70%**。八轮配对中七轮更快，解码中位数从 1,468.8 升至 1,704.6 MiB/s，**提高 16.06%**。这组对照独立计时。
 
-![Silesia 各文件的块类型和每次查表输出字节数](docs/images/files-zh.svg)
+![Silesia 各文件的压缩后占比和每次查表输出字节数](docs/images/files-zh.svg)
 
-在 1,610 个 ANS 块上，解码器平均每次查表输出 **1.403 字节**。一次输出 2 至 4 字节的表项贡献了 53.86% 的字节。二级表跳转计为零输出查表。
+在 1,610 个 ANS 块上，平均每次查表输出 **1.403 字节**。一次输出 2 至 4 字节的表项贡献了 53.86% 的输出字节。二级表跳转计为零输出查表。
 
-### 4 KiB 页
+### 解码表优化的实际效果
 
-在 4 KiB 下，Intel GCC 版 DHC 和 FSE 的块输出分别占原文 61.406% 和 62.724%，解码中位数分别为 457.9 和 502.9 MiB/s。鲲鹏存档中两者分别为 444.0 和 338.3 MiB/s。每个独立页都需要重新建表。
+最近的[解码表优化](docs/ALGORITHM.md)将默认精度下的解码临时工作区从 87,173 降至 71,813 字节，节省 **15 KiB**。在[与上一版的 24 轮配对测试](docs/benchmarks/6b4f9c9/README.md#revision-comparison)中，128 KiB 的 Silesia 解码在 Intel 和鲲鹏上分别提高 3.13% 和 2.32%。同样条件下 prob80 在 Intel 上基本持平，鲲鹏上下降 2.33%。
 
-[复现实验与图表](docs/paper/README.md) · [完整分析](docs/paper/DHC.zh-CN.md) · [历次 Silesia 实验](docs/BENCHMARKS.md)
+[本轮数据与复现步骤](docs/benchmarks/6b4f9c9/README.md) · [零阶优化报告](docs/OPTIMIZATION.zh-CN.md) · [技术报告及实验](docs/paper/README.md) · [历次 Silesia 测试](docs/BENCHMARKS.md)
 
 ## 接入项目
 

@@ -1,0 +1,4630 @@
+{
+  "author": "叶国栋",
+  "affiliation": "开源软件与实时系统教育部工程研究中心",
+  "license": "MIT",
+  "date": "2027-01-01T08:50:59+08:00",
+  "cpu_index": 11,
+  "tools": {
+    "merged": "9fe4c923029240b38a6d05084688e5e3e06ac79ae9d9f3909b5a85ab54a52681",
+    "single": "4b3e90b4192129ac41a8d88a1d100259bba07a866f5dfd005a45768c0b84981a"
+  },
+  "block_bytes": 131072,
+  "files": {
+    "dickens": {
+      "size": 10192446,
+      "sha256": "b24c37886142e11d0ee687db6ab06f936207aa7f2ea1fd1d9a36763c7a507e6a"
+    },
+    "mozilla": {
+      "size": 51220480,
+      "sha256": "657fc3764b0c75ac9de9623125705831ebbfbe08fed248df73bc2dc66e2a963b"
+    },
+    "mr": {
+      "size": 9970564,
+      "sha256": "68637ed52e3e4860174ed2dc0840ac77d5f1a60abbcb13770d5754e3774d53e6"
+    },
+    "nci": {
+      "size": 33553445,
+      "sha256": "fc63a31770947b8c2062d3b19ca94c00485a232bb91b502021948fee983e1635"
+    },
+    "ooffice": {
+      "size": 6152192,
+      "sha256": "e7ee013880d34dd5208283d0d3d91b07f442e067454276095ded14f322a656eb"
+    },
+    "osdb": {
+      "size": 10085684,
+      "sha256": "60f027179302ca3ad87c58ac90b6be72ec23588aaa7a3b7fe8ecc0f11def3fa3"
+    },
+    "reymont": {
+      "size": 6627202,
+      "sha256": "0eac0114a3dfe6e2ee1f345a0f79d653cb26c3bc9f0ed79238af4933422b7578"
+    },
+    "samba": {
+      "size": 21606400,
+      "sha256": "93ba07bc44d8267789c1d911992f40b089ffa2140b4a160fac11ccae9a40e7b2"
+    },
+    "sao": {
+      "size": 7251944,
+      "sha256": "c2d0ea2cc59d4c21b7fe43a71499342a00cbe530a1d5548770e91ecd6214adcc"
+    },
+    "webster": {
+      "size": 41458703,
+      "sha256": "6a68f69b26daf09f9dd84f7470368553194a0b294fcfa80f1604efb11143a383"
+    },
+    "xml": {
+      "size": 5345280,
+      "sha256": "0e82e54e695c1938e4193448022543845b33020c8be6bf3bf3ead2224903e08c"
+    },
+    "x-ray": {
+      "size": 8474240,
+      "sha256": "7de9fce1405dc44ae5e6813ed21cd5751e761bd4265655a005d39b9685d1c9ad"
+    }
+  },
+  "warmups": 1,
+  "runs": 8,
+  "rounds": [
+    [
+      {
+        "file": "dickens",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12205000,
+              "decode_ns": 4532200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13520800,
+              "decode_ns": 10941400,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 11974200,
+              "decode_ns": 6167300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13376800,
+              "decode_ns": 10870900,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mozilla",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 69369500,
+              "decode_ns": 58322900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 63658300,
+              "decode_ns": 37548700,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 71476800,
+              "decode_ns": 53685200,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 62707900,
+              "decode_ns": 31042600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mr",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 12252100,
+              "decode_ns": 5180600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 15298500,
+              "decode_ns": 12394500,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 12157300,
+              "decode_ns": 7082800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14620900,
+              "decode_ns": 12655500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "nci",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 43780300,
+              "decode_ns": 42372900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 38703500,
+              "decode_ns": 19918400,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 44188500,
+              "decode_ns": 45151700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 39974600,
+              "decode_ns": 10632700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "ooffice",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7558000,
+              "decode_ns": 3944200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8477400,
+              "decode_ns": 6586900,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7727300,
+              "decode_ns": 4165100,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8217600,
+              "decode_ns": 6663400,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "osdb",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13468600,
+              "decode_ns": 10735200,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12067900,
+              "decode_ns": 6767100,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13926800,
+              "decode_ns": 11039400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12335600,
+              "decode_ns": 6711000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "reymont",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 8109700,
+              "decode_ns": 3152200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8663700,
+              "decode_ns": 6894600,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7741100,
+              "decode_ns": 4069400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 9103100,
+              "decode_ns": 7103800,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "samba",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28024600,
+              "decode_ns": 23066100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26046700,
+              "decode_ns": 13649600,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28763700,
+              "decode_ns": 23697600,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26468300,
+              "decode_ns": 11520800,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "sao",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9210100,
+              "decode_ns": 4863100,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9779900,
+              "decode_ns": 7866500,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9147700,
+              "decode_ns": 4912800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9763900,
+              "decode_ns": 7889800,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "webster",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 55402400,
+              "decode_ns": 45283000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 51974900,
+              "decode_ns": 26742100,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 56480700,
+              "decode_ns": 45817100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 49621900,
+              "decode_ns": 20276900,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "xml",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6401800,
+              "decode_ns": 2605200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7143300,
+              "decode_ns": 5698700,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6369700,
+              "decode_ns": 3251400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7104200,
+              "decode_ns": 5725900,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "x-ray",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 11862400,
+              "decode_ns": 9110300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10556200,
+              "decode_ns": 5569300,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 12600600,
+              "decode_ns": 9071600,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10544200,
+              "decode_ns": 5620800,
+              "verified": true
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "file": "dickens",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12060200,
+              "decode_ns": 6202000,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13419000,
+              "decode_ns": 10823800,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12376800,
+              "decode_ns": 4607500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13667500,
+              "decode_ns": 10950700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mozilla",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 72453700,
+              "decode_ns": 57897800,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 65744700,
+              "decode_ns": 40401700,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 69955900,
+              "decode_ns": 61019700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 63860400,
+              "decode_ns": 34573200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mr",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 12368500,
+              "decode_ns": 7094400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14853300,
+              "decode_ns": 12580800,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 12326100,
+              "decode_ns": 5261500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14927900,
+              "decode_ns": 12490700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "nci",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 47582600,
+              "decode_ns": 44149900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 39541400,
+              "decode_ns": 11056200,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 46086300,
+              "decode_ns": 45262400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 39382100,
+              "decode_ns": 20089200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "ooffice",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7821500,
+              "decode_ns": 4193500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8335200,
+              "decode_ns": 6642800,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7718200,
+              "decode_ns": 4028500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8409700,
+              "decode_ns": 7198900,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "osdb",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13640100,
+              "decode_ns": 11089000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12501200,
+              "decode_ns": 6707100,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13510000,
+              "decode_ns": 10893800,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12467200,
+              "decode_ns": 6991200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "reymont",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7897100,
+              "decode_ns": 4113600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8789400,
+              "decode_ns": 7140800,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7872100,
+              "decode_ns": 4302800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8885200,
+              "decode_ns": 7642100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "samba",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28962700,
+              "decode_ns": 23440000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26351000,
+              "decode_ns": 11603100,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28828900,
+              "decode_ns": 23402900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26705300,
+              "decode_ns": 13962700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "sao",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9434000,
+              "decode_ns": 4853900,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9782200,
+              "decode_ns": 7932300,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9317900,
+              "decode_ns": 4874300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9807100,
+              "decode_ns": 7885400,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "webster",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 55934100,
+              "decode_ns": 45570300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 48834300,
+              "decode_ns": 19954000,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 55086900,
+              "decode_ns": 45360100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 50086200,
+              "decode_ns": 25982600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "xml",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6479900,
+              "decode_ns": 3202100,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7094300,
+              "decode_ns": 5755300,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6328600,
+              "decode_ns": 2579500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7183500,
+              "decode_ns": 5722600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "x-ray",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 12221500,
+              "decode_ns": 9141100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10470000,
+              "decode_ns": 5658100,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 11929200,
+              "decode_ns": 9178900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10562100,
+              "decode_ns": 5438200,
+              "verified": true
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "file": "dickens",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13507400,
+              "decode_ns": 10839300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 11888000,
+              "decode_ns": 4396900,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13364000,
+              "decode_ns": 12482100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12270300,
+              "decode_ns": 6230100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mozilla",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 64576400,
+              "decode_ns": 34344400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 70277900,
+              "decode_ns": 58648700,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 64424600,
+              "decode_ns": 31880700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 70246500,
+              "decode_ns": 53927200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mr",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14816300,
+              "decode_ns": 12287300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 11771800,
+              "decode_ns": 5183700,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14627400,
+              "decode_ns": 12090500,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 11960100,
+              "decode_ns": 7078200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "nci",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 38578500,
+              "decode_ns": 20806800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 46494700,
+              "decode_ns": 43995500,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 39226000,
+              "decode_ns": 10777400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 44527500,
+              "decode_ns": 43341300,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "ooffice",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8396200,
+              "decode_ns": 6679900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7669700,
+              "decode_ns": 4003800,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8352300,
+              "decode_ns": 6728200,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7680300,
+              "decode_ns": 4115700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "osdb",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12414500,
+              "decode_ns": 6771200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13378000,
+              "decode_ns": 10937400,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12600400,
+              "decode_ns": 6636800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13496300,
+              "decode_ns": 10944100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "reymont",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8763300,
+              "decode_ns": 6936300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7773900,
+              "decode_ns": 3056600,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8768100,
+              "decode_ns": 7253100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7911400,
+              "decode_ns": 4061000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "samba",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26255700,
+              "decode_ns": 13573300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28757300,
+              "decode_ns": 22871000,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26064700,
+              "decode_ns": 11552900,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 29634400,
+              "decode_ns": 22907800,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "sao",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9872200,
+              "decode_ns": 7822700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9262900,
+              "decode_ns": 4697700,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9661100,
+              "decode_ns": 8247500,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9388000,
+              "decode_ns": 5801500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "webster",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 50290500,
+              "decode_ns": 25772900,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 54685800,
+              "decode_ns": 47041500,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 50123100,
+              "decode_ns": 19660300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 55267500,
+              "decode_ns": 46170600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "xml",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7008400,
+              "decode_ns": 5708400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6352600,
+              "decode_ns": 2482100,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7043100,
+              "decode_ns": 5721700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6352900,
+              "decode_ns": 3294400,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "x-ray",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10452700,
+              "decode_ns": 5584700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 11882200,
+              "decode_ns": 9220400,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10442900,
+              "decode_ns": 5646200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 12174700,
+              "decode_ns": 9066000,
+              "verified": true
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "file": "dickens",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13424300,
+              "decode_ns": 10983700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12042500,
+              "decode_ns": 6200500,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13575100,
+              "decode_ns": 10916600,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12084600,
+              "decode_ns": 4625500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mozilla",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 63818700,
+              "decode_ns": 31858500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 69957900,
+              "decode_ns": 54194900,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 63145500,
+              "decode_ns": 33912700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 69314500,
+              "decode_ns": 54999100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mr",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14751600,
+              "decode_ns": 12335000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 12538800,
+              "decode_ns": 7160300,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14900100,
+              "decode_ns": 12361900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 11896200,
+              "decode_ns": 6525300,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "nci",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 39947800,
+              "decode_ns": 11037700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 46301200,
+              "decode_ns": 57035200,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 41622900,
+              "decode_ns": 22300200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 50479600,
+              "decode_ns": 50907500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "ooffice",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8277700,
+              "decode_ns": 6722700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7710400,
+              "decode_ns": 4225200,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8581900,
+              "decode_ns": 6864300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7815500,
+              "decode_ns": 3985200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "osdb",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12316400,
+              "decode_ns": 6614800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13589000,
+              "decode_ns": 11840500,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12410900,
+              "decode_ns": 6715200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13490400,
+              "decode_ns": 11045600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "reymont",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8759100,
+              "decode_ns": 7116900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7840700,
+              "decode_ns": 4157700,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8890800,
+              "decode_ns": 7056600,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7762500,
+              "decode_ns": 3097000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "samba",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 25938400,
+              "decode_ns": 11548500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28995300,
+              "decode_ns": 23499900,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26014500,
+              "decode_ns": 13548500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28696200,
+              "decode_ns": 22987900,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "sao",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9572400,
+              "decode_ns": 7809900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9259500,
+              "decode_ns": 4781400,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9771800,
+              "decode_ns": 8187600,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9206900,
+              "decode_ns": 4811100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "webster",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 49943300,
+              "decode_ns": 19500700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 57038100,
+              "decode_ns": 54813300,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 48869800,
+              "decode_ns": 25351800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 55343700,
+              "decode_ns": 44388200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "xml",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7103000,
+              "decode_ns": 5717900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6417000,
+              "decode_ns": 3222400,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7127900,
+              "decode_ns": 5678300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6180000,
+              "decode_ns": 2528400,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "x-ray",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10396100,
+              "decode_ns": 5596600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 11854700,
+              "decode_ns": 8957200,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10485500,
+              "decode_ns": 5513500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 11818200,
+              "decode_ns": 9625300,
+              "verified": true
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "file": "dickens",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 11917800,
+              "decode_ns": 4594200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13584000,
+              "decode_ns": 10892600,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 11902700,
+              "decode_ns": 6141600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13393900,
+              "decode_ns": 10885700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mozilla",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 71192700,
+              "decode_ns": 54471900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 63882100,
+              "decode_ns": 34023100,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 71690400,
+              "decode_ns": 54487100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 64107600,
+              "decode_ns": 31955200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mr",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 11964800,
+              "decode_ns": 5194000,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14804600,
+              "decode_ns": 12399000,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 11938800,
+              "decode_ns": 7082200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14665100,
+              "decode_ns": 12397100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "nci",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 43848000,
+              "decode_ns": 43702700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 39430500,
+              "decode_ns": 20134900,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 45337500,
+              "decode_ns": 45362300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 69749100,
+              "decode_ns": 39285800,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "ooffice",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7792800,
+              "decode_ns": 4024300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8453800,
+              "decode_ns": 18691800,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7721900,
+              "decode_ns": 4160500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8307800,
+              "decode_ns": 6690600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "osdb",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13430400,
+              "decode_ns": 11461700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12397200,
+              "decode_ns": 6702500,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13718700,
+              "decode_ns": 11051500,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12457400,
+              "decode_ns": 6619100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "reymont",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7831400,
+              "decode_ns": 3085700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8831500,
+              "decode_ns": 7040300,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 8376600,
+              "decode_ns": 3999800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8755900,
+              "decode_ns": 7589200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "samba",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28586100,
+              "decode_ns": 23797300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26515600,
+              "decode_ns": 13577500,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28795700,
+              "decode_ns": 23071700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 25953600,
+              "decode_ns": 11591500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "sao",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9257700,
+              "decode_ns": 4832600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9819100,
+              "decode_ns": 7793500,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9281300,
+              "decode_ns": 4837800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9627700,
+              "decode_ns": 7879200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "webster",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 55300000,
+              "decode_ns": 45098400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 50462700,
+              "decode_ns": 28183900,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 56177800,
+              "decode_ns": 45875900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 49623500,
+              "decode_ns": 19530700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "xml",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6358000,
+              "decode_ns": 2551400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7152700,
+              "decode_ns": 5689300,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6407500,
+              "decode_ns": 3292900,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7513200,
+              "decode_ns": 6229100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "x-ray",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 12589500,
+              "decode_ns": 9568700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 11386700,
+              "decode_ns": 5639500,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 12216600,
+              "decode_ns": 9894400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10429400,
+              "decode_ns": 5659600,
+              "verified": true
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "file": "dickens",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12238500,
+              "decode_ns": 6209600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13614500,
+              "decode_ns": 12149900,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 11997000,
+              "decode_ns": 4627400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 14931100,
+              "decode_ns": 10945100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mozilla",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 73077700,
+              "decode_ns": 57187000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 63152200,
+              "decode_ns": 40073600,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 70281900,
+              "decode_ns": 55652700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 63722300,
+              "decode_ns": 35109000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mr",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 11981200,
+              "decode_ns": 7090100,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14943800,
+              "decode_ns": 12530300,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 13438100,
+              "decode_ns": 5684600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 15073900,
+              "decode_ns": 13095100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "nci",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 44820200,
+              "decode_ns": 43973600,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 41973300,
+              "decode_ns": 11078300,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 43925600,
+              "decode_ns": 43896700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 38469200,
+              "decode_ns": 19850900,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "ooffice",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7641900,
+              "decode_ns": 4160500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8243800,
+              "decode_ns": 6672000,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7600900,
+              "decode_ns": 4091700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8567000,
+              "decode_ns": 6670000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "osdb",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13291700,
+              "decode_ns": 10794300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12374600,
+              "decode_ns": 6612300,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13315000,
+              "decode_ns": 10897000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12302100,
+              "decode_ns": 6607200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "reymont",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7800000,
+              "decode_ns": 4020300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8701700,
+              "decode_ns": 7064900,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7777900,
+              "decode_ns": 2937000,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8815000,
+              "decode_ns": 7009000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "samba",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28279900,
+              "decode_ns": 23034700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26337500,
+              "decode_ns": 11854500,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28121900,
+              "decode_ns": 23402800,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 25994600,
+              "decode_ns": 13635400,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "sao",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9143700,
+              "decode_ns": 4725700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9158500,
+              "decode_ns": 7642500,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9146900,
+              "decode_ns": 4873100,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9833000,
+              "decode_ns": 7774600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "webster",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 55752900,
+              "decode_ns": 44660000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 49223400,
+              "decode_ns": 19213700,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 54756300,
+              "decode_ns": 46114400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 50046800,
+              "decode_ns": 36361500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "xml",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6376400,
+              "decode_ns": 3259700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7082800,
+              "decode_ns": 5730900,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6377200,
+              "decode_ns": 2600500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7172500,
+              "decode_ns": 5726600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "x-ray",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 13932700,
+              "decode_ns": 9712400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10455600,
+              "decode_ns": 5656900,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 13473500,
+              "decode_ns": 9130900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10537200,
+              "decode_ns": 5469100,
+              "verified": true
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "file": "dickens",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 14087900,
+              "decode_ns": 11012200,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12192700,
+              "decode_ns": 4560800,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13442800,
+              "decode_ns": 11048100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12019600,
+              "decode_ns": 6180100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mozilla",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 64975700,
+              "decode_ns": 34890200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 69080700,
+              "decode_ns": 55191500,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 62941800,
+              "decode_ns": 32309000,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 72651000,
+              "decode_ns": 55091200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mr",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14995000,
+              "decode_ns": 12495000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 11874900,
+              "decode_ns": 5301000,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14719700,
+              "decode_ns": 12415000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 11963000,
+              "decode_ns": 7126700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "nci",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 38559800,
+              "decode_ns": 20030700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 43400000,
+              "decode_ns": 46860600,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 38841200,
+              "decode_ns": 10952300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 44503200,
+              "decode_ns": 43730800,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "ooffice",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8273400,
+              "decode_ns": 6691100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7671100,
+              "decode_ns": 3946400,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8227500,
+              "decode_ns": 6794100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7710300,
+              "decode_ns": 4183000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "osdb",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12443200,
+              "decode_ns": 6592400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13264700,
+              "decode_ns": 10884000,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12339600,
+              "decode_ns": 6582200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13620600,
+              "decode_ns": 10942200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "reymont",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8807600,
+              "decode_ns": 7028400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7849200,
+              "decode_ns": 3037700,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8721400,
+              "decode_ns": 7083500,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7779900,
+              "decode_ns": 4003000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "samba",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 25968300,
+              "decode_ns": 13418600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28582000,
+              "decode_ns": 25395800,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26689300,
+              "decode_ns": 12223600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 37123900,
+              "decode_ns": 25572600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "sao",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9804600,
+              "decode_ns": 7819900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9249100,
+              "decode_ns": 4811600,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9682500,
+              "decode_ns": 7859500,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9354800,
+              "decode_ns": 4802500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "webster",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 50693500,
+              "decode_ns": 27154900,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 55087000,
+              "decode_ns": 47873700,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 49005400,
+              "decode_ns": 19561800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 56679300,
+              "decode_ns": 48432500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "xml",
+        "first": 1,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7309800,
+              "decode_ns": 5702500,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6329400,
+              "decode_ns": 2602900,
+              "verified": true
+            }
+          },
+          "single": {
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7122000,
+              "decode_ns": 5704400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6380000,
+              "decode_ns": 3251400,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "x-ray",
+        "first": 0,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 29081300,
+              "decode_ns": 5818200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 14503700,
+              "decode_ns": 10312400,
+              "verified": true
+            }
+          },
+          "merged": {
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10428300,
+              "decode_ns": 5634300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 12439300,
+              "decode_ns": 10004800,
+              "verified": true
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "file": "dickens",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13505000,
+              "decode_ns": 11138300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12185700,
+              "decode_ns": 6420700,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13747100,
+              "decode_ns": 10932100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12340900,
+              "decode_ns": 4586300,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mozilla",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 66128300,
+              "decode_ns": 33452300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 108111300,
+              "decode_ns": 61777400,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 63959700,
+              "decode_ns": 37896000,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 74097000,
+              "decode_ns": 59101900,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mr",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 16255400,
+              "decode_ns": 13081700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 12030400,
+              "decode_ns": 8303000,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 15205000,
+              "decode_ns": 14754500,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 12843300,
+              "decode_ns": 6247600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "nci",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 39647800,
+              "decode_ns": 11425400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 45457800,
+              "decode_ns": 45233300,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 39139500,
+              "decode_ns": 22160800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 44222500,
+              "decode_ns": 47803100,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "ooffice",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8266400,
+              "decode_ns": 6959400,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7695000,
+              "decode_ns": 4220000,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8409000,
+              "decode_ns": 6652700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7668600,
+              "decode_ns": 3968400,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "osdb",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12316900,
+              "decode_ns": 6595100,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13684000,
+              "decode_ns": 11244000,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12356900,
+              "decode_ns": 6710500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 14539700,
+              "decode_ns": 10896600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "reymont",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8739400,
+              "decode_ns": 7106800,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7821700,
+              "decode_ns": 4045300,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8872500,
+              "decode_ns": 7093900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 8688000,
+              "decode_ns": 3144900,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "samba",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 26171400,
+              "decode_ns": 13659800,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 29550600,
+              "decode_ns": 25654500,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 25877500,
+              "decode_ns": 13478900,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 30091100,
+              "decode_ns": 24695200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "sao",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9739900,
+              "decode_ns": 7968700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9296700,
+              "decode_ns": 4816000,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9769900,
+              "decode_ns": 7814100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9960700,
+              "decode_ns": 4866700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "webster",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 49179900,
+              "decode_ns": 21687000,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 56307800,
+              "decode_ns": 48276600,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 50459800,
+              "decode_ns": 27019400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 55774200,
+              "decode_ns": 47697500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "xml",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7105400,
+              "decode_ns": 5739000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6485400,
+              "decode_ns": 3252500,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7191000,
+              "decode_ns": 5713900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6433000,
+              "decode_ns": 2584200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "x-ray",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10444700,
+              "decode_ns": 5638200,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 12222400,
+              "decode_ns": 9735500,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 11443500,
+              "decode_ns": 5495500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 13260900,
+              "decode_ns": 10823700,
+              "verified": true
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "file": "dickens",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 11975300,
+              "decode_ns": 4554900,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13852000,
+              "decode_ns": 10985600,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 78,
+              "bytes": 5770985,
+              "encode_ns": 12062200,
+              "decode_ns": 6262700,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 78,
+              "bytes": 5771516,
+              "encode_ns": 13600800,
+              "decode_ns": 11776000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mozilla",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 73358300,
+              "decode_ns": 59611200,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 66040300,
+              "decode_ns": 37120700,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 391,
+              "bytes": 36685619,
+              "encode_ns": 73155400,
+              "decode_ns": 60952900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 391,
+              "bytes": 36622300,
+              "encode_ns": 69587900,
+              "decode_ns": 34296800,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "mr",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 12036600,
+              "decode_ns": 5379300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 14972300,
+              "decode_ns": 13545000,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 77,
+              "bytes": 4438530,
+              "encode_ns": 13950700,
+              "decode_ns": 7245500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 77,
+              "bytes": 4442963,
+              "encode_ns": 16026600,
+              "decode_ns": 13103500,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "nci",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 45500200,
+              "decode_ns": 45511300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 40635400,
+              "decode_ns": 21683600,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 256,
+              "bytes": 10199828,
+              "encode_ns": 45131300,
+              "decode_ns": 58571000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 256,
+              "bytes": 10244430,
+              "encode_ns": 39805300,
+              "decode_ns": 12864700,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "ooffice",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7851800,
+              "decode_ns": 4059400,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8390700,
+              "decode_ns": 6712900,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 47,
+              "bytes": 4896669,
+              "encode_ns": 7642700,
+              "decode_ns": 4216300,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 47,
+              "bytes": 4903068,
+              "encode_ns": 8252300,
+              "decode_ns": 6705900,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "osdb",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13526200,
+              "decode_ns": 11107300,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12386900,
+              "decode_ns": 6776700,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 77,
+              "bytes": 8335701,
+              "encode_ns": 13598100,
+              "decode_ns": 11012800,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 77,
+              "bytes": 8334552,
+              "encode_ns": 12363200,
+              "decode_ns": 6645200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "reymont",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 7813900,
+              "decode_ns": 3120500,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 8860600,
+              "decode_ns": 7103000,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 51,
+              "bytes": 3973895,
+              "encode_ns": 8660400,
+              "decode_ns": 4075900,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 51,
+              "bytes": 3974772,
+              "encode_ns": 9182100,
+              "decode_ns": 8643000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "samba",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 28788300,
+              "decode_ns": 24624700,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 27706000,
+              "decode_ns": 13650700,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 165,
+              "bytes": 14426851,
+              "encode_ns": 30632000,
+              "decode_ns": 24206900,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 165,
+              "bytes": 14421919,
+              "encode_ns": 28713600,
+              "decode_ns": 13518600,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "sao",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9318300,
+              "decode_ns": 4938600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9874800,
+              "decode_ns": 7865200,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 56,
+              "bytes": 6757349,
+              "encode_ns": 9396300,
+              "decode_ns": 4883000,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 56,
+              "bytes": 6764644,
+              "encode_ns": 9778400,
+              "decode_ns": 7903400,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "webster",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 58355700,
+              "decode_ns": 51934000,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 53200200,
+              "decode_ns": 28227600,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 317,
+              "bytes": 25719281,
+              "encode_ns": 57494400,
+              "decode_ns": 51212800,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 317,
+              "bytes": 25712096,
+              "encode_ns": 51539400,
+              "decode_ns": 22939000,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "xml",
+        "first": 0,
+        "order": [
+          "merged",
+          "single"
+        ],
+        "samples": {
+          "merged": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6329000,
+              "decode_ns": 2638600,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7129600,
+              "decode_ns": 5686900,
+              "verified": true
+            }
+          },
+          "single": {
+            "dhc": {
+              "blocks": 41,
+              "bytes": 3325788,
+              "encode_ns": 6332100,
+              "decode_ns": 3300000,
+              "verified": true
+            },
+            "fse": {
+              "blocks": 41,
+              "bytes": 3325501,
+              "encode_ns": 7105200,
+              "decode_ns": 6286200,
+              "verified": true
+            }
+          }
+        }
+      },
+      {
+        "file": "x-ray",
+        "first": 1,
+        "order": [
+          "single",
+          "merged"
+        ],
+        "samples": {
+          "single": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 11784300,
+              "decode_ns": 9147100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10673200,
+              "decode_ns": 5543400,
+              "verified": true
+            }
+          },
+          "merged": {
+            "fse": {
+              "blocks": 65,
+              "bytes": 6760349,
+              "encode_ns": 12468500,
+              "decode_ns": 11344100,
+              "verified": true
+            },
+            "dhc": {
+              "blocks": 65,
+              "bytes": 6756808,
+              "encode_ns": 10395900,
+              "decode_ns": 7423600,
+              "verified": true
+            }
+          }
+        }
+      }
+    ]
+  ],
+  "median_MiB_s": {
+    "merged": {
+      "dhc": 1704.5736077549468,
+      "fse": 813.9308930653693
+    },
+    "single": {
+      "dhc": 1468.75125209717,
+      "fse": 822.9153975684378
+    }
+  }
+}

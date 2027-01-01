@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="328" viewBox="0 0 1080 328" role="img" aria-labelledby="title desc">
+<title id="title">prob80 · 编码与解码</title>
+<desc id="desc">DHC and FSE 0.9.0 · 128 KiB · Intel Core Ultra 5 225H and Kunpeng 920.</desc>
+<style>text{font-family:"Segoe UI",Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect width="1080" height="328" rx="18" fill="#f2f7f9"/>
+<text x="28" y="41" font-size="27" font-weight="700" fill="#142f40" text-anchor="start">prob80 · 编码与解码</text>
+<text x="28" y="70" font-size="16" font-weight="500" fill="#496677" text-anchor="start">16 MiB · 128 KiB · 18 轮中位数 · 包含建表</text>
+<rect x="788" y="28" width="22" height="15" rx="3" fill="#087f80"/>
+<text x="818" y="42" font-size="18" font-weight="600" fill="#142f40" text-anchor="start">DHC</text>
+<rect x="902" y="28" width="22" height="15" rx="3" fill="#63768e"/>
+<text x="932" y="42" font-size="18" font-weight="600" fill="#142f40" text-anchor="start">FSE 0.9.0</text>
+<path d="M28 88 H1052" stroke="#c6d8e1"/>
+<text x="224" y="117" font-size="18" font-weight="650" fill="#142f40" text-anchor="start">编码</text>
+<text x="614" y="117" font-size="15" font-weight="500" fill="#496677" text-anchor="end">0–900 MiB/s</text>
+<text x="651" y="117" font-size="18" font-weight="650" fill="#142f40" text-anchor="start">解码</text>
+<text x="1041" y="117" font-size="15" font-weight="500" fill="#496677" text-anchor="end">0–6,000 MiB/s</text>
+<rect x="16" y="132" width="1048" height="84" rx="6" fill="#e7eff3"/>
+<text x="28" y="181" font-size="18" font-weight="600" fill="#142f40" text-anchor="start">Intel 225H · MSVC</text>
+<rect x="224" y="142" width="294.22" height="22" rx="3" fill="#087f80"/>
+<text x="525.2" y="160" font-size="18" font-weight="500" fill="#142f40" text-anchor="start">840.6</text>
+<rect x="224" y="172" width="234.20" height="22" rx="3" fill="#63768e"/>
+<text x="465.2" y="190" font-size="18" font-weight="500" fill="#142f40" text-anchor="start">669.1</text>
+<rect x="651" y="142" width="287.68" height="22" rx="3" fill="#087f80"/>
+<text x="945.7" y="160" font-size="18" font-weight="500" fill="#142f40" text-anchor="start">5,479.5</text>
+<rect x="651" y="172" width="38.51" height="22" rx="3" fill="#63768e"/>
+<text x="696.5" y="190" font-size="18" font-weight="500" fill="#142f40" text-anchor="start">733.6</text>
+<text x="28" y="267" font-size="18" font-weight="600" fill="#142f40" text-anchor="start">鲲鹏 920 · GCC</text>
+<rect x="224" y="228" width="159.74" height="22" rx="3" fill="#087f80"/>
+<text x="390.7" y="246" font-size="18" font-weight="500" fill="#142f40" text-anchor="start">456.4</text>
+<rect x="224" y="258" width="135.95" height="22" rx="3" fill="#63768e"/>
+<text x="366.9" y="276" font-size="18" font-weight="500" fill="#142f40" text-anchor="start">388.4</text>
+<rect x="651" y="228" width="136.88" height="22" rx="3" fill="#087f80"/>
+<text x="794.9" y="246" font-size="18" font-weight="500" fill="#142f40" text-anchor="start">2,607.2</text>
+<rect x="651" y="258" width="19.24" height="22" rx="3" fill="#63768e"/>
+<text x="677.2" y="276" font-size="18" font-weight="500" fill="#142f40" text-anchor="start">366.5</text>
+</svg>

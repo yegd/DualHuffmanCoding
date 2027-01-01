@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="832" viewBox="0 0 1080 832" role="img" aria-labelledby="title desc">
+<title id="title">Silesia · 编码速度</title>
+<desc id="desc">DHC and FSE 0.9.0 · 128 KiB · Intel Core Ultra 5 225H and Kunpeng 920.</desc>
+<style>text{font-family:"Segoe UI",Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}</style>
+<rect width="1080" height="832" rx="18" fill="#f2f7f9"/>
+<text x="28" y="41" font-size="27" font-weight="700" fill="#142f40" text-anchor="start">Silesia · 编码速度</text>
+<text x="28" y="70" font-size="16" font-weight="500" fill="#496677" text-anchor="start">128 KiB · 18 轮中位数 · 包含建表</text>
+<rect x="788" y="28" width="22" height="15" rx="3" fill="#087f80"/>
+<text x="818" y="42" font-size="18" font-weight="600" fill="#142f40" text-anchor="start">DHC</text>
+<rect x="902" y="28" width="22" height="15" rx="3" fill="#63768e"/>
+<text x="932" y="42" font-size="18" font-weight="600" fill="#142f40" text-anchor="start">FSE 0.9.0</text>
+<path d="M28 88 H1052" stroke="#c6d8e1"/>
+<text x="150" y="117" font-size="18" font-weight="650" fill="#142f40" text-anchor="start">Intel 225H · MSVC</text>
+<text x="580" y="117" font-size="15" font-weight="500" fill="#496677" text-anchor="end">0–900 MiB/s</text>
+<text x="618" y="117" font-size="18" font-weight="650" fill="#142f40" text-anchor="start">鲲鹏 920 · GCC</text>
+<text x="1048" y="117" font-size="15" font-weight="500" fill="#496677" text-anchor="end">0–900 MiB/s</text>
+<rect x="16" y="132" width="1048" height="50" rx="6" fill="#e7eff3"/>
+<text x="28" y="164" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">nci</text>
+<rect x="150" y="142" width="323.85" height="14" rx="3" fill="#087f80"/>
+<text x="480.9" y="155" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">821.0</text>
+<rect x="150" y="161" width="279.85" height="14" rx="3" fill="#63768e"/>
+<text x="436.9" y="174" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">709.5</text>
+<rect x="618" y="142" width="177.55" height="14" rx="3" fill="#087f80"/>
+<text x="802.6" y="155" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">450.1</text>
+<rect x="618" y="161" width="161.35" height="14" rx="3" fill="#63768e"/>
+<text x="786.4" y="174" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">409.1</text>
+<text x="28" y="216" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">mr</text>
+<rect x="150" y="194" width="311.52" height="14" rx="3" fill="#087f80"/>
+<text x="468.5" y="207" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">789.8</text>
+<rect x="150" y="213" width="250.89" height="14" rx="3" fill="#63768e"/>
+<text x="407.9" y="226" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">636.1</text>
+<rect x="618" y="194" width="175.09" height="14" rx="3" fill="#087f80"/>
+<text x="800.1" y="207" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">443.9</text>
+<rect x="618" y="213" width="148.64" height="14" rx="3" fill="#63768e"/>
+<text x="773.6" y="226" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">376.8</text>
+<rect x="16" y="236" width="1048" height="50" rx="6" fill="#e7eff3"/>
+<text x="28" y="268" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">dickens</text>
+<rect x="150" y="246" width="321.47" height="14" rx="3" fill="#087f80"/>
+<text x="478.5" y="259" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">815.0</text>
+<rect x="150" y="265" width="281.73" height="14" rx="3" fill="#63768e"/>
+<text x="438.7" y="278" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">714.2</text>
+<rect x="618" y="246" width="180.99" height="14" rx="3" fill="#087f80"/>
+<text x="806.0" y="259" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">458.9</text>
+<rect x="618" y="265" width="165.79" height="14" rx="3" fill="#63768e"/>
+<text x="790.8" y="278" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">420.3</text>
+<text x="28" y="320" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">reymont</text>
+<rect x="150" y="298" width="316.14" height="14" rx="3" fill="#087f80"/>
+<text x="473.1" y="311" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">801.5</text>
+<rect x="150" y="317" width="282.74" height="14" rx="3" fill="#63768e"/>
+<text x="439.7" y="330" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">716.8</text>
+<rect x="618" y="298" width="178.59" height="14" rx="3" fill="#087f80"/>
+<text x="803.6" y="311" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">452.8</text>
+<rect x="618" y="317" width="165.61" height="14" rx="3" fill="#63768e"/>
+<text x="790.6" y="330" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">419.9</text>
+<rect x="16" y="340" width="1048" height="50" rx="6" fill="#e7eff3"/>
+<text x="28" y="372" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">webster</text>
+<rect x="150" y="350" width="319.12" height="14" rx="3" fill="#087f80"/>
+<text x="476.1" y="363" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">809.0</text>
+<rect x="150" y="369" width="280.30" height="14" rx="3" fill="#63768e"/>
+<text x="437.3" y="382" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">710.6</text>
+<rect x="618" y="350" width="180.97" height="14" rx="3" fill="#087f80"/>
+<text x="806.0" y="363" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">458.8</text>
+<rect x="618" y="369" width="165.96" height="14" rx="3" fill="#63768e"/>
+<text x="791.0" y="382" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">420.8</text>
+<text x="28" y="424" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">xml</text>
+<rect x="150" y="402" width="317.11" height="14" rx="3" fill="#087f80"/>
+<text x="474.1" y="415" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">803.9</text>
+<rect x="150" y="421" width="280.91" height="14" rx="3" fill="#63768e"/>
+<text x="437.9" y="434" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">712.2</text>
+<rect x="618" y="402" width="179.65" height="14" rx="3" fill="#087f80"/>
+<text x="804.7" y="415" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">455.5</text>
+<rect x="618" y="421" width="165.67" height="14" rx="3" fill="#63768e"/>
+<text x="790.7" y="434" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">420.0</text>
+<rect x="16" y="444" width="1048" height="50" rx="6" fill="#e7eff3"/>
+<text x="28" y="476" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">samba</text>
+<rect x="150" y="454" width="310.67" height="14" rx="3" fill="#087f80"/>
+<text x="467.7" y="467" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">787.6</text>
+<rect x="150" y="473" width="278.44" height="14" rx="3" fill="#63768e"/>
+<text x="435.4" y="486" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">705.9</text>
+<rect x="618" y="454" width="177.87" height="14" rx="3" fill="#087f80"/>
+<text x="802.9" y="467" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">450.9</text>
+<rect x="618" y="473" width="164.10" height="14" rx="3" fill="#63768e"/>
+<text x="789.1" y="486" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">416.0</text>
+<text x="28" y="528" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">mozilla</text>
+<rect x="150" y="506" width="304.04" height="14" rx="3" fill="#087f80"/>
+<text x="461.0" y="519" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">770.8</text>
+<rect x="150" y="525" width="271.24" height="14" rx="3" fill="#63768e"/>
+<text x="428.2" y="538" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">687.6</text>
+<rect x="618" y="506" width="173.96" height="14" rx="3" fill="#087f80"/>
+<text x="799.0" y="519" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">441.0</text>
+<rect x="618" y="525" width="159.96" height="14" rx="3" fill="#63768e"/>
+<text x="785.0" y="538" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">405.5</text>
+<rect x="16" y="548" width="1048" height="50" rx="6" fill="#e7eff3"/>
+<text x="28" y="580" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">ooffice</text>
+<rect x="150" y="558" width="303.68" height="14" rx="3" fill="#087f80"/>
+<text x="460.7" y="571" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">769.9</text>
+<rect x="150" y="577" width="276.99" height="14" rx="3" fill="#63768e"/>
+<text x="434.0" y="590" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">702.2</text>
+<rect x="618" y="558" width="173.00" height="14" rx="3" fill="#087f80"/>
+<text x="798.0" y="571" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">438.6</text>
+<rect x="618" y="577" width="162.13" height="14" rx="3" fill="#63768e"/>
+<text x="787.1" y="590" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">411.0</text>
+<text x="28" y="632" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">x-ray</text>
+<rect x="150" y="610" width="304.97" height="14" rx="3" fill="#087f80"/>
+<text x="462.0" y="623" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">773.2</text>
+<rect x="150" y="629" width="264.95" height="14" rx="3" fill="#63768e"/>
+<text x="421.9" y="642" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">671.7</text>
+<rect x="618" y="610" width="172.28" height="14" rx="3" fill="#087f80"/>
+<text x="797.3" y="623" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">436.8</text>
+<rect x="618" y="629" width="152.14" height="14" rx="3" fill="#63768e"/>
+<text x="777.1" y="642" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">385.7</text>
+<rect x="16" y="652" width="1048" height="50" rx="6" fill="#e7eff3"/>
+<text x="28" y="684" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">osdb</text>
+<rect x="150" y="662" width="308.22" height="14" rx="3" fill="#087f80"/>
+<text x="465.2" y="675" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">781.4</text>
+<rect x="150" y="681" width="278.79" height="14" rx="3" fill="#63768e"/>
+<text x="435.8" y="694" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">706.8</text>
+<rect x="618" y="662" width="175.20" height="14" rx="3" fill="#087f80"/>
+<text x="800.2" y="675" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">444.2</text>
+<rect x="618" y="681" width="164.11" height="14" rx="3" fill="#63768e"/>
+<text x="789.1" y="694" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">416.1</text>
+<text x="28" y="736" font-size="17" font-weight="600" fill="#142f40" text-anchor="start">sao</text>
+<rect x="150" y="714" width="301.49" height="14" rx="3" fill="#087f80"/>
+<text x="458.5" y="727" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">764.3</text>
+<rect x="150" y="733" width="279.90" height="14" rx="3" fill="#63768e"/>
+<text x="436.9" y="746" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">709.6</text>
+<rect x="618" y="714" width="173.22" height="14" rx="3" fill="#087f80"/>
+<text x="798.2" y="727" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">439.2</text>
+<rect x="618" y="733" width="164.73" height="14" rx="3" fill="#63768e"/>
+<text x="789.7" y="746" font-size="15" font-weight="500" fill="#142f40" text-anchor="start">417.6</text>
+<rect x="16" y="756" width="1048" height="50" rx="6" fill="#d7ebe9"/>
+<text x="28" y="788" font-size="17" font-weight="700" fill="#142f40" text-anchor="start">全语料</text>
+<rect x="150" y="766" width="312.85" height="14" rx="3" fill="#087f80"/>
+<text x="469.8" y="779" font-size="15" font-weight="700" fill="#142f40" text-anchor="start">793.1</text>
+<rect x="150" y="785" width="274.82" height="14" rx="3" fill="#63768e"/>
+<text x="431.8" y="798" font-size="15" font-weight="700" fill="#142f40" text-anchor="start">696.7</text>
+<rect x="618" y="766" width="176.28" height="14" rx="3" fill="#087f80"/>
+<text x="801.3" y="779" font-size="15" font-weight="700" fill="#142f40" text-anchor="start">446.9</text>
+<rect x="618" y="785" width="161.26" height="14" rx="3" fill="#63768e"/>
+<text x="786.3" y="798" font-size="15" font-weight="700" fill="#142f40" text-anchor="start">408.8</text>
+</svg>

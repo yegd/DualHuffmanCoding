@@ -10,41 +10,46 @@ SPDX-License-Identifier: MIT
 
 DHC is a C11 lossless compression library. It models byte frequencies in independent blocks and uses paired prefix codes to build a tabled asymmetric numeral system (tANS). A single table lookup can decode **up to four consecutive bytes from one stream**.
 
-[**Technical report**](docs/paper/DHC.md) · [PDF](docs/paper/DHC.pdf) · [中文报告](docs/paper/DHC.zh-CN.md) · [Experiments and source data](docs/paper/README.md)
+[**Technical report**](docs/paper/DHC.md) · [PDF](docs/paper/DHC.pdf) · [中文报告](docs/paper/DHC.zh-CN.md) · [Report experiments](docs/paper/README.md)
 
 > **Beta · Library `0.0.0` · [Format v0](docs/FORMAT.md)**
 >
 > The API and file format may change in any release. Cross-version compatibility is not guaranteed. [Retaining archives](#beta-compatibility)
 
-With the default **128 KiB** blocks, the optimized GCC build on an Intel Core Ultra 5 225H gave the following results against the bundled FSE 0.9.0. Rates include model and table construction.
+With the default **128 KiB** blocks, DHC decoded the full Silesia corpus at more than twice the throughput of the bundled FSE 0.9.0 on both CPUs. The table shows single-thread DHC decode rates and the DHC/FSE speed ratio in parentheses. [Method and raw results](docs/benchmarks/6b4f9c9/README.md)
 
-| Input | DHC decode | FSE decode | Speedup | DHC / FSE block size |
-| --- | ---: | ---: | ---: | ---: |
-| Proba80 · 16 MiB | 3,913.0 MiB/s | 678.4 MiB/s | **5.77×** | 0.9081 / 0.9050 bits per byte |
-| Silesia · 12 files | 1,270.0 MiB/s | 753.8 MiB/s | **1.68×** | 61.931% / 61.957% of input |
+| Input | Intel Core Ultra 5 225H · MSVC | Kunpeng 920 · GCC | DHC / FSE block output |
+| --- | ---: | ---: | ---: |
+| prob80 · 16 MiB | 5,479.5 MiB/s (**7.47×**) | 2,607.2 MiB/s (**7.11×**) | 0.9081 / 0.9050 bits per byte |
+| Silesia · 12 files | 1,816.3 MiB/s (**2.13×**) | 935.5 MiB/s (**2.17×**) | 61.931% / 61.957% of input |
 
 ## Quick start
 
-Use a 64-bit little-endian target, a C11 compiler, CMake 3.20+ and Ninja. These commands build the portable library, run offline tests and round-trip this page.
+The **recommended Windows x64 build** matches the Intel measurements above. On a CPU with AVX2 and BMI2, run these commands in the Visual Studio 2022 x64 Native Tools Command Prompt with CMake 3.20+, Ninja and MASM. [Linux, ARM64 and portable builds](docs/INSTALL.md)
 
-```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+```bat
+cmake -S . -B build-msvc -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+  -DDHC_ENABLE_MSVC_BMI2=ON "-DCMAKE_C_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /arch:AVX2"
+cmake --build build-msvc --parallel
+ctest --test-dir build-msvc --output-on-failure
 
-./build/dhc compress README.md build/sample.dhc
-./build/dhc decompress build/sample.dhc build/restored.md
-cmake -E compare_files README.md build/restored.md
+.\build-msvc\dhc.exe compress README.md build-msvc\sample.dhc
+.\build-msvc\dhc.exe decompress build-msvc\sample.dhc build-msvc\restored.md
+cmake -E compare_files README.md build-msvc\restored.md
 ```
 
-The last command exits with status zero when the files match. In PowerShell use `.\build\dhc.exe`. See [installation](docs/INSTALL.md) for other generators and CMake 3.16–3.19.
+The last command compares the restored file with the original byte for byte and returns zero on success. `/arch:AVX2` applies to all C code. The four-stream assembly loop checks for BMI2 at runtime. The rest of this build still requires AVX2.
 
-Two optional CMake flags target x86-64 builds.
+```bat
+.\build-msvc\dhc.exe selftest
+.\build-msvc\dhc.exe bench README.md
+.\build-msvc\dhc.exe prob80 16
+.\build-msvc\dhc.exe silesia data\silesia
+```
 
-- **GCC 13+** · `-DDHC_ENABLE_X86_OPT=ON` targets the local CPU and requires BMI2 and AVX2.
-- **MSVC x64** · `-DDHC_ENABLE_MSVC_BMI2=ON` adds a four-stream decoder built with MASM. CPUs without BMI2 use the C loop.
+These commands run the self-test, benchmark one file, generate a skewed sample and test a full corpus. Supply the [12 unpacked Silesia files](tests/silesia.sha256) for the last command. If `tmpfile()` fails on Windows, use a drive where the C runtime can create temporary files.
 
-On Windows, some C runtimes create `tmpfile()` files in the root of the current drive. If tests or benchmarks fail to create temporary files, build and run on a drive where that location is writable.
+### Block size and memory
 
 | Encoder setting | Block size | ANS states | Default writer limit |
 | --- | ---: | ---: | ---: |
@@ -52,16 +57,7 @@ On Windows, some C runtimes create `tmpfile()` files in the root of the current 
 | `-DDHC_DEFAULT_BLOCK_LOG2=12` | 4 KiB | 1,024 | 32 GiB |
 | `-DDHC_DEFAULT_BLOCK_LOG2=26` | 64 MiB | 16,384 | 1 TiB |
 
-Choose a block size at build time. The decoder reads it from the archive. Blocks containing just one distinct byte use RLE. RAW storage handles blocks where ANS saves no space. The writer includes a file-wide CRC32C. The default double-buffered encoder uses about 701 KiB of workspace plus the block index and other overhead. The decoder has independent [output, block count and expansion limits](docs/API.md#decoder-limits). See [memory limits](docs/API.md#memory) and [security](SECURITY.md).
-
-```sh
-./build/dhc selftest
-./build/dhc bench README.md
-./build/dhc prob80 16
-./build/dhc silesia data/silesia
-```
-
-These commands run the self-test, benchmark one file, generate a skewed sample and test the full corpus, respectively. Supply the [12 unpacked Silesia files](tests/silesia.sha256) for the final command.
+Choose a block size at build time. The decoder reads it from the archive. Blocks containing just one distinct byte use RLE. RAW storage handles blocks where ANS saves no space. The writer includes a file-wide CRC32C. At the default block size, the double-buffered encoder requests 699,820 bytes (about 683.4 KiB) plus the block index and other overhead. The decoder has independent [output, block count and expansion limits](docs/API.md#decoder-limits). See [memory limits](docs/API.md#memory) and [security](SECURITY.md).
 
 ## How it works
 
@@ -83,76 +79,66 @@ Starting at index `1280`, all eight possible three-bit inputs produce `AAAB`. On
 
 ## Measurements
 
-The [zero-order optimization report (Chinese)](docs/OPTIMIZATION.zh-CN.md) compares the current encoder with the previous DHC and FSE over 18 paired runs. On [prob80](docs/benchmarks/zero-order/prob80.svg), 128 KiB encoding improved **9.42%** on Kunpeng 920. On [Silesia](docs/benchmarks/zero-order/silesia.svg), default archive sizes stayed identical and 4 KiB archives shrank by **202,692 bytes**. MSVC page encoding and decoding improved **8.25% and 5.80%**. The encoder arena for one full page fell from 73,018 to 28,250 bytes. See [paired measurements and regressions](docs/benchmarks/zero-order/speed.csv).
+Both platforms ran [the same source revision](https://github.com/yegd/DualHuffmanCoding/tree/6b4f9c9d82896a71794b08471c35612c4761eb97). The Intel Core Ultra 5 225H used Windows x64 and the MSVC configuration above. The Kunpeng 920 used GCC 13.3 in a Linux AArch64 guest. Both codecs ran on one fixed logical CPU per system and alternated order. Rates are **median MiB/s over 18 rounds** after one warm-up.
 
-### Historical measurements
+The [in-memory comparison](docs/benchmarks/6b4f9c9/README.md) times histograms, modeling, table construction and block processing. File I/O, outer framing and CRC32C are excluded. Each decoded result was checked byte for byte. The next two tests use the default 128 KiB blocks.
 
-Both codecs use the same block boundaries. Rates are median MiB/s after one warm-up, excluding file I/O, outer framing and CRC32C. The Intel runs used [`cdf4c2e`](https://github.com/yegd/DualHuffmanCoding/tree/cdf4c2e25fb817a958a50c63f5ce25bd228069a5), Windows x64, CPU 2, GCC 15.2 with x86 optimizations or portable MSVC 19.44. The Kunpeng 920 results come from [earlier Linux AArch64 runs](docs/PLATFORMS.md) in a QEMU guest. Compare codecs within each row.
+### prob80 · Skewed byte frequencies
 
-### Proba80 · skewed byte frequencies
+One byte occupies about 80% of the generator's probability table. The 16 MiB sample has an empirical zero-order entropy of 0.9044 bits per byte. DHC produced **1,904,376 block bytes**, 6,448 more than FSE's 1,897,928. DHC decoded at **over 7×** FSE's throughput on both CPUs.
 
-One byte occupies about 80% of the generator's probability table. The 16 MiB sample has an empirical entropy of 0.9044 bits per byte. DHC stored 1,904,376 block bytes and FSE stored 1,897,928. Across 15 measured rounds, median DHC decode throughput reached **3,913 MiB/s on Intel GCC** and **2,594 MiB/s on Kunpeng**.
-
-| Platform and build | DHC encode | FSE encode | DHC decode | FSE decode | Decode ratio |
+| Platform | DHC encode | FSE encode | DHC decode | FSE decode | Decode ratio |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Intel GCC | 706.0 | 593.3 | 3,913.0 | 678.4 | 5.77× |
-| Intel MSVC | 544.4 | 541.4 | 3,390.9 | 640.8 | 5.29× |
-| Kunpeng GCC (archived) | 420.4 | 389.6 | 2,594.0 | 366.6 | 7.08× |
+| Intel 225H | 840.6 | 669.1 | 5,479.5 | 733.6 | **7.47×** |
+| Kunpeng 920 | 456.4 | 388.4 | 2,607.2 | 366.5 | **7.11×** |
 
-![Proba80 decode throughput](docs/images/cdf4c2e/prob80-decode-en.svg)
+![prob80 throughput on both CPUs. The encode and decode panels use different scales.](docs/images/6b4f9c9/prob80-en.svg)
 
-<details>
-<summary>Proba80 encoding chart</summary>
+### Silesia · 12 files
 
-![Proba80 encode throughput](docs/images/cdf4c2e/prob80-encode-en.svg)
+DHC had **higher median encode and decode rates on all 12 files** than FSE on both systems. On Intel, `nci` decoded at 2,957.2 MiB/s with DHC and 741.4 MiB/s with FSE. Across 211,938,580 input bytes, DHC produced 131,255,321 block bytes, **54,772 fewer** than FSE.
 
-</details>
-
-### Silesia
-
-DHC decoded **all 12 files faster** in each of the three builds at 128 KiB. On `nci`, Intel GCC reached 2,212.6 MiB/s versus 674.9 for FSE. Across the corpus, DHC produced 54,772 fewer block bytes. Each row summarizes five measured rounds.
-
-| Platform and build | DHC encode | FSE encode | DHC decode | FSE decode | Decode ratio |
+| Platform | DHC encode | FSE encode | DHC decode | FSE decode | Decode ratio |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Intel GCC | 689.7 | 641.0 | 1,270.0 | 753.8 | 1.68× |
-| Intel MSVC | 534.3 | 561.3 | 1,131.4 | 676.1 | 1.67× |
-| Kunpeng GCC (archived) | 416.7 | 408.8 | 915.8 | 436.6 | 2.10× |
+| Intel 225H | 793.1 | 696.7 | 1,816.3 | 852.6 | **2.13×** |
+| Kunpeng 920 | 446.9 | 408.8 | 935.5 | 431.1 | **2.17×** |
 
-![Intel GCC decode throughput by file](docs/images/cdf4c2e/silesia-decode-en.svg)
+![Silesia decode throughput by file and across the corpus on both CPUs](docs/images/6b4f9c9/silesia-decode-en.svg)
 
 <details>
-<summary>Intel GCC size and encoding charts</summary>
+<summary>Per-file encoding throughput and compressed size</summary>
 
-![Block output as a fraction of input](docs/images/cdf4c2e/silesia-size-en.svg)
+![Encoding throughput on both CPUs](docs/images/6b4f9c9/silesia-encode-en.svg)
 
-![Encode throughput](docs/images/cdf4c2e/silesia-encode-en.svg)
+![Block output as a percentage of input. Both CPUs gave identical sizes.](docs/images/6b4f9c9/silesia-size-en.svg)
 
 </details>
 
-<details>
-<summary>Kunpeng 920 decode, encode and size charts (archived)</summary>
+### How block size affects speed and size
 
-![Kunpeng decode throughput](docs/images/kunpeng-decode-en.svg)
+On Silesia, 4 KiB pages capture local byte distributions and give the smallest output. The encoder counts frequencies independently for 51,746 pages. The default 128 KiB setting needs 1,621 blocks. With a 64 MiB limit, each file fits in one partial block. Decoding gets faster and the output grows.
 
-![Kunpeng encode throughput](docs/images/kunpeng-encode-en.svg)
+| Silesia block | Output / input (DHC / FSE) | Intel decode (DHC / FSE) | Kunpeng decode (DHC / FSE) |
+| --- | ---: | ---: | ---: |
+| 4 KiB | 61.310% / 62.724% | 719.0 / 595.1 | 462.7 / 340.4 |
+| **128 KiB** | 61.931% / 61.957% | 1,816.3 / 852.6 | 935.5 / 431.1 |
+| 64 MiB | 64.998% / 64.999% | 2,131.9 / 858.2 | 1,059.1 / 439.2 |
 
-![Kunpeng block size](docs/images/kunpeng-size-en.svg)
-
-</details>
+A separate **64 MiB prob80** sample filled a whole block. On Intel, DHC decoded at 6,278.4 MiB/s and FSE at 762.1 MiB/s. On Kunpeng the corresponding rates were 2,976.7 and 373.8 MiB/s. [All rates and output sizes](docs/benchmarks/6b4f9c9/README.md#results)
 
 ### What does table fusion contribute?
 
-A paired test on Intel GCC held the encoded sizes constant. Fusion reduced logical lookups by **30.70%**, from 216,531,227 to 150,055,209. Median decoding rose from 1,080.1 to 1,310.3 MiB/s, a **21.3% gain**. The fused build was faster in all eight pairs.
+A separate paired test on Intel toggled multi-symbol table fusion and kept the encoded sizes constant. Fusion reduced logical lookups on Silesia by **30.70%**, from 216,531,227 to 150,055,209. Median decode throughput rose from 1,468.8 to 1,704.6 MiB/s, a **16.06% gain**. The fused version was faster in seven of eight pairs.
 
-![Silesia block types and bytes per lookup](docs/images/files.svg)
+![Silesia block output and bytes per lookup](docs/images/files.svg)
 
-Across 1,610 ANS blocks, the decoder emitted **1.403 bytes per lookup** on average. Entries emitting two to four bytes produced 53.86% of output. Counts include zero-output secondary-table redirects.
+Across 1,610 ANS blocks, the decoder emitted **1.403 bytes per lookup** on average. Entries emitting two to four bytes produced 53.86% of the output. Counts include zero-output secondary-table redirects.
 
-### 4 KiB pages
+### Decode table construction
 
-At 4 KiB the Intel GCC build produced 61.406% of input versus 62.724% for FSE. The respective decode medians were 457.9 and 502.9 MiB/s. The archived Kunpeng medians were 444.0 and 338.3 MiB/s. Table construction recurs on every page.
+The recent [decode table change](docs/ALGORITHM.md) reduced scratch space at the default precision from 87,173 to 71,813 bytes, saving **15 KiB**. In [24 pairs against the previous revision](docs/benchmarks/6b4f9c9/README.md#revision-comparison), 128 KiB Silesia decode throughput improved by 3.13% on Intel and 2.32% on Kunpeng. On prob80, Intel was nearly unchanged and Kunpeng slowed by 2.33%.
 
-[Reproduce the experiments and charts](docs/paper/README.md) · [Detailed analysis](docs/paper/DHC.md) · [Earlier Silesia benchmarks](docs/BENCHMARKS.md)
+[Reproduction and raw results](docs/benchmarks/6b4f9c9/README.md) · [Zero-order optimization study (Chinese)](docs/OPTIMIZATION.zh-CN.md) · [Technical report and experiments](docs/paper/README.md) · [Earlier Silesia measurements](docs/BENCHMARKS.md)
 
 ## Use the library
 
