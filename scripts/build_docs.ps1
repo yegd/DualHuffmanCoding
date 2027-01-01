@@ -9,7 +9,9 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("dhc-docs-" + [guid]::NewGuid().T
 $null = New-Item -ItemType Directory -Path $stage
 try {
     $null = New-Item -ItemType Directory -Path "$stage/include", "$stage/build/docs"
-    Copy-Item -Path "$root/include/*.h" -Destination "$stage/include"
+    Get-ChildItem -LiteralPath "$root/include" -Filter '*.h' -File | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination "$stage/include"
+    }
     Copy-Item -LiteralPath "$root/docs/Doxyfile" -Destination $stage
     Push-Location -LiteralPath $stage
     try {
