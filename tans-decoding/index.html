@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When does multi-symbol tANS decoding pay off? A 12-file DHC benchmark · DHC</title>
+<meta name="description" content="An experiment with Dual Huffman Coding on 12 Silesia files isolates table fusion. Decode throughput rose 84.92% on nci and fell 2.18% on x-ray. See lookup counts, file-level timings and reproduction steps.">
+<link rel="canonical" href="https://yegd.github.io/DualHuffmanCoding/tans-decoding/">
+<link rel="alternate" hreflang="en" href="https://yegd.github.io/DualHuffmanCoding/tans-decoding/">
+<link rel="alternate" hreflang="zh-CN" href="https://yegd.github.io/DualHuffmanCoding/zh/tans-decoding/">
+<link rel="alternate" hreflang="x-default" href="https://yegd.github.io/DualHuffmanCoding/tans-decoding/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="When does multi-symbol tANS decoding pay off? A 12-file DHC benchmark">
+<meta property="og:description" content="An experiment with Dual Huffman Coding on 12 Silesia files isolates table fusion. Decode throughput rose 84.92% on nci and fell 2.18% on x-ray. See lookup counts, file-level timings and reproduction steps.">
+<meta property="og:url" content="https://yegd.github.io/DualHuffmanCoding/tans-decoding/">
+<meta property="og:image" content="https://yegd.github.io/DualHuffmanCoding/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../study.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"When does multi-symbol tANS decoding pay off? A 12-file DHC benchmark","description":"An experiment with Dual Huffman Coding on 12 Silesia files isolates table fusion. Decode throughput rose 84.92% on nci and fell 2.18% on x-ray. See lookup counts, file-level timings and reproduction steps.","inLanguage":"en","datePublished":"2027-01-01","mainEntityOfPage":"https://yegd.github.io/DualHuffmanCoding/tans-decoding/","publisher":{"@type":"Organization","name":"Dual Huffman Coding","url":"https://yegd.github.io/DualHuffmanCoding/"},"citation":["https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-fusion.json","https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-count.json","https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-count-single.json"]}</script>
+</head>
+<body>
+<header class="wrap"><a class="mark" href="../"><svg width="35" height="35" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M0 0h11v11H0zM0 13h11v10H0zM0 25h11v11H0zM13 0h8c8 0 15 7 15 15v6c0 8-7 15-15 15h-8V25h7a5 5 0 0 0 5-5v-4a5 5 0 0 0-5-5h-7z"/><path fill="#f95629" d="M13 13h10v10H13z"/></svg>DHC</a>
+<nav><a href="../#bench">Benchmarks</a><a href="../zh/tans-decoding/" hreflang="zh-CN">中文</a><a href="https://github.com/yegd/DualHuffmanCoding">GitHub ↗</a></nav>
+</header>
+<main><article class="wrap">
+<div class="kicker"><i></i>DHC / Experiment · <time datetime="2027-01-01">2027-01-01</time></div>
+<h1>When does multi-symbol tANS decoding pay off?</h1>
+<p class="intro">One switch in the decoder gave <code>nci</code> 84.92% more throughput. The same switch cost <code>x-ray</code> 2.18%. The compressed sizes stayed identical. What changed?</p>
+<p>Dual Huffman Coding (DHC) is an open-source C11 entropy coder introduced in a December 2026 technical report. It arranges the states of a tabled asymmetric numeral system (tANS) so that one lookup can sometimes stand in for several consecutive steps. We examined the project’s paired benchmark on all 12 Silesia files to see how often fewer lookups translate into higher throughput.</p>
+<h2>What the decoder knows before it reads</h2>
+<p>Start at index 1280 in the <a href="../">interactive example</a>. The first step emits A without touching the bitstream. The next three steps consume one, zero and two bits. No matter which three bits arrive, the four outputs are AAAB. Only the next index changes.</p>
+<p>The builder can merge steps when every possible successor falls in one aligned interval with the same symbol, the same read width and a fixed stride between bases. It stores the outputs together and defers the read. Finding these intervals adds work during table construction. Whether that work pays back depends on how often the stream visits the merged entries.</p>
+<aside>Across Silesia, fusion cut logical lookups by <strong>30.70%</strong>. Median throughput rose from <strong>1,468.8</strong> to <strong>1,704.6 MiB/s</strong>, up <strong>16.06%</strong>. The fused build was faster in seven of eight paired rounds.</aside>
+<h2>Same decoder, 12 different outcomes</h2>
+<figure>
+<div class="study-table"><table><thead><tr><th scope="col">File</th><th scope="col">Fewer<br>lookups</th><th scope="col">Off</th><th scope="col">On</th><th scope="col">Change</th><th scope="col">Wins</th><th class="chart" aria-hidden="true"></th></tr></thead>
+<tbody>
+<tr><th scope="row">nci</th><td>62.39%</td><td>1563.6</td><td>2891.3</td><td>+84.92%</td><td>7/8</td><td class="chart" aria-hidden="true"><span style="width:84.92%"></span></td></tr>
+<tr><th scope="row">webster</th><td>32.16%</td><td>1459.7</td><td>2016.1</td><td>+38.12%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:38.12%"></span></td></tr>
+<tr><th scope="row">dickens</th><td>38.26%</td><td>1566.3</td><td>2117.6</td><td>+35.20%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:35.20%"></span></td></tr>
+<tr><th scope="row">mr</th><td>42.79%</td><td>1337.3</td><td>1780.7</td><td>+33.16%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:33.16%"></span></td></tr>
+<tr><th scope="row">reymont</th><td>34.34%</td><td>1559.3</td><td>2044.5</td><td>+31.11%</td><td>7/8</td><td class="chart" aria-hidden="true"><span style="width:31.11%"></span></td></tr>
+<tr><th scope="row">xml</th><td>31.72%</td><td>1565.6</td><td>1974.4</td><td>+26.11%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:26.11%"></span></td></tr>
+<tr><th scope="row">samba</th><td>26.12%</td><td>1517.9</td><td>1757.0</td><td>+15.76%</td><td>7/8</td><td class="chart" aria-hidden="true"><span style="width:15.76%"></span></td></tr>
+<tr><th scope="row">mozilla</th><td>22.90%</td><td>1406.5</td><td>1486.1</td><td>+5.66%</td><td>6/8</td><td class="chart" aria-hidden="true"><span style="width:5.66%"></span></td></tr>
+<tr><th scope="row">ooffice</th><td>12.50%</td><td>1400.9</td><td>1461.7</td><td>+4.34%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:4.34%"></span></td></tr>
+<tr><th scope="row">osdb</th><td>5.15%</td><td>1432.8</td><td>1453.6</td><td>+1.45%</td><td>7/8</td><td class="chart" aria-hidden="true"><span style="width:1.45%"></span></td></tr>
+<tr class="loss"><th scope="row">sao</th><td>0.88%</td><td>1432.8</td><td>1426.1</td><td>-0.47%</td><td>2/8</td><td class="chart" aria-hidden="true"><span class="neg" style="width:0.47%"></span></td></tr>
+<tr class="loss"><th scope="row">x-ray</th><td>2.60%</td><td>1461.8</td><td>1430.0</td><td>-2.18%</td><td>1/8</td><td class="chart" aria-hidden="true"><span class="neg" style="width:2.18%"></span></td></tr>
+</tbody></table></div>
+<figcaption>Single-thread decode throughput in MiB/s. Each percentage uses the unrounded medians. The lookup counter includes redirects that emit zero bytes and skips raw and run-length blocks.</figcaption>
+</figure>
+<p>For <code>nci</code>, a lookup emitted 2.634 bytes on average. For <code>x-ray</code>, it emitted just 0.992, including redirects. On that file fusion saved only 2.60% of lookups and won one of eight rounds. The added table work is a plausible cost, but these aggregate timings do not isolate it. Small changes such as the 0.47% drop on <code>sao</code> deserve a repeat run.</p>
+<h2>What the FSE comparison measures</h2>
+<p>In a <a href="../#bench">separate 18-round comparison</a> on Intel, DHC decoded Silesia at 2.13× the throughput of FSE 0.9.0. That comparison changes the entire implementation, including the decoding loop. The 16.06% figure comes from changing only the DHC fusion setting. The two ratios cannot be used to attribute the rest of the gain to any single optimization.</p>
+<h2>Check the numbers</h2>
+<p>Build revision <code>6b4f9c9</code> twice. For the single-step build add <code>-DDHC_BENCH_SINGLE_SYMBOL=ON</code>. Run the paired driver on the same 12 files. For each file divide input MiB by decode seconds in each measured round, then divide the two medians to get the speed ratio. For the corpus, sum times across files within each round first.</p>
+<p class="method">Intel Core Ultra 5 225H · MSVC 19.44 · AVX2 and BMI2 · 128 KiB blocks. One warm-up, eight paired rounds, one pinned thread. Timing includes table construction and excludes comparison, file I/O, outer framing and CRC32C. Each result was checked byte for byte. Lookup counts come from separate untimed runs.</p>
+<div class="links"><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/README.md#paired-measurements">Reproduce ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-fusion.json">Paired timings ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-count-single.json">Counts off ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-count.json">Counts on ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.md">Technical report ↗</a></div>
+</article></main>
+<footer class="wrap"><span>Dual Huffman Coding · MIT</span><a href="../">Try the decoder ↗</a><a href="https://github.com/yegd/DualHuffmanCoding">GitHub ↗</a></footer>
+</body>
+</html>

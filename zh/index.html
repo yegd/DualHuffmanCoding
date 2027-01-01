@@ -102,6 +102,7 @@
 <p>对偶霍夫曼编码为表式非对称数字系统（tANS）的每个状态区间分配一对前缀。解码器将全局前缀替换为符号的局部前缀，保留后缀，再按两个前缀的长度差补读比特。</p>
 <p>如果所有可能的下一索引都落在同一个对齐的子信道区间里，下一步输出的符号和补读位数就已确定，后继基址也按固定步长递增。建表时便可合并这些输出，最后一次性补读比特。</p>
 <p>四字节是单次查表的上限。Silesia 的 ANS 块平均每次查表输出 <strong>1.403 字节</strong>。在单独的 Intel 对照实验里，只开启表项合并就使解码吞吐量中位数提高了 16.06%。</p>
+<p><a href="tans-decoding/">无损压缩中的熵编码加速：多符号 tANS 解码何时有效？</a> 对照 12 个文件的查表次数和解码速度，看看其中两个为何反而变慢。</p>
 <div class="links"><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.zh-CN.md">阅读技术报告 ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.zh-CN.pdf">PDF ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/README.md#table-fusion">合并对照实验 ↗</a></div>
 </div></section>
 <section class="wrap line split" id="start">

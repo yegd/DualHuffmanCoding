@@ -102,6 +102,7 @@
 <p>Dual Huffman Coding pairs two prefixes for each interval in a tabled asymmetric numeral system (tANS). The decoder replaces a global prefix with a symbol-specific one, keeps the suffix and reads the difference in prefix lengths.</p>
 <p>If every possible next index falls in the same aligned interval, the output and read width are already known. The successor bases advance at a fixed stride. The builder can pack these outputs together and defer reading the bits.</p>
 <p>Four bytes is the maximum. Across the ANS blocks of Silesia, DHC averaged <strong>1.403 bytes per lookup</strong>. In a separate Intel experiment, enabling fusion alone increased median decode throughput by 16.06%.</p>
+<p><a href="tans-decoding/">When does multi-symbol tANS decoding pay off?</a> Compare lookup counts and decode speeds across 12 files, including two that slowed down.</p>
 <div class="links"><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.md">Read the report ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.pdf">PDF ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/README.md#table-fusion">Fusion test ↗</a></div>
 </div></section>
 <section class="wrap line split" id="start">

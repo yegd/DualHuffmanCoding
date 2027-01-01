@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>无损压缩中的熵编码加速：多符号 tANS 解码何时有效？ · DHC</title>
+<meta name="description" content="用 Silesia 的 12 个文件实测对偶霍夫曼编码（DHC）。单独启用表项合并，nci 的解码吞吐量提高 84.92%，x-ray 反而下降 2.18%。附逐文件查表次数变化、解码速度与复现方法。">
+<link rel="canonical" href="https://yegd.github.io/DualHuffmanCoding/zh/tans-decoding/">
+<link rel="alternate" hreflang="en" href="https://yegd.github.io/DualHuffmanCoding/tans-decoding/">
+<link rel="alternate" hreflang="zh-CN" href="https://yegd.github.io/DualHuffmanCoding/zh/tans-decoding/">
+<link rel="alternate" hreflang="x-default" href="https://yegd.github.io/DualHuffmanCoding/tans-decoding/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="无损压缩中的熵编码加速：多符号 tANS 解码何时有效？">
+<meta property="og:description" content="用 Silesia 的 12 个文件实测对偶霍夫曼编码（DHC）。单独启用表项合并，nci 的解码吞吐量提高 84.92%，x-ray 反而下降 2.18%。附逐文件查表次数变化、解码速度与复现方法。">
+<meta property="og:url" content="https://yegd.github.io/DualHuffmanCoding/zh/tans-decoding/">
+<meta property="og:image" content="https://yegd.github.io/DualHuffmanCoding/share-zh.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../icon.svg">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../study.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"无损压缩中的熵编码加速：多符号 tANS 解码何时有效？","description":"用 Silesia 的 12 个文件实测对偶霍夫曼编码（DHC）。单独启用表项合并，nci 的解码吞吐量提高 84.92%，x-ray 反而下降 2.18%。附逐文件查表次数变化、解码速度与复现方法。","inLanguage":"zh-CN","datePublished":"2027-01-01","mainEntityOfPage":"https://yegd.github.io/DualHuffmanCoding/zh/tans-decoding/","publisher":{"@type":"Organization","name":"Dual Huffman Coding","url":"https://yegd.github.io/DualHuffmanCoding/"},"citation":["https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-fusion.json","https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-count.json","https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-count-single.json"]}</script>
+</head>
+<body>
+<header class="wrap"><a class="mark" href="../"><svg width="35" height="35" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M0 0h11v11H0zM0 13h11v10H0zM0 25h11v11H0zM13 0h8c8 0 15 7 15 15v6c0 8-7 15-15 15h-8V25h7a5 5 0 0 0 5-5v-4a5 5 0 0 0-5-5h-7z"/><path fill="#f95629" d="M13 13h10v10H13z"/></svg>DHC</a>
+<nav><a href="../#bench">基准测试</a><a href="../../tans-decoding/" hreflang="en">English</a><a href="https://github.com/yegd/DualHuffmanCoding">GitHub ↗</a></nav>
+</header>
+<main><article class="wrap">
+<div class="kicker"><i></i>DHC / 实验笔记 · <time datetime="2027-01-01">2027-01-01</time></div>
+<h1>无损压缩中的熵编码加速<br>多符号 tANS 解码何时有效？</h1>
+<p class="intro">只改解码器的一个开关，<code>nci</code> 的吞吐量提高了 84.92%，<code>x-ray</code> 却下降了 2.18%。两个文件各自的压缩体积都没变。差别从哪来？</p>
+<p>对偶霍夫曼编码（Dual Huffman Coding，DHC）是 2026 年 12 月公开的一种无损压缩熵编码方法，提供开源 C11 实现。它重新组织表式非对称数字系统（tANS）的状态，让一次查表有机会完成连续几步解码。这里用项目公开的 Silesia 配对实验，逐个文件检查少查几次表能换来多少速度。</p>
+<h2>还没读到下一位，为什么就知道输出？</h2>
+<p>在<a href="../">交互示例</a>中，从索引 1280 出发，第一步直接输出 A，无需读入新比特。接下来三步分别读入一位、零位和两位。三位输入有八种组合，无论选哪种，四步都输出 AAAB。变化的只有下一索引。</p>
+<p>如果所有可能的后继索引都落在同一个对齐的子信道区间，输出符号和补读位数就相同，后继基址也按固定步长变化。建表时可以把几个输出放进同一项，最后一起补读比特。寻找这些区间要花时间，能否赚回这部分时间，还要看码流实际访问了多少合并后的表项。</p>
+<aside>在 Silesia 全集上，合并表项使逻辑查表次数减少了 <strong>30.70%</strong>。解码吞吐量中位数从 <strong>1,468.8</strong> 提升到 <strong>1,704.6 MiB/s</strong>，增幅为 <strong>16.06%</strong>。八轮配对测试中有七轮更快。</aside>
+<h2>同一个解码器，12 个文件的表现</h2>
+<figure>
+<div class="study-table"><table><thead><tr><th scope="col">文件</th><th scope="col">查表<br>减少</th><th scope="col">关闭合并</th><th scope="col">开启合并</th><th scope="col">吞吐变化</th><th scope="col">更快轮数</th><th class="chart" aria-hidden="true"></th></tr></thead>
+<tbody>
+<tr><th scope="row">nci</th><td>62.39%</td><td>1563.6</td><td>2891.3</td><td>+84.92%</td><td>7/8</td><td class="chart" aria-hidden="true"><span style="width:84.92%"></span></td></tr>
+<tr><th scope="row">webster</th><td>32.16%</td><td>1459.7</td><td>2016.1</td><td>+38.12%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:38.12%"></span></td></tr>
+<tr><th scope="row">dickens</th><td>38.26%</td><td>1566.3</td><td>2117.6</td><td>+35.20%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:35.20%"></span></td></tr>
+<tr><th scope="row">mr</th><td>42.79%</td><td>1337.3</td><td>1780.7</td><td>+33.16%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:33.16%"></span></td></tr>
+<tr><th scope="row">reymont</th><td>34.34%</td><td>1559.3</td><td>2044.5</td><td>+31.11%</td><td>7/8</td><td class="chart" aria-hidden="true"><span style="width:31.11%"></span></td></tr>
+<tr><th scope="row">xml</th><td>31.72%</td><td>1565.6</td><td>1974.4</td><td>+26.11%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:26.11%"></span></td></tr>
+<tr><th scope="row">samba</th><td>26.12%</td><td>1517.9</td><td>1757.0</td><td>+15.76%</td><td>7/8</td><td class="chart" aria-hidden="true"><span style="width:15.76%"></span></td></tr>
+<tr><th scope="row">mozilla</th><td>22.90%</td><td>1406.5</td><td>1486.1</td><td>+5.66%</td><td>6/8</td><td class="chart" aria-hidden="true"><span style="width:5.66%"></span></td></tr>
+<tr><th scope="row">ooffice</th><td>12.50%</td><td>1400.9</td><td>1461.7</td><td>+4.34%</td><td>8/8</td><td class="chart" aria-hidden="true"><span style="width:4.34%"></span></td></tr>
+<tr><th scope="row">osdb</th><td>5.15%</td><td>1432.8</td><td>1453.6</td><td>+1.45%</td><td>7/8</td><td class="chart" aria-hidden="true"><span style="width:1.45%"></span></td></tr>
+<tr class="loss"><th scope="row">sao</th><td>0.88%</td><td>1432.8</td><td>1426.1</td><td>-0.47%</td><td>2/8</td><td class="chart" aria-hidden="true"><span class="neg" style="width:0.47%"></span></td></tr>
+<tr class="loss"><th scope="row">x-ray</th><td>2.60%</td><td>1461.8</td><td>1430.0</td><td>-2.18%</td><td>1/8</td><td class="chart" aria-hidden="true"><span class="neg" style="width:2.18%"></span></td></tr>
+</tbody></table></div>
+<figcaption>关闭与开启合并两列均为单线程解码吞吐量，单位 MiB/s。增幅按未舍入的中位数计算。逻辑查表计数包含零输出跳转，跳过原样存储块和游程编码块。</figcaption>
+</figure>
+<p><code>nci</code> 平均每次查表输出 2.634 字节。<code>x-ray</code> 计入零输出跳转后只有 0.992 字节，合并仅省下 2.60% 的查表次数，八轮里只快了一轮。额外建表成本可能抵消了收益，但这组总耗时无法单独量出它的贡献。像 <code>sao</code> 的 0.47% 降幅这样的小差异，还需要复测。</p>
+<h2>与 FSE 相比，哪部分加速来自合并？</h2>
+<p>在 Intel 上<a href="../#bench">另一组 18 轮对照</a>中，DHC 解码 Silesia 的吞吐量是 FSE 0.9.0 的 2.13 倍。这组测试比较两个完整实现，连解码循环也不同。上面的 16.06% 才是单独切换 DHC 表项合并得到的结果。两组数据无法推算其余加速分别来自哪些优化。</p>
+<h2>复核数据</h2>
+<p>用 <code>6b4f9c9</code> 版本构建两次，其中一份加上 <code>-DDHC_BENCH_SINGLE_SYMBOL=ON</code> 关闭合并。对相同的 12 个文件运行配对脚本。每个文件先按轮用输入 MiB 除以解码秒数，再取两种构建各自的中位数并相除。计算全集时，先把每轮所有文件的耗时相加。</p>
+<p class="method">Intel Core Ultra 5 225H · MSVC 19.44 · AVX2 和 BMI2 · 128 KiB 块。单线程绑核，预热一次，测量八轮。计时包含建表，排除字节比对、文件读写、外层封装和 CRC32C。每次都校验还原字节。查表次数来自独立的非计时测试。</p>
+<div class="links"><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/README.md#paired-measurements">复现步骤 ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-fusion.json">配对计时 ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-count-single.json">合并前计数 ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-count.json">合并后计数 ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.zh-CN.md">技术报告 ↗</a></div>
+</article></main>
+<footer class="wrap"><span>Dual Huffman Coding · MIT</span><a href="../">交互演示 ↗</a><a href="https://github.com/yegd/DualHuffmanCoding">GitHub ↗</a></footer>
+</body>
+</html>
