@@ -38,18 +38,24 @@ static inline size_t stream_capacity(size_t max_len, unsigned B)
     return (bound + DHC_BUFFER_ALIGNMENT - 1) & ~(size_t)(DHC_BUFFER_ALIGNMENT - 1);
 }
 
+/* 两路预留满足 2 * stride <= 15*n/16 + 160。原长至少 4096 时，
+ * 按完整块推荐容量分配的输出可以借用前两路。对较短输入也保留
+ * 四路空间上界，确保最大块长的查询结果能覆盖全部更短的块。 */
+static size_t stream_scratch(unsigned bits, size_t max_src_size)
+{
+    size_t len = (max_src_size + 3) / 4;
+    size_t small = 4 * stream_capacity(len < 1024 ? len : 1024, bits);
+    size_t large = 2 * stream_capacity(len, bits);
+    return DHC_ALIGNED_BYTES(small > large ? small : large, DHC_BUFFER_ALIGNMENT);
+}
+
 size_t dhc_encode_scratch(int B, uint32_t src_size)
 {
     if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
     size_t live = DHC_ALIGNED_BYTES(sizeof(DhcEncCtx), alignof(DhcEncCtx)) +
                   DHC_ALIGNED_BYTES(sizeof(uint16_t) << B, alignof(uint16_t));
     size_t tree = DHC_ALIGNED_BYTES(sizeof(Sub) * dhc_sub_limit(B), alignof(Sub)) + dhc_tree_scratch(B);
-    size_t len = ((size_t)src_size + 3) / 4;
-    size_t stride = stream_capacity(len, (unsigned)B);
-    /* 文件层为有效载荷至少保留 src_size 字节。足以暂存前两路时，
-     * 只有后两路占用临时空间。小块还可复用更大的构树空间。 */
-    size_t streams = DHC_ALIGNED_BYTES((2 * stride <= src_size ? 2 : 4) * stride,
-                                     DHC_BUFFER_ALIGNMENT);
+    size_t streams = stream_scratch((unsigned)B, src_size);
     return live + (tree > streams ? tree : streams);
 }
 
@@ -177,6 +183,38 @@ MEM_STATIC void dhc_store_stream(uint8_t *dst, const char *src, size_t size,
         memcpy(dst, src, size);
 }
 
+/* 输出只够容纳最终结果，且临时区放不下四路时，每次复用一段。
+ * 仍按原有顺序逆向编码各段，省略的前导零和结束标记保持不变。 */
+static int encode_serial(DhcWorkspace scratch, size_t stride, const DhcEncCtx *enc,
+                         const uint8_t *src, const int starts[5], int B,
+                         uint8_t *dst, int capacity, uint32_t sizes[4])
+{
+    uint8_t *tmp = dhc_workspace_split(scratch, stride, DHC_BUFFER_ALIGNMENT, NULL);
+    if (!tmp) return -1;
+    const DhcSymbolTransform *tt = enc->symbolTT_fse;
+    const uint16_t *stab = enc->stateTable_fse;
+    int total = 0;
+    for (int s = 0; s < 4; ++s) {
+        sizes[s] = 0;
+        if (starts[s] == starts[s + 1]) continue;
+        BIT_CStream_t bc0;
+        if (BIT_initCStream(&bc0, tmp, stride) != 0) return -1;
+        uint32_t st0 = 1u << B;
+        int skip0 = 1;
+        for (int i = starts[s + 1]; i > starts[s]; --i) {
+            DHC_ENC_SYMBOL(0, src[i - 1]);
+            DHC_SKIP_OR_FLUSH(0);
+        }
+        BIT_addBits(&bc0, st0, B);
+        size_t written = BIT_closeCStream(&bc0);
+        if (!written || written > (size_t)(capacity - total)) return -1;
+        memcpy(dst + total, tmp, written);
+        sizes[s] = (uint32_t)written;
+        total += (int)written;
+    }
+    return total;
+}
+
 /* ===================================================================
  * 4 流并行编码
  * =================================================================== */
@@ -217,6 +255,9 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
     const int direct = 2 * per_stream_cap <= (size_t)payload_cap;
     uint8_t *tmp_buf = dhc_workspace_split(scratch, per_stream_cap * (direct ? 2 : 4),
                                            DHC_BUFFER_ALIGNMENT, NULL);
+    if (!tmp_buf && !direct)
+        return encode_serial(scratch, per_stream_cap, ectx, src, seg_starts, B,
+                             payload, payload_cap, stream_sizes);
     if (!tmp_buf) return -1;
     uint8_t *first = direct ? payload : tmp_buf;
     uint8_t *last = direct ? tmp_buf : tmp_buf + 2 * per_stream_cap;
@@ -376,18 +417,11 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
     return total_written;
 }
 
-/* 对按 compress_bound 提供的输出，若两路缓冲放不进输出，
- * 四路都使用临时区。B <= 15 时，
- * 2 * stride <= 15*n/16 + 160，对 n >= 4096 恒能直接写两路。
- * 分别对两段求上界，确保查询 max_src_size 也覆盖所有更短输入。 */
 size_t dhc_ctable_scratch_size(unsigned bits, size_t max_src_size)
 {
     if (bits < DHC_B_MIN || bits > DHC_B_MAX || max_src_size > DHC_BLOCK_MAX_SIZE)
         return 0;
-    size_t len = (max_src_size + 3) / 4;
-    size_t small = 4 * stream_capacity(len < 1024 ? len : 1024, bits);
-    size_t large = 2 * stream_capacity(len, bits);
-    return DHC_ALIGNED_BYTES(small > large ? small : large, DHC_BUFFER_ALIGNMENT);
+    return stream_scratch(bits, max_src_size);
 }
 
 int dhc_prepare_encoder(DhcCtx *ctx, DhcWorkspace scratch,

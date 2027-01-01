@@ -83,9 +83,38 @@ static void exercise(unsigned b, unsigned alphabet)
     CHECK(!dhc_ctable_init(cm, c, &ctx, &freq));
     CHECK(!dhc_dtable_init(dm, d, &ctx, &freq));
     ++ctx.scratch_size;
-    const DhcCTable *ct = dhc_ctable_init(cm, c, &ctx, &freq);
-    const DhcDTable *dt = dhc_dtable_init(dm, d, &ctx, &parsed);
+    const DhcCTable *ct = NULL;
+    const DhcDTable *dt = NULL;
+    CHECK(dhc_ctable_build(NULL, cm, c, &ctx, &freq) == DHC_INVALID_ARGUMENT);
+    CHECK(dhc_dtable_build(&dt, dm, d, &ctx, NULL) == DHC_INVALID_ARGUMENT);
+    CHECK(dhc_ctable_build(&ct, cm, c - 1, &ctx, &freq) == DHC_RESOURCE_ERROR);
+    CHECK(dhc_dtable_build(&dt, dm, d - 1, &ctx, &freq) == DHC_RESOURCE_ERROR);
+    DhcFrequency invalid = freq;
+    invalid.levels[0] = UINT16_MAX;
+    CHECK(dhc_ctable_build(&ct, cm, c, &ctx, &invalid) == DHC_INVALID_FORMAT);
+    CHECK(dhc_dtable_build(&dt, dm, d, &ctx, &invalid) == DHC_INVALID_FORMAT);
+    CHECK(!ct && !dt);
+    CHECK(dhc_ctable_build(&ct, cm, c, &ctx, &freq) == DHC_OK);
+    CHECK(dhc_dtable_build(&dt, dm, d, &ctx, &parsed) == DHC_OK);
     CHECK(ct && dt);
+
+    if (!flat) {
+        size_t offset = 1 + (k >= 255 ? 3u : 1u) + k;
+        CHECK(offset < len);
+        size_t p = dhc_payload_compress(ct, packed, CAP, input, N, work, e);
+        CHECK(p == len - offset && !memcmp(packed, ref + offset, p));
+        CHECK(dhc_payload_decompress(dt, output, N, packed, p) == N);
+        CHECK(!memcmp(output, input, N));
+    }
+    STATUS(dhc_payload_compress(ct, packed, CAP, input, N, work, e - 1), DHC_RESOURCE_ERROR);
+    STATUS(dhc_payload_compress(ct, packed, CAP, NULL, 0, work, e), DHC_INVALID_ARGUMENT);
+    STATUS(dhc_payload_compress(ct, packed, CAP, input, SIZE_MAX, work, e), DHC_SIZE_LIMIT);
+    STATUS(dhc_payload_decompress(dt, output, SIZE_MAX, packed, 1), DHC_SIZE_LIMIT);
+    STATUS(dhc_payload_decompress(dt, output, N, packed, SIZE_MAX), DHC_INVALID_FORMAT);
+    STATUS(dhc_block_decompress_dtable(dt, output, N, packed, SIZE_MAX), DHC_INVALID_FORMAT);
+    STATUS(dhc_payload_decompress(dt, output, N, NULL, 0), DHC_INVALID_FORMAT);
+    STATUS(dhc_payload_decompress(dt, output, N, output, 1), DHC_INVALID_ARGUMENT);
+    STATUS(dhc_payload_decompress(dt, output, 0, packed, 1), DHC_INVALID_ARGUMENT);
 
     /* Deliberately invalidate every input to both builders. */
     memset(&freq, 0xff, sizeof(freq));
@@ -111,6 +140,7 @@ static void exercise(unsigned b, unsigned alphabet)
     }
     if (alphabet < 256) {
         input[N - 1] = 255;
+        STATUS(dhc_payload_compress(ct, packed, CAP, input, N, work, e), DHC_MODEL_MISMATCH);
         STATUS(dhc_block_compress_ctable(ct, packed, CAP, input, N, work, e), DHC_MODEL_MISMATCH);
     }
 
@@ -120,6 +150,16 @@ static void exercise(unsigned b, unsigned alphabet)
         for (size_t i = 0; i < n; ++i) input[i] = (uint8_t)(i % 3 ? 1 : 0);
         size_t z = dhc_ctable_scratch_size(b, n);
         CHECK(z <= e);
+        if (n) {
+            size_t bound = dhc_payload_compress_bound(b, n);
+            uint8_t *payload = buffer(bound);
+            size_t p = dhc_payload_compress(ct, payload, bound, input, n, work, z);
+            CHECK(p && p <= bound);
+            STATUS(dhc_payload_compress(ct, payload, p - 1, input, n, work, z), DHC_OUTPUT_TOO_SMALL);
+            CHECK(dhc_payload_compress(ct, payload, p, input, n, work, z) == p);
+            CHECK(dhc_payload_decompress(dt, output, n, payload, p) == n && !memcmp(input, output, n));
+            release(payload, bound);
+        }
         size_t size = dhc_block_compress_ctable(ct, packed, dhc_block_compress_bound(n),
                                                 n ? input : NULL, n, work, z);
         CHECK(size && size <= dhc_block_compress_bound(n));
@@ -154,7 +194,15 @@ static void edges(void)
     const DhcBlockTables *tables = dhc_block_tables_init(tmp, t, 15);
     DhcBlockContext ctx = {tables, scratch, a};
     CHECK(tables && !dhc_model_scratch_size(3) && !dhc_ctable_size(16) && !dhc_dtable_size(0));
+    CHECK(!dhc_payload_compress_bound(10, 0) && !dhc_payload_compress_bound(3, N));
+    CHECK(!dhc_payload_compress_bound(16, N) && !dhc_payload_compress_bound(15, SIZE_MAX));
+    CHECK(dhc_payload_compress_bound(15, DHC_BLOCK_MAX_SIZE) > DHC_BLOCK_MAX_SIZE);
     CHECK(!dhc_ctable_scratch_size(10, SIZE_MAX) && !dhc_ctable_scratch_size(16, 1));
+    /* One nonzero level of 16 states. The sum alone would suggest B=4. */
+    const uint8_t single[] = {0xcc, 3, 0, 0x01, 0x60, 0x02};
+    CHECK(dhc_frequency_read(&f, tables, single + 2, 3) == DHC_INVALID_FORMAT);
+    CHECK(dhc_block_read_frequency(&f, tables, single, sizeof(single)) == DHC_INVALID_FORMAT);
+    STATUS(dhc_block_decompress_using(&ctx, output, N, single, sizeof(single)), DHC_INVALID_FORMAT);
     CHECK(dhc_histogram_count(NULL, input, N) == DHC_INVALID_ARGUMENT);
     CHECK(dhc_histogram_count(counts, NULL, 1) == DHC_INVALID_ARGUMENT);
     CHECK(dhc_histogram_count(counts, input, SIZE_MAX) == DHC_SIZE_LIMIT);

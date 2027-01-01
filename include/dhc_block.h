@@ -28,7 +28,8 @@ extern "C" {
 #define DHC_BLOCK_MIN_BITS 4
 #define DHC_BLOCK_MAX_BITS 15
 
-/** A sufficient output buffer, including space for trial encoding. */
+/** Recommended capacity including trial space. With less space the same
+ * bytes are returned if they fit, otherwise DHC_OUTPUT_TOO_SMALL. */
 size_t dhc_block_compress_bound(size_t src_size);
 
 /** DHC_OK for a length, including zero, or a status for dhc_error_string(). */
@@ -57,6 +58,17 @@ typedef struct {
     size_t scratch_size;
 } DhcBlockContext;
 
+/** One allocation for serial encoding and decoding. Covers every precision
+ * in [4,max_bits] and every input up to max_src_size (zero is valid).
+ * max_src_size sizes encoder scratch. Enforce application limits separately.
+ * This scratch also covers building and using prepared tables in that range.
+ * Pass a separate context object and a fixed-address, caller-owned buffer.
+ * init uses exactly the queried bytes, with no alignment requirement.
+ * On failure ctx is unchanged. Short storage gives DHC_RESOURCE_ERROR. */
+size_t dhc_block_context_size(unsigned max_bits, size_t max_src_size);
+DhcStatus dhc_block_context_init(DhcBlockContext *ctx, void *storage, size_t capacity,
+                                 unsigned max_bits, size_t max_src_size);
+
 /** max_bits is in [4,15]. Use 15 to accept every v0 precision. */
 size_t dhc_block_tables_size(unsigned max_bits);
 /** The result borrows storage. Do not move or overwrite it until last use.
@@ -69,9 +81,8 @@ size_t dhc_block_encode_scratch_size(unsigned bits, size_t max_src_size);
 size_t dhc_block_decode_scratch_size(unsigned max_bits);
 
 /** bits is the actual precision for this block, at most the template limit.
- * Use compress_bound for the same trial space as the file encoder. With a
- * shorter buffer encoding may fall back to RAW or fail even if the final
- * compressed bytes alone would fit. */
+ * The recommended bound allows four parallel streams even with minimal
+ * scratch. Smaller output buffers may use a slower path. */
 size_t dhc_block_compress_using(const DhcBlockContext *ctx,
                                 void *dst, size_t dst_capacity,
                                 const void *src, size_t src_size, unsigned bits);

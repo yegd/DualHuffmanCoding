@@ -16,13 +16,21 @@ The experimental [block example](../examples/block_roundtrip.c) encodes and rest
 
 Store the exact compressed length and identify the codec and format in the container. The block contains its type and decoded size. MULTI carries enough frequency information to derive the precision. Each block is independent. For untrusted inputs, bound the output and verify integrity separately. `dhc_block_content_size` reads an untrusted size hint. The file-level ratio and CRC checks apply to archives only.
 
-The one-shot API allocates temporary storage as needed. For repeated calls, initialize read-only tables with `dhc_block_tables_init` once. Pass a `DhcBlockContext` containing that handle, a separate scratch pointer and its capacity to the two `_using` functions. Each simultaneous call needs distinct scratch. See [workspace sizing, lifecycle and integration (中文)](BLOCK_API.zh-CN.md) and the [DHC, FSE and Huff0 comparison](../benchmarks/switch_codec.c).
+The one-shot API allocates temporary storage as needed. For repeated calls allocate `dhc_block_context_size(max_bits, max_input)` bytes once, then call `dhc_block_context_init(&ctx, storage, bytes, max_bits, max_input)`. Keep the storage at a fixed address. Use the two `_using` functions with that context. The size covers all precisions from 4 through `max_bits`. The input size controls workspace planning. Enforce your own decoded length limit separately. Short output buffers produce the same bytes when the result fits and can require a slower encoding path.
+
+For custom layouts, initialize read-only templates with `dhc_block_tables_init` and supply the scratch address and size separately. Each simultaneous call needs distinct scratch. See [workspace sizing, lifecycle and integration (中文)](BLOCK_API.zh-CN.md) and the [DHC, FSE and Huff0 comparison](../benchmarks/switch_codec.c).
 
 ### External histograms and prepared tables
 
 The optional [model API](../include/dhc_block_model.h) accepts an existing array of 256 byte counts via `dhc_block_compress_counted`. It checks the total and symbol coverage. Exact per-symbol counts reproduce the adaptive encoder at the same precision and full bound. Use `dhc_frequency_normalize`, `dhc_frequency_write` and `dhc_frequency_read` for standalone quantized distributions. Use `dhc_block_read_frequency` to inspect a complete block.
 
 For a stable distribution, the [prepared table example](../examples/block_model.c) builds read-only encoder and decoder tables. The precision templates and build scratch can be released after initialization. Encoding needs per-call scratch. Decoding needs no additional workspace. A missing symbol or another MULTI distribution returns `DHC_MODEL_MISMATCH`. Each encoded block stays self-contained. Reuse may increase compressed size when the distribution changes. See the [lifetime and migration guide (中文)](BLOCK_API.zh-CN.md).
+
+For diagnostic errors use `dhc_ctable_build` and `dhc_dtable_build`. They return a status and publish the table pointer only on success. The pointer-returning `_init` variants are still available.
+
+### Shared-model payloads
+
+Containers that already identify a common distribution can opt into `dhc_payload_compress` and `dhc_payload_decompress`. These operate on nonempty inputs and store only the four streams and their size trailer. Use `dhc_payload_compress_bound(bits, n)` because there is no RAW fallback. Pass the exact original size as the decoder's destination size after checking it fits. Store both exact lengths, the model identity and any required integrity check. A wrong model can decode silently. The [C-Blosc2 example](../examples/blosc2/) shows a separate container integration using complete blocks.
 
 ## File operations
 

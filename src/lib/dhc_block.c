@@ -19,7 +19,7 @@ DhcStatus dhc_block_status(size_t result)
      * converting an out-of-range size_t directly to a signed type. */
     if (result <= INT_MAX) return DHC_OK;
     size_t code = (size_t)0 - result;
-    return code <= INT_MAX ? (DhcStatus)-(int)code : DHC_INVALID_ARGUMENT;
+    return code <= (size_t)(-DHC_MODEL_MISMATCH) ? (DhcStatus)-(int)code : DHC_INVALID_ARGUMENT;
 }
 
 size_t dhc_block_compress_bound(size_t src_size)
@@ -56,11 +56,41 @@ size_t dhc_block_decode_scratch_size(unsigned max_bits)
     return max;
 }
 
+size_t dhc_block_context_size(unsigned max_bits, size_t max_src_size)
+{
+    if (max_bits < DHC_B_MIN || max_bits > DHC_B_MAX ||
+        max_src_size > DHC_BLOCK_MAX_SIZE) return 0;
+    size_t scratch = 0;
+    for (unsigned b = DHC_B_MIN; b <= max_bits; ++b) {
+        size_t bytes = dhc_roundtrip_scratch((int)b, (uint32_t)max_src_size);
+        if (!bytes) return 0;
+        if (bytes > scratch) scratch = bytes;
+    }
+    return dhc_codec_workspace((int)max_bits, scratch);
+}
+
+DhcStatus dhc_block_context_init(DhcBlockContext *ctx, void *storage, size_t capacity,
+                                 unsigned max_bits, size_t max_src_size)
+{
+    if (!ctx || !storage || capacity > PTRDIFF_MAX ||
+        max_bits < DHC_B_MIN || max_bits > DHC_B_MAX ||
+        dhc_overlaps(ctx, sizeof(*ctx), storage, capacity)) return DHC_INVALID_ARGUMENT;
+    if (max_src_size > DHC_BLOCK_MAX_SIZE) return DHC_SIZE_LIMIT;
+    size_t bytes = dhc_block_context_size(max_bits, max_src_size);
+    DhcCtx job;
+    if (!bytes || capacity < bytes ||
+        dhc_init_context(&job, (int)max_bits, (DhcWorkspace){storage, bytes}) < 0)
+        return DHC_RESOURCE_ERROR;
+    *ctx = (DhcBlockContext){job.dhc_cache, job.scratch.base, job.scratch.capacity};
+    return DHC_OK;
+}
+
 /* Only the one-shot API owns storage. A reusable context borrows both
  * regions and never retains the model, input or output of a previous call. */
 static DhcStatus prepare(DhcCtx *job, const DhcBlockContext *ctx,
                          int bits, size_t scratch, void **owned)
 {
+    if (bits < DHC_B_MIN || bits > DHC_B_MAX || !scratch) return DHC_INVALID_ARGUMENT;
     if (ctx) {
         if (!ctx->tables->n_levels_at_B[bits] || ctx->scratch_size < scratch)
             return DHC_RESOURCE_ERROR;
@@ -86,19 +116,31 @@ static int covers(const uint8_t present[256], const uint8_t *src, size_t n)
     return (int)ok;
 }
 
-static size_t compress(const DhcBlockContext *ctx, void *dst, size_t cap,
-                       const void *src, size_t n, unsigned bits,
-                       const uint32_t *counts, const DhcCTable *ct)
+static DhcStatus check_encode(void *dst, size_t cap, const void *src, size_t n, unsigned bits)
 {
     if (bits < DHC_B_MIN || bits > DHC_B_MAX || (!src && n) || (!dst && cap))
-        return (size_t)DHC_INVALID_ARGUMENT;
-    size_t bound = dhc_block_compress_bound(n);
-    if (!bound) return (size_t)DHC_SIZE_LIMIT;
-    if (!cap) return (size_t)DHC_OUTPUT_TOO_SMALL;
-    if (cap > bound) cap = bound;
-    if (dhc_overlaps(src, n, dst, cap)) return (size_t)DHC_INVALID_ARGUMENT;
+        return DHC_INVALID_ARGUMENT;
+    if (n > DHC_BLOCK_MAX_SIZE) return DHC_SIZE_LIMIT;
+    if (!cap) return DHC_OUTPUT_TOO_SMALL;
+    if (dhc_overlaps(src, n, dst, cap)) return DHC_INVALID_ARGUMENT;
+    return DHC_OK;
+}
 
+static size_t compress(const DhcBlockContext *ctx, void *dst, size_t cap,
+                       const void *src, size_t n, unsigned bits,
+                       const uint32_t *counts)
+{
+    DhcStatus status = check_encode(dst, cap, src, n, bits);
+    if (status != DHC_OK) return (size_t)status;
+    if (ctx && dhc_invalid_context(ctx, dst, cap, src, n)) return (size_t)DHC_INVALID_ARGUMENT;
+    size_t bound = dhc_block_compress_bound(n);
     if (counts) {
+        size_t bytes = 256 * sizeof(*counts);
+        if (dhc_overlaps(counts, bytes, ctx, sizeof(*ctx)) ||
+            dhc_overlaps(counts, bytes, ctx->scratch, ctx->scratch_size) ||
+            dhc_overlaps(counts, bytes, ctx->tables, dhc_tables_bytes(ctx->tables)) ||
+            dhc_overlaps(counts, bytes, dst, cap) || dhc_overlaps(counts, bytes, src, n))
+            return (size_t)DHC_INVALID_ARGUMENT;
         if (dhc_count_sum(counts) != n) return (size_t)DHC_MODEL_MISMATCH;
         uint8_t present[256];
         int all = 1;
@@ -110,17 +152,10 @@ static size_t compress(const DhcBlockContext *ctx, void *dst, size_t cap,
     }
     DhcCtx job;
     void *owned = NULL;
-    if (ct) {
-        if (ctx->scratch_size < dhc_ctable_scratch_size(bits, n))
-            return (size_t)DHC_RESOURCE_ERROR;
-        if (!ct->all_present && !covers(ct->present, src, n)) return (size_t)DHC_MODEL_MISMATCH;
-        job = (DhcCtx){ .B = (int)bits, .scratch = {ctx->scratch, ctx->scratch_size} };
-    } else {
-        DhcStatus status = prepare(&job, ctx, (int)bits,
-                                   dhc_block_encode_scratch_size(bits, n), &owned);
-        if (status != DHC_OK) return (size_t)status;
-    }
-    int result = dhc_compress_with_model(&job, src, (int)n, dst, (int)cap, counts, ct);
+    status = prepare(&job, ctx, (int)bits, dhc_block_encode_scratch_size(bits, n), &owned);
+    if (status != DHC_OK) return (size_t)status;
+    if (cap > bound) cap = bound;
+    int result = dhc_compress_with_model(&job, src, (int)n, dst, (int)cap, counts, NULL);
     if (owned) free(owned);
     if (result < 0) return (size_t)(cap < bound ? DHC_OUTPUT_TOO_SMALL : DHC_ENCODE_ERROR);
     return (size_t)result;
@@ -128,39 +163,82 @@ static size_t compress(const DhcBlockContext *ctx, void *dst, size_t cap,
 
 size_t dhc_block_compress(void *dst, size_t cap, const void *src, size_t n)
 {
-    return compress(NULL, dst, cap, src, n, DHC_DEFAULT_B, NULL, NULL);
+    return compress(NULL, dst, cap, src, n, DHC_DEFAULT_B, NULL);
 }
 
 size_t dhc_block_compress_using(const DhcBlockContext *ctx, void *dst, size_t cap,
                                 const void *src, size_t n, unsigned bits)
 {
-    if (dhc_invalid_context(ctx, dst, cap, src, n)) return (size_t)DHC_INVALID_ARGUMENT;
-    return compress(ctx, dst, cap, src, n, bits, NULL, NULL);
+    if (!ctx) return (size_t)DHC_INVALID_ARGUMENT;
+    return compress(ctx, dst, cap, src, n, bits, NULL);
 }
 
 size_t dhc_block_compress_counted(const DhcBlockContext *ctx, void *dst, size_t cap,
                                   const void *src, size_t n, unsigned bits,
                                   const uint32_t counts[256])
 {
-    size_t bytes = 256 * sizeof(*counts);
-    if (!counts || dhc_invalid_context(ctx, dst, cap, src, n) ||
-        dhc_overlaps(counts, bytes, ctx->scratch, ctx->scratch_size) ||
-        dhc_overlaps(counts, bytes, ctx->tables, dhc_tables_bytes(ctx->tables)) ||
-        dhc_overlaps(counts, bytes, dst, cap) || dhc_overlaps(counts, bytes, src, n))
+    if (!ctx || !counts) return (size_t)DHC_INVALID_ARGUMENT;
+    return compress(ctx, dst, cap, src, n, bits, counts);
+}
+
+size_t dhc_payload_compress_bound(unsigned bits, size_t n)
+{
+    if (bits < DHC_B_MIN || bits > DHC_B_MAX || !n || n > DHC_BLOCK_MAX_SIZE) return 0;
+    /* At most B bits per symbol. Each stream adds a B-bit final state,
+     * one stop bit and at most seven bits of byte padding. */
+    return (n * bits + DHC_NB_STREAMS * (bits + 8u)) / 8 + DHC_STREAM_SIZES_MAX_BYTES;
+}
+
+static size_t compress_prepared(const DhcCTable *ct, void *dst, size_t cap,
+                                const void *src, size_t n, void *scratch, size_t bytes,
+                                int payload_only)
+{
+    if (!ct || !scratch || (payload_only && !n)) return (size_t)DHC_INVALID_ARGUMENT;
+    unsigned bits = (unsigned)ct->B;
+    DhcStatus status = check_encode(dst, cap, src, n, bits);
+    if (status != DHC_OK) return (size_t)status;
+    if (bytes > PTRDIFF_MAX ||
+        dhc_overlaps(ct, ct->span, scratch, bytes) ||
+        dhc_overlaps(ct, ct->span, dst, cap) || dhc_overlaps(ct, ct->span, src, n) ||
+        dhc_overlaps(scratch, bytes, dst, cap) || dhc_overlaps(scratch, bytes, src, n))
         return (size_t)DHC_INVALID_ARGUMENT;
-    return compress(ctx, dst, cap, src, n, bits, counts, NULL);
+    if (bytes < dhc_ctable_scratch_size(bits, n)) return (size_t)DHC_RESOURCE_ERROR;
+    if (!ct->all_present && !covers(ct->present, src, n)) return (size_t)DHC_MODEL_MISMATCH;
+    DhcCtx job = { .B = ct->B, .scratch = {scratch, bytes} };
+    size_t bound = payload_only ? dhc_payload_compress_bound(bits, n) : dhc_block_compress_bound(n);
+    if (cap > bound) cap = bound;
+    int result = payload_only
+        ? dhc_encode_payload(&job, src, (int)n, NULL, ct, dst, (int)cap)
+        : dhc_compress_with_model(&job, src, (int)n, dst, (int)cap, NULL, ct);
+    if (result < 0) return (size_t)(cap < bound ? DHC_OUTPUT_TOO_SMALL : DHC_ENCODE_ERROR);
+    return (size_t)result;
 }
 
 size_t dhc_block_compress_ctable(const DhcCTable *ct, void *dst, size_t cap,
                                  const void *src, size_t n, void *scratch, size_t bytes)
 {
-    if (!ct || !scratch || bytes > PTRDIFF_MAX ||
-        dhc_overlaps(ct, ct->span, scratch, bytes) ||
-        dhc_overlaps(ct, ct->span, dst, cap) || dhc_overlaps(ct, ct->span, src, n) ||
-        dhc_overlaps(scratch, bytes, dst, cap) || dhc_overlaps(scratch, bytes, src, n))
-        return (size_t)DHC_INVALID_ARGUMENT;
-    const DhcBlockContext workspace = {NULL, scratch, bytes};
-    return compress(&workspace, dst, cap, src, n, (unsigned)ct->B, NULL, ct);
+    return compress_prepared(ct, dst, cap, src, n, scratch, bytes, 0);
+}
+
+size_t dhc_payload_compress(const DhcCTable *ct, void *dst, size_t cap,
+                            const void *src, size_t n, void *scratch, size_t bytes)
+{
+    return compress_prepared(ct, dst, cap, src, n, scratch, bytes, 1);
+}
+
+size_t dhc_payload_decompress(const DhcDTable *dt, void *dst, size_t size,
+                              const void *src, size_t n)
+{
+    if (!dt || !size || !dst || (!src && n)) return (size_t)DHC_INVALID_ARGUMENT;
+    if (size > DHC_BLOCK_MAX_SIZE) return (size_t)DHC_SIZE_LIMIT;
+    if (!n || n > dhc_payload_compress_bound((unsigned)dt->B, size))
+        return (size_t)DHC_INVALID_FORMAT;
+    if (dhc_overlaps(dt, dt->span, dst, size) || dhc_overlaps(dt, dt->span, src, n) ||
+        dhc_overlaps(src, n, dst, size)) return (size_t)DHC_INVALID_ARGUMENT;
+    DhcAnsBlkHeader streams;
+    if (dhc_blk_parse_ans_stream(src, (int)n, (uint32_t)size, &streams) < 0 ||
+        dhc_decode_prepared(dt, &streams, dst) < 0) return (size_t)DHC_INVALID_FORMAT;
+    return size;
 }
 
 size_t dhc_read_block_prefix(const void *src, size_t n, int *type, int *prefix)
@@ -192,9 +270,11 @@ static size_t decompress(const DhcBlockContext *ctx, const DhcDTable *dt,
     int type, prefix;
     size_t size = dhc_read_block_prefix(src, n, &type, &prefix);
     if (dhc_block_status(size) != DHC_OK) return size;
-    if (!dst && cap) return (size_t)DHC_INVALID_ARGUMENT;
+    if ((!dst && cap) || dhc_overlaps(src, n, dst, cap) ||
+        (ctx && dhc_invalid_context(ctx, dst, cap, src, n)) ||
+        (dt && (dhc_overlaps(dt, dt->span, dst, cap) || dhc_overlaps(dt, dt->span, src, n))))
+        return (size_t)DHC_INVALID_ARGUMENT;
     if (size > cap) return (size_t)DHC_OUTPUT_TOO_SMALL;
-    if (dhc_overlaps(src, n, dst, size)) return (size_t)DHC_INVALID_ARGUMENT;
     if (!size) return 0;
     if (type != DHC_BTYPE_MULTI) {
         int rc = dhc_decompress_block(NULL, src, (uint32_t)n, dst, (uint32_t)size);
@@ -237,14 +317,13 @@ size_t dhc_block_decompress(void *dst, size_t cap, const void *src, size_t n)
 size_t dhc_block_decompress_using(const DhcBlockContext *ctx, void *dst, size_t cap,
                                   const void *src, size_t n)
 {
-    if (dhc_invalid_context(ctx, dst, cap, src, n)) return (size_t)DHC_INVALID_ARGUMENT;
+    if (!ctx) return (size_t)DHC_INVALID_ARGUMENT;
     return decompress(ctx, NULL, dst, cap, src, n);
 }
 
 size_t dhc_block_decompress_dtable(const DhcDTable *dt, void *dst, size_t cap,
                                    const void *src, size_t n)
 {
-    if (!dt || dhc_overlaps(dt, dt->span, dst, cap) || dhc_overlaps(dt, dt->span, src, n))
-        return (size_t)DHC_INVALID_ARGUMENT;
+    if (!dt) return (size_t)DHC_INVALID_ARGUMENT;
     return decompress(NULL, dt, dst, cap, src, n);
 }

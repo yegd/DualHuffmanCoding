@@ -144,6 +144,52 @@ static void mixed_precision(void)
     free(storage);
 }
 
+static void combined(void)
+{
+    const size_t n = dhc_block_context_size(15, N);
+    uint8_t *base = malloc(n + 65);
+    CHECK(n && base);
+    CHECK(!dhc_block_context_size(0, N) && !dhc_block_context_size(16, N));
+    CHECK(!dhc_block_context_size(10, SIZE_MAX));
+    CHECK(dhc_block_context_size(15, DHC_BLOCK_MAX_SIZE) > n);
+    STATUS((size_t)-127, DHC_INVALID_ARGUMENT);
+    DhcBlockContext ctx;
+    CHECK(dhc_block_context_init(NULL, base, n, 15, N) == DHC_INVALID_ARGUMENT);
+    CHECK(dhc_block_context_init(&ctx, NULL, n, 15, N) == DHC_INVALID_ARGUMENT);
+    CHECK(dhc_block_context_init(&ctx, base, SIZE_MAX, 15, N) == DHC_INVALID_ARGUMENT);
+    CHECK(dhc_block_context_init(&ctx, &ctx, n, 15, N) == DHC_INVALID_ARGUMENT);
+    CHECK(dhc_block_context_init(&ctx, base, n, 16, N) == DHC_INVALID_ARGUMENT);
+    CHECK(dhc_block_context_init(&ctx, base, n, 15, SIZE_MAX) == DHC_SIZE_LIMIT);
+    CHECK(dhc_block_context_init(&ctx, base, n, 15, 0) == DHC_OK);
+    CHECK(dhc_block_compress_using(&ctx, packed, 1, NULL, 0, 15) == 1);
+    CHECK(dhc_block_decompress_using(&ctx, NULL, 0, packed, 1) == 0);
+    STATUS(dhc_block_compress_using(&ctx, packed, N, input, SIZE_MAX, 14), DHC_SIZE_LIMIT);
+    STATUS(dhc_block_decompress_using(&ctx, input, N, packed, SIZE_MAX), DHC_INVALID_FORMAT);
+    for (unsigned max = 4; max <= 15; ++max) {
+        size_t bytes = dhc_block_context_size(max, N);
+        CHECK(bytes && bytes <= n);
+        for (int offset = 1; offset <= 64; ++offset) {
+            uint8_t *storage = base + offset;
+            storage[-1] = storage[bytes] = 0xa5;
+            CHECK(dhc_block_context_init(&ctx, storage, bytes, max, N) == DHC_OK);
+            DhcBlockContext saved = ctx;
+            CHECK(dhc_block_context_init(&ctx, storage, bytes - 1, max, N) == DHC_RESOURCE_ERROR);
+            CHECK(ctx.tables == saved.tables && ctx.scratch == saved.scratch &&
+                  ctx.scratch_size == saved.scratch_size);
+            CHECK(ctx.scratch_size >= dhc_block_decode_scratch_size(max));
+            for (unsigned b = 4; b <= max; ++b) {
+                CHECK(ctx.scratch_size >= dhc_block_encode_scratch_size(b, N));
+                if (offset != 1 && b != max) continue;
+                size_t k = dhc_block_compress_using(&ctx, packed, sizeof(packed), input, N, b);
+                CHECK(k < N && dhc_block_decompress_using(&ctx, decoded, N, packed, k) == N);
+                CHECK(!memcmp(input, decoded, N));
+            }
+            CHECK(storage[-1] == 0xa5 && storage[bytes] == 0xa5);
+        }
+    }
+    free(base);
+}
+
 int main(void)
 {
     simple();
@@ -151,5 +197,6 @@ int main(void)
     golden(10, "vectors/page-multi.dhc", 34);
     golden(14, "vectors/multi.dhc", 35);
     mixed_precision();
+    combined();
     return 0;
 }

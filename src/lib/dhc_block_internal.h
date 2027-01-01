@@ -17,6 +17,7 @@ static inline int dhc_invalid_context(const DhcBlockContext *ctx,
     const size_t bytes = dhc_tables_bytes(ctx->tables);
     return dhc_overlaps(ctx, sizeof(*ctx), ctx->scratch, ctx->scratch_size) ||
            dhc_overlaps(ctx, sizeof(*ctx), dst, cap) ||
+           dhc_overlaps(ctx, sizeof(*ctx), src, n) ||
            dhc_overlaps(ctx->tables, bytes, ctx->scratch, ctx->scratch_size) ||
            dhc_overlaps(ctx->tables, bytes, dst, cap) ||
            dhc_overlaps(ctx->tables, bytes, src, n) ||

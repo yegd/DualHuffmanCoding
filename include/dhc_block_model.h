@@ -3,8 +3,9 @@
  * @file dhc_block_model.h
  * @brief Optional, allocation-free extensions to dhc_block.h. Experimental.
  *
- * All sizes are bytes. The block functions use the same complete v0 blocks,
- * bound and dhc_block_status() convention as dhc_block.h. Inputs, outputs,
+ * All sizes are bytes. dhc_block_* uses complete v0 blocks. dhc_payload_*
+ * omits framing and has its own bound. Both use dhc_block_status() to check
+ * byte counts. Status-returning functions give DhcStatus directly. Inputs, outputs,
  * workspaces and live table storage must be disjoint. Discard outputs on error.
  */
 #ifndef DHC_BLOCK_MODEL_H
@@ -69,6 +70,16 @@ const DhcCTable *dhc_ctable_init(void *storage, size_t capacity,
 const DhcDTable *dhc_dtable_init(void *storage, size_t capacity,
                                  const DhcBlockContext *ctx, const DhcFrequency *freq);
 
+/** Diagnostic variants. Set *out only on success. Keep the output pointer
+ * separate from all buffers and the context. Use fresh or retired storage.
+ * DHC_RESOURCE_ERROR indicates short storage, scratch or template coverage.
+ * DHC_INVALID_FORMAT indicates invalid levels or a precision mismatch.
+ * DHC_ENCODE_ERROR includes distributions exceeding the v0 header budget. */
+DhcStatus dhc_ctable_build(const DhcCTable **out, void *storage, size_t capacity,
+                           const DhcBlockContext *ctx, const DhcFrequency *freq);
+DhcStatus dhc_dtable_build(const DhcDTable **out, void *storage, size_t capacity,
+                           const DhcBlockContext *ctx, const DhcFrequency *freq);
+
 /** Each concurrent encoder needs its own scratch. No histogram or tree is
  * built. Symbols outside the model return DHC_MODEL_MISMATCH. A poor fit
  * can fall back to RAW. No RLE detection for a supplied MULTI model. */
@@ -84,6 +95,20 @@ size_t dhc_block_compress_ctable(const DhcCTable *table,
 size_t dhc_block_decompress_dtable(const DhcDTable *table,
                                    void *dst, size_t dst_capacity,
                                    const void *src, size_t src_size);
+
+/** Optional unframed payload for containers sharing a fixed distribution.
+ * Only the four streams and their size trailer are stored. No RAW or RLE
+ * fallback. Use nonempty inputs, matching tables and the same scratch as
+ * dhc_block_compress_ctable. The payload can be larger than the source.
+ * The caller must supply both exact lengths, identify the model and verify
+ * integrity. A wrong model or decoded length can silently produce bad data.
+ * dst_size on decode is the exact original size and must fit the buffer. */
+size_t dhc_payload_compress_bound(unsigned bits, size_t src_size);
+size_t dhc_payload_compress(const DhcCTable *table, void *dst, size_t dst_capacity,
+                            const void *src, size_t src_size,
+                            void *scratch, size_t scratch_size);
+size_t dhc_payload_decompress(const DhcDTable *table, void *dst, size_t dst_size,
+                              const void *src, size_t src_size);
 
 #ifdef __cplusplus
 }

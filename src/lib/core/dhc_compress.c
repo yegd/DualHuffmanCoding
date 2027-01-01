@@ -80,6 +80,19 @@ static int dhc_blk_write_ans_head(uint8_t *dst, int dst_cap,
 }
 
 
+int dhc_encode_payload(DhcCtx *ctx, const uint8_t *src, int src_size,
+                       const uint16_t levels[256], const DhcCTable *prepared,
+                       uint8_t *dst, int capacity)
+{
+    /* 先写码流，按实际尾部长度检查剩余容量。 */
+    uint32_t sizes[DHC_NB_STREAMS];
+    int streams = dhc_encode_ans_block(ctx, src, src_size, levels, prepared,
+                                       dst, capacity, sizes);
+    if (streams < 0) return -1;
+    int trailer = dhc_blk_encode_stream_sizes(sizes, dst + streams, capacity - streams);
+    return trailer < 0 ? -1 : streams + trailer;
+}
+
 int dhc_compress_with_model(DhcCtx *ctx, const uint8_t *src, int src_size,
                             uint8_t *dst, int dst_cap, const uint32_t counts[256],
                             const DhcCTable *prepared)
@@ -115,26 +128,14 @@ int dhc_compress_with_model(DhcCtx *ctx, const uint8_t *src, int src_size,
                                           prepared ? NULL : levels, prepared);
     if (hdr_len < 0) goto raw_fallback;
 
-    /* 3. ANS 编码直接写入 dst + hdr_len, 尾部预留 trailer 空间 */
-    int stream_cap = dst_cap - hdr_len - DHC_STREAM_SIZES_MAX_BYTES;
-    if (stream_cap < 0) goto raw_fallback;
-
-    uint32_t stream_sizes[DHC_NB_STREAMS];
-    int total_written = dhc_encode_ans_block(ctx, src, src_size, prepared ? NULL : levels,
-                                             prepared, dst + hdr_len, stream_cap, stream_sizes);
-    if (total_written < 0) goto raw_fallback;
-
-    /* 4. 原地追加 sizes trailer */
-    int ss_bytes = dhc_blk_encode_stream_sizes(
-            stream_sizes,
-            dst + hdr_len + total_written,
-            dst_cap - hdr_len - total_written);
-    if (ss_bytes < 0) goto raw_fallback;
-    int ans_total = hdr_len + total_written + ss_bytes;
+    int payload = dhc_encode_payload(ctx, src, src_size, prepared ? NULL : levels,
+                                     prepared, dst + hdr_len, dst_cap - hdr_len);
+    if (payload < 0) goto raw_fallback;
+    int ans_total = hdr_len + payload;
 
     if (ans_total <= src_size) return ans_total;
 
-    /* 5. RAW 决策 (精确对比, 不变) */
+    /* RAW 决策 (精确对比, 不变) */
     if (ans_total < src_size + 5) {
         uint8_t tmp_prefix[8];
         int raw_prefix = dhc_blk_write_prefix(tmp_prefix, sizeof(tmp_prefix),

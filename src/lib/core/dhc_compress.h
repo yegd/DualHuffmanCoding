@@ -19,11 +19,16 @@
  * @param[in] src_size 原始长度，单位为字节。
  * @param[out] dst 完整块，含前缀及可能的频率表和流尾部。
  * @param[in] dst_cap 输出容量。与文件编码器一致时预留 src_size + DHC_BLK_HDR_MAX_SIZE。
- *            较小的缓冲区可能导致试编码提前回退到 RAW。
+ *            较小的缓冲区可能触发串行编码。
  * @return 写入字节数，失败返回 -1。
  */
 int dhc_compress_block(DhcCtx *ctx, const uint8_t *src, int src_size,
                        uint8_t *dst, int dst_cap);
+
+/* 仅写四条码流和实际长度的尾部，省略前缀与频率段。 */
+int dhc_encode_payload(DhcCtx *ctx, const uint8_t *src, int src_size,
+                       const uint16_t levels[256], const DhcCTable *prepared,
+                       uint8_t *dst, int capacity);
 
 /* 外部统计和复用编码表二选一，入口已检查直方图及符号覆盖。 */
 int dhc_compress_with_model(DhcCtx *ctx, const uint8_t *src, int src_size,

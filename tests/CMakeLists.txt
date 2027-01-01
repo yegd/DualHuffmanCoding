@@ -2,6 +2,17 @@
 # 单位：开源软件与实时系统教育部工程研究中心
 # SPDX-License-Identifier: MIT
 
+add_executable(dhc_test_mutations fuzz/block.c)
+dhc_configure_target(dhc_test_mutations)
+target_compile_definitions(dhc_test_mutations PRIVATE DHC_MUTATION_TEST)
+target_link_libraries(dhc_test_mutations PRIVATE dhc::dhc)
+add_test(NAME api.block_mutations COMMAND dhc_test_mutations)
+
+add_executable(dhc_test_capacity test_block_capacity.c)
+dhc_configure_target(dhc_test_capacity)
+target_link_libraries(dhc_test_capacity PRIVATE dhc::dhc)
+add_test(NAME api.block_capacity COMMAND dhc_test_capacity)
+
 add_executable(dhc_test_model test_block_model.c)
 dhc_configure_target(dhc_test_model)
 target_link_libraries(dhc_test_model PRIVATE dhc::dhc)

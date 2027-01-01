@@ -680,11 +680,14 @@ const DhcTables *dhc_tables_create(DhcWorkspace storage, int B)
 DhcStatus dhc_precision_from_levels(const DhcTables *T, const uint16_t levels[256], int *B)
 {
     uint32_t sum = 0;
+    unsigned symbols = 0;
     for (int i = 0; i < 256; ++i) {
+        symbols += levels[i] != 0;
         if (levels[i] >= T->n_levels)
             return T->n_levels_at_B[DHC_B_MAX] ? DHC_INVALID_FORMAT : DHC_RESOURCE_ERROR;
         sum += T->level_freq[levels[i]];
     }
+    if (symbols < 2) return DHC_INVALID_FORMAT;
     if (sum < (1u << DHC_B_MIN) || sum > (1u << DHC_B_MAX) || (sum & (sum - 1)))
         return DHC_INVALID_FORMAT;
     int bits = (int)BIT_highbit32(sum);
