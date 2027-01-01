@@ -67,13 +67,24 @@ static inline size_t table_slots(int B, int main_bits)
     return main + DHC_MAX_SYMBOLS * (width + width / 2 - step);
 }
 
+/* 前瞻只从主表取下一项。二级表可以作为合并起点，但原始转移
+ * 只在流尾重放时需要，每项固定输出一个字节并回到主表。 */
+_Static_assert(DHC_MAIN_BITS <= 12, "secondary base and bit count must fit in 16 bits");
+static inline size_t table_bytes(size_t slots, int main_bits)
+{
+    const size_t main_size = (size_t)1 << main_bits;
+    return sizeof(DhcDecCell) * slots + sizeof(uint64_t) * main_size
+         + sizeof(uint16_t) * (slots - main_size);
+}
+
 size_t dhc_decode_scratch(int B)
 {
     if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
-    size_t slots = table_slots(B, B < DHC_MAIN_BITS ? B : DHC_MAIN_BITS);
+    const int main_bits = B < DHC_MAIN_BITS ? B : DHC_MAIN_BITS;
+    size_t slots = table_slots(B, main_bits);
     size_t live = DHC_ARENA_BYTES(sizeof(Sub) * dhc_sub_limit(B), sizeof(Sub));
     size_t tree = dhc_tree_scratch(B);
-    size_t tables = DHC_ARENA_BYTES(2 * sizeof(DhcDecCell) * slots, DHC_BUFFER_ALIGNMENT) +
+    size_t tables = DHC_ARENA_BYTES(table_bytes(slots, main_bits), DHC_BUFFER_ALIGNMENT) +
                     DHC_ARENA_BYTES(slots, 8);
     return live + (tree > tables ? tree : tables);
 }
@@ -96,11 +107,48 @@ typedef struct {
     int        n_subs;
     int        B;           /* 归一化状态空间大小为 2^B */
     int        main_bits;   /* 主表索引位宽 */
-    const uint64_t *original; /* 未合并表，用于精确校验最后一个符号 */
+    const uint64_t *original; /* 单步主表，后接二级表的 16 位转移 */
+    int linear;               /* 短区间较多时逐项合并 */
 } DhcDecBuilder;
+
+/* 二级表只在 B > DHC_MAIN_BITS 时存在。低位存主表基址，高位存补读位数。
+ * 单符号对照构建和单符号页直接使用活动表。 */
+static inline uint64_t original_step(const uint64_t *original, uint32_t state)
+{
+#ifndef DHC_BENCH_SINGLE_SYMBOL
+    const size_t main_size = (size_t)1 << DHC_MAIN_BITS;
+    if (state >= main_size) {
+        const uint8_t *p = (const uint8_t *)(original + main_size);
+        const uint16_t v = MEM_read16(p + (state - main_size) * sizeof(uint16_t));
+        return (1ULL << 56) | ((uint64_t)(v >> DHC_MAIN_BITS) << 48)
+             | ((uint64_t)(v & (main_size - 1)) << 32);
+    }
+#endif
+    return original[state];
+}
 
 #define DHC_LOOKAHEAD_MAX_DEPTH   4              /* syms 可容纳的符号数上限 */
 #define DHC_SUB_RUN_PLACEHOLDER  (uint8_t)(-1)   /* sub_run[] 未占用标记 */
+
+#ifndef DHC_BENCH_SINGLE_SYMBOL
+/* 逐项前瞻和区间前瞻的合并条件相同。发生零输出跳转时，
+ * 基址落在二级表，下一轮立即停止，所以此前的深度就是输出长度。 */
+static inline void merge_cells(uint64_t *cells, const uint64_t *orig,
+                               const uint8_t *sub_run, int main_size, int mi, int end)
+{
+    for (; mi < end; ++mi) {
+        uint64_t out = cells[mi];
+        for (int depth = 1; depth < DHC_LOOKAHEAD_MAX_DEPTH; ++depth) {
+            uint32_t nb = CELL_NEWBASE(out);
+            if (nb >= (unsigned)main_size || sub_run[nb] < CELL_NBBITS(out)) break;
+            uint64_t nx = orig[nb];
+            out = (out & CELL_CLEAR_BASE_MASK) + (nx & CELL_HIGH32_MASK)
+                + ((nx & 255ULL) << (8 * depth));
+        }
+        cells[mi] = out;
+    }
+}
+#endif
 
 /* 建表分两步。
  * 1. 将短前缀展开到主表。长前缀需要二级表，主表入口 outLen 为 0。
@@ -135,7 +183,9 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
     uint8_t *sub_run = (uint8_t *)dhc_arena_alloc_aligned(
                           ar, (size_t)slot_cap, 8);
     if (!sub_run) return -1;
-    memset(sub_run, DHC_SUB_RUN_PLACEHOLDER, (size_t)main_size);
+    /* 只有长码需要判别跳转入口是否已分配。单层表的前缀恰好覆盖所有槽。 */
+    if (code_bits > main_bits)
+        memset(sub_run, DHC_SUB_RUN_PLACEHOLDER, (size_t)main_size);
 
     /* ========================================================
      * Phase 1: 基础解码单元填充
@@ -256,15 +306,22 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
     /* 基准对照构建保留相同的树、位流和解码循环，仅跳过后续的表项合并。 */
 #ifdef DHC_BENCH_SINGLE_SYMBOL
     bld->original = dec_cells;
-#elif defined(DHC_ENABLE_X86_OPT) && defined(__AVX512F__)
-    /* 复制合并前的主表。syms 的次低字节尚未使用，在副本中临时保存
-     * sub_run，减少一次 gather。先掩掉不指向主表的 lane，再访存。 */
+#else
+    /* 按实际表长放置副本，完整主表后紧跟二级表单步转移。 */
     uint64_t *const orig = dec_cells + exc_ptr;
     bld->original = orig;
+    uint8_t *const secondary = (uint8_t *)(orig + main_size);
+    for (int j = main_size; j < exc_ptr; ++j) {
+        const uint64_t cell = dec_cells[j];
+        const uint16_t v = (uint16_t)(CELL_NEWBASE(cell) | (CELL_NBBITS(cell) << DHC_MAIN_BITS));
+        MEM_write16(secondary + (size_t)(j - main_size) * sizeof(v), v);
+    }
+
+#if defined(DHC_ENABLE_X86_OPT) && defined(__AVX512F__)
+    /* 在主表副本中用次低字节保存 sub_run，减少一次 gather。 */
     for (int j = 0; j < main_size; ++j)
         orig[j] = dec_cells[j] | ((uint64_t)sub_run[j] << 8);
 
-    memcpy(orig + main_size, dec_cells + main_size, sizeof(*orig) * (size_t)(exc_ptr - main_size));
     const __m512i base_mask = _mm512_set1_epi64(65535);
     const __m512i byte_mask = _mm512_set1_epi64(255);
     const __m512i bound = _mm512_set1_epi64(main_size);
@@ -290,19 +347,13 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
         }
         if (changed) _mm512_storeu_si512(dec_cells + mi, out);
     }
-    /* 最后不足八项按同一规则标量处理，禁止以二级表下标访问 orig。 */
-    for (; mi < exc_ptr; ++mi) {
-        uint64_t out = dec_cells[mi];
-        for (int depth = 1; depth < DHC_LOOKAHEAD_MAX_DEPTH; ++depth) {
-            uint32_t nb = CELL_NEWBASE(out);
-            if (nb >= (unsigned)main_size || sub_run[nb] < CELL_NBBITS(out)) break;
-            uint64_t nx = orig[nb];
-            out = (out & CELL_CLEAR_BASE_MASK) + (nx & CELL_HIGH32_MASK)
-                + ((nx & 255ULL) << (8 * depth));
-        }
-        dec_cells[mi] = out;
-    }
+    merge_cells(dec_cells, orig, sub_run, main_size, mi, exc_ptr);
 #else
+    memcpy(orig, dec_cells, sizeof(*orig) * (size_t)main_size);
+    if (bld->linear) {
+        merge_cells(dec_cells, orig, sub_run, main_size, 0, exc_ptr);
+        return 0;
+    }
     typedef struct {
         uint64_t out;      /* (outLen<<56)|(nbBits<<48)|(nb<<32)|syms */
         int32_t  end;
@@ -311,12 +362,6 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
     /* 通用路径按对齐区间批量继承合并结果。栈保存上一层的下一基址和
      * 右边界，四符号上限只需要保存三个回退点。 */
     DhcLayerFrame stack[DHC_LOOKAHEAD_MAX_DEPTH - 1];
-
-    /* 备份主表和二级表: 前瞻与终态校验需要读合并前的 cell,
-     * 而 dec_cells 会被就地改写, 故拷贝一份放在例外区之后 */
-    uint64_t *const orig = dec_cells + exc_ptr;
-    bld->original = orig;
-    memcpy(orig, dec_cells, sizeof(*orig) * (size_t)exc_ptr);
 
     int mi = 0;
     int sp = 0;
@@ -397,7 +442,7 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
             }
         }
     }
-
+#endif
 #endif
     return 0;
 }
@@ -523,11 +568,16 @@ _Static_assert(sizeof(DhcDecCell) == sizeof(uint64_t), "packed decoder cell size
  * 前提: op ≤ op_end, 剩余字节数不定
  * 后置: op == op_end
  * ------------------------------------------------------------------- */
-MEM_STATIC void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
-                                   uint32_t *p_state,
-                                   BIT_DStream_t *pbd,
-                                   const DhcDecCell *cells,
-                                   const uint64_t *original)
+/* GCC x86 的四流循环单独编译，收尾也保留独立函数，避免把
+ * 单流补零和原始转移重放一起内联进块解码器。 */
+#if defined(DHC_ENABLE_X86_OPT)
+static __attribute__((noinline))
+#else
+MEM_STATIC
+#endif
+void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
+                        uint32_t *p_state, BIT_DStream_t *pbd,
+                        const DhcDecCell *cells, const uint64_t *original)
 {
     uint8_t  *op    = *p_op;
     uint32_t  state = *p_state;
@@ -566,7 +616,7 @@ MEM_STATIC void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
                  * 实际保留的转移，恢复编码起点对应的主表状态。 */
                 size_t count = (size_t)(op - begin);
                 while (count) {
-                    uint64_t step = original[state];
+                    uint64_t step = original_step(original, state);
                     unsigned bits = CELL_NBBITS(step);
                     state = CELL_NEWBASE(step);
                     if (bits) state += (uint32_t)BIT_readBitsFast(pbd, bits);
@@ -837,11 +887,15 @@ static void build_page_table(uint32_t *cells, const DhcCtx *ctx, int B)
                              | (bits << 8) | s.symbol;
         const uint32_t step = 1u << (16 + bits);
         uint32_t *p = cells + ((unsigned)s.code_c << s.j);
+        /* 先写首尾。单项区间两次写入相同值，其余区间长度为偶数，
+         * 中间恰好可以成对填充，无需单独判断单项和双项。 */
+        const unsigned last = (1u << s.j) - 1;
         p[0] = first;
-        if (!s.j) continue;
-        p[1] = first + step;
-        for (unsigned x = 2; x < (1u << s.j); ++x)
+        p[last] = first + last * step;
+        for (unsigned x = 1; x < last; x += 2) {
             p[x] = first + x * step;
+            p[x + 1] = first + (x + 1) * step;
+        }
     }
 }
 
@@ -913,11 +967,15 @@ static void build_page_table(uint64_t *cells, const DhcCtx *ctx, int B)
                              | ((uint64_t)s.sigma << (32 + bits + s.j)) | s.symbol;
         const uint64_t step = 1ULL << (32 + bits);
         uint64_t *p = cells + ((unsigned)s.code_c << s.j);
+        /* 先写首尾。单项区间两次写入相同值，其余区间长度为偶数，
+         * 中间恰好可以成对填充，无需单独判断单项和双项。 */
+        const unsigned last = (1u << s.j) - 1;
         p[0] = first;
-        if (!s.j) continue;
-        p[1] = first + step;
-        for (unsigned x = 2; x < (1u << s.j); ++x)
+        p[last] = first + last * step;
+        for (unsigned x = 1; x < last; x += 2) {
             p[x] = first + x * step;
+            p[x + 1] = first + (x + 1) * step;
+        }
     }
 }
 #endif
@@ -949,21 +1007,23 @@ int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
         return (int)h->n_bytes;
     }
 #endif
-    /* 空间 = 主表 + 按长码数计算的例外区上界 + 未合并的主表和例外区备份,
-     * 统一从 arena 一次分配 */
+    const size_t slots = table_slots(B, main_bits);
+    const size_t bytes = page ? sizeof(DhcDecCell) * slots : table_bytes(slots, main_bits);
     DhcDecCell *dec_cells = (DhcDecCell *)dhc_arena_alloc_aligned(
-        ar, (page ? 1u : 2u) * sizeof(DhcDecCell) * table_slots(B, main_bits),
-        DHC_BUFFER_ALIGNMENT);
+        ar, bytes, DHC_BUFFER_ALIGNMENT);
     if (!dec_cells) return -1;
 
     /* 建表 (计时) */
     DHC_PROFILE_TIME(t0);
 
+    /* 估计每个原始字节的码流位数。短区间多时逐项检查省去回退栈，
+     * 高度偏斜的模型仍能从整段批量合并中受益。两条路径生成同一张表。 */
     DhcDecBuilder bld = {
         .all_subs   = ctx->all_subs,
         .n_subs     = ctx->n_subs,
         .B          = B,
         .main_bits  = main_bits,
+        .linear     = ctx->n_subs > 64 && 8 * dhc_payload_bytes(h) >= 3ULL * h->n_bytes,
     };
 #if !defined(__aarch64__) && !defined(_M_ARM64)
     if (page) {

@@ -17,15 +17,20 @@
 /* 临时空间上界，含最坏对齐填充，不含文件级量化表及 I/O 缓冲。 */
 size_t dhc_decode_scratch(int B);
 
+/* 解析器已校验各路长度。先拓宽再求和，供两种建表策略估计偏斜。 */
+static inline uint64_t dhc_payload_bytes(const DhcAnsBlkHeader *h)
+{
+    return (uint64_t)h->stream_sizes[0] + h->stream_sizes[1]
+         + h->stream_sizes[2] + h->stream_sizes[3];
+}
+
 /* 页模式只影响查表策略。少量子信道或很短的码流适合多符号前瞻。
  * 以四路码流的平均位数估计偏斜，省去再扫一遍档位的开销。
  * ARM64 的单符号表项只有 4 字节，实测前瞻收益分界较低。 */
 static inline int dhc_use_page_table(const DhcAnsBlkHeader *h, int B, int n_subs)
 {
     if (B != 10 || h->n_bytes < 64 || h->n_bytes > 4096 || n_subs < 24) return 0;
-    /* 解析器已验证各路长度总和不超过 src_size。 */
-    const uint64_t payload = (uint64_t)h->stream_sizes[0] + h->stream_sizes[1]
-                           + h->stream_sizes[2] + h->stream_sizes[3];
+    const uint64_t payload = dhc_payload_bytes(h);
 #if defined(__aarch64__) || defined(_M_ARM64)
     return payload * 16 >= h->n_bytes * 3;  /* 至少 1.5 bit/byte */
 #else

@@ -11,6 +11,7 @@
 #include "dhc_decode_engine.c"
 #include "dhc_model.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 #define CHECK(test) do { \
     if (!(test)) { \
@@ -18,6 +19,59 @@
         return 1; \
     } \
 } while (0)
+
+/* Build a complete set of dyadic frequencies including two singletons.
+ * Compare both builders, then check each original long-code transition
+ * against its subchannel, independently of the packed backup layout. */
+static int check_secondary(DhcCtx *ctx)
+{
+    enum { MAIN = 1 << DHC_MAIN_BITS };
+    static uint8_t input[1 << DHC_B_MAX];
+    for (int B = DHC_MAIN_BITS + 1; B <= DHC_B_MAX; ++B) {
+        const size_t bytes = table_bytes(table_slots(B, DHC_MAIN_BITS), DHC_MAIN_BITS);
+        uint64_t *a = malloc(bytes), *b = malloc(bytes);
+        CHECK(a && b);
+        ctx->B = B;
+        uint16_t levels[256];
+        input[0] = 0;
+        for (int i = 0; i < B; ++i)
+            memset(input + ((size_t)1 << i), i + 1, (size_t)1 << i);
+        dhc_normalize_freq_quantized(input, ctx->dhc_cache, B, 1 << B, levels);
+        CHECK(!dhc_build_model(ctx->ar, levels, ctx, NULL));
+        DhcDecBuilder model = {ctx->all_subs, ctx->n_subs, B, DHC_MAIN_BITS, NULL, 0};
+        DhcArena ar = ctx->ar;
+        CHECK(!build_dec_tables(&model, a, &ar));
+        ar = ctx->ar;
+        model.linear = 1;
+        CHECK(!build_dec_tables(&model, b, &ar));
+        CHECK(!memcmp(a, b, MAIN * sizeof(*a)));
+        unsigned seen = 0;
+        for (int i = 0; i < ctx->n_subs; ++i) {
+            const Sub s = ctx->all_subs[i];
+            const int bits = B - s.j - DHC_MAIN_BITS;
+            if (bits <= 0) continue;
+            const uint64_t jump = b[s.code_c >> bits];
+            const int extra = CELL_NBBITS(jump);
+            CHECK(!CELL_OUTLEN(jump) && extra >= bits && extra <= B - DHC_MAIN_BITS);
+            const unsigned width = 1u << (extra - bits);
+            const unsigned start = CELL_NEWBASE(jump) + (s.code_c % (1u << bits)) * width;
+            CHECK(start >= MAIN && start + width <= table_slots(B, DHC_MAIN_BITS));
+            const int read = B - s.j - extra - s.ell;
+            CHECK(read >= 0 && read <= DHC_MAIN_BITS);
+            for (unsigned j = 0; j < width; ++j) {
+                const uint64_t step = original_step(model.original, start + j);
+                CHECK(CELL_OUTLEN(step) == 1 && CELL_NBBITS(step) == read);
+                CHECK(CELL_NEWBASE(step) == ((s.sigma * width + j) << read));
+                CHECK(a[start + j] == b[start + j]);
+                ++seen;
+            }
+        }
+        CHECK(seen >= 2);
+        free(b);
+        free(a);
+    }
+    return 0;
+}
 
 int main(void)
 {
@@ -55,7 +109,7 @@ int main(void)
         if (s.symbol == 'B' && k == 3 && s.code_c == 3) covered |= 8;
     }
     CHECK(covered == 31);
-    DhcDecBuilder model = {subs, ctx.n_subs, ctx.B, DHC_MAIN_BITS, NULL};
+    DhcDecBuilder model = {subs, ctx.n_subs, ctx.B, DHC_MAIN_BITS, NULL, 0};
     CHECK(build_dec_tables(&model, cells, &ctx.ar) == 0);
 #ifdef DHC_BENCH_SINGLE_SYMBOL
     /* Enumerate all three-bit suffixes. Every path emits AAAB and consumes
@@ -99,6 +153,8 @@ int main(void)
     basic[0].newBase = 1;
     memcpy(original, basic, sizeof(original));
     CHECK(decompress_multi_streams(&h, basic, decoded, DHC_MAIN_BITS, ctx.B, original) < 0);
+    ctx.ar.top = 0;
+    CHECK(!check_secondary(&ctx));
     dhc_arena_free(&ctx.ar);
     dhc_arena_free(&cache);
     return 0;

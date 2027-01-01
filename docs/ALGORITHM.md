@@ -85,7 +85,11 @@ The builder can append the second symbol and defer the combined read. The code c
 
 Long prefixes use a secondary table. Its entrance in the primary table has zero output and consumes the extra index bits. A known redirect may be folded into the preceding step without appending a symbol. Once the next base points beyond the original primary table, merging stops. At segment ends the decoder writes only the bytes that fit. The [counter](../benchmarks/count_lookups.c) counts actual pointer advances, including zero-byte transitions.
 
-The portable builder processes aligned ranges. The vectorized builder checks eight candidates at a time with masked AVX-512 gathers. Both consult an unmerged copy of the primary table. A lookup means **one logical decoder step**. The [x86-64 decoding loop](../src/lib/core/dhc_decode_x86.h) loads fields of that entry separately. Four-stream interleaving schedules independent steps across streams and never combines bytes from different streams into one entry.
+The portable builder processes aligned ranges for skewed blocks. With more than 64 subchannels and at least three payload bits per input byte, it checks entries individually to avoid repeatedly saving and restoring short ranges. The vectorized builder checks eight candidates at a time with masked AVX-512 gathers. All paths use the same fusion rule and the same unmerged primary table. On pages that use the single-symbol table, the builder writes both ends of each run first. A singleton gets the same value twice. All larger runs have an even number of interior entries, which can be filled in pairs.
+
+To check the final state, the decoder replays only the steps that contributed output to the end of the segment. A secondary entry can start a fused lookup. Its original step always emits one byte and returns to the primary table, so its backup needs only the primary base and the bit count. These fit in 16 bits. The active entry still occupies eight bytes. At B = 14, the maximum of 2,560 secondary entries saves 15,360 bytes of scratch space. See the [lookup regression test](../tests/test_lookup.c).
+
+A lookup means **one logical decoder step**. The [x86-64 decoding loop](../src/lib/core/dhc_decode_x86.h) loads fields of that entry separately. Four-stream interleaving schedules independent steps across streams and never combines bytes from different streams into one entry.
 
 ## From input bytes to the table
 
