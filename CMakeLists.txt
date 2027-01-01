@@ -26,7 +26,7 @@ endif()
 
 option(DHC_BUILD_CLI "Build the dhc command line tool" ${DHC_TOP_LEVEL})
 option(DHC_BUILD_TESTS "Build DHC tests" ${DHC_TOP_LEVEL})
-option(DHC_BUILD_EXAMPLES "Build the file API example" OFF)
+option(DHC_BUILD_EXAMPLES "Build the file and block API examples" OFF)
 option(DHC_ENABLE_PROFILING "Collect detailed codec phase timings" OFF)
 option(DHC_ENABLE_MSVC_BMI2 "Build the MSVC x64 four-stream decoder with BMI2 runtime dispatch" OFF)
 option(DHC_ENABLE_X86_OPT "Optimize DHC for the build CPU (x86-64, BMI2, AVX2, GCC 13+)" OFF)
@@ -74,6 +74,9 @@ function(dhc_configure_target target)
 endfunction()
 
 add_library(dhc STATIC
+    src/lib/dhc.c
+    src/lib/dhc_block.c
+    src/lib/dhc_block_model.c
     src/lib/dhc_file.c
     src/lib/dhc_stream.c
     src/lib/common/dhc_arena.c
@@ -173,6 +176,12 @@ if(DHC_BUILD_EXAMPLES)
     add_executable(dhc_example examples/roundtrip.c)
     dhc_configure_target(dhc_example)
     target_link_libraries(dhc_example PRIVATE dhc::dhc)
+    add_executable(dhc_model_example examples/block_model.c)
+    dhc_configure_target(dhc_model_example)
+    target_link_libraries(dhc_model_example PRIVATE dhc::dhc)
+    add_executable(dhc_block_example examples/block_roundtrip.c)
+    dhc_configure_target(dhc_block_example)
+    target_link_libraries(dhc_block_example PRIVATE dhc::dhc)
 endif()
 
 if(DHC_BUILD_TESTS)
@@ -201,7 +210,7 @@ if(DHC_TOP_LEVEL)
         set(dhc_header "${CMAKE_CURRENT_BINARY_DIR}/dhc.h")
         file(WRITE "${dhc_header}" "${contents}")
     endif()
-    install(FILES "${dhc_header}" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(FILES "${dhc_header}" include/dhc_block.h include/dhc_block_model.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     if(DHC_BUILD_CLI)
         install(TARGETS dhc_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()

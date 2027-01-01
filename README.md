@@ -73,7 +73,7 @@ On Windows, use `python` and append `.exe` to both executable paths. The [driver
 
 ## Use cases
 
-DHC is a practical candidate for storage formats, columnar or telemetry blocks, binary resource pipelines, and custom compression formats that already operate on byte symbols. The current public API is file-oriented, while the benchmark and format documentation expose the codec behavior in detail.
+DHC is a practical candidate for storage formats, columnar or telemetry blocks, binary resource pipelines, and custom compression formats that already operate on byte symbols. Try the [experimental in-memory block API](docs/API.md#independent-blocks) for a custom container or the [file API](docs/API.md#file-operations) for a complete archive.
 
 ## Quick start
 

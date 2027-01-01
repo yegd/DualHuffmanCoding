@@ -25,9 +25,9 @@ static inline int dhc_read_varlen_u16(const uint8_t *src, int src_size,
     return *out >= 255 ? 3 : -1;
 }
 
-static int dhc_blk_parse_ans_header(const uint8_t *src, int src_size,
-                              uint32_t n_bytes, int prefix_size,
-                              DhcAnsBlkHeader *h)
+int dhc_blk_parse_ans_header(const uint8_t *src, int src_size,
+                             uint32_t n_bytes, int prefix_size,
+                             uint16_t levels[256], DhcAnsBlkHeader *h)
 {
     /* NULL 检查 */
     if (!src || !h || src_size < 0 || prefix_size < 0) return -1;
@@ -44,7 +44,7 @@ static int dhc_blk_parse_ans_header(const uint8_t *src, int src_size,
     if (src_size - off < (int)freq_len) return -1;
 
     /* 2. freq 段 (段长合法性由 parse_freq 内部校验) */
-    if (dhc_blk_parse_freq(src + off, (int)freq_len, h->enc_freq_bytes) < 0)
+    if (dhc_blk_parse_freq(src + off, (int)freq_len, levels) < 0)
         return -1;
     off += freq_len;
 
@@ -52,22 +52,18 @@ static int dhc_blk_parse_ans_header(const uint8_t *src, int src_size,
     return dhc_blk_parse_ans_stream(src + off, src_size - off, n_bytes, h);
 }
 
-
-static int decompress_ans_block(DhcCtx *ctx, const uint8_t *src, int src_size,
-                                uint8_t *dst, uint32_t size, int prefix_size)
+int dhc_decode_multi(DhcCtx *ctx, const uint16_t levels[256],
+                     const DhcAnsBlkHeader *streams, uint8_t *dst)
 {
-    DhcAnsBlkHeader header;
-    if (dhc_blk_parse_ans_header(src, src_size, size, prefix_size, &header) < 0)
-        return -1;
-
     DHC_PROFILE_TIME(start);
-    DhcArena ar = ctx->ar;
-    ctx->all_subs = dhc_arena_alloc_aligned(&ar, sizeof(Sub) * dhc_sub_limit(ctx->B), sizeof(Sub));
-    if (!ctx->all_subs || dhc_build_model(ar, header.enc_freq_bytes, ctx, NULL) < 0)
+    /* 子信道跨阶段存活，构树和解码表依次使用其后的同一段空间。 */
+    DhcWorkspace scratch;
+    ctx->all_subs = dhc_workspace_split(ctx->scratch, sizeof(Sub) * dhc_sub_limit(ctx->B),
+                                         sizeof(Sub), &scratch);
+    if (!ctx->all_subs || dhc_build_model(scratch, levels, ctx, NULL) < 0)
         return -1;
     DHC_PROFILE_ADD(dec_build_dhc, dhc_now_sec() - start);
-    /* ar 已越过子信道，后续表可以复用构树空间，但不能覆盖子信道。 */
-    return dhc_decode_ans_block(&header, ctx, dst, &ar);
+    return dhc_decode_ans_block(streams, ctx, dst, scratch);
 }
 
 int dhc_decompress_block(DhcCtx *ctx, const uint8_t *src, uint32_t src_size,
@@ -87,7 +83,11 @@ int dhc_decompress_block(DhcCtx *ctx, const uint8_t *src, uint32_t src_size,
         case DHC_BTYPE_MULTI: {
             if (!ctx || !ctx->dhc_cache || ctx->B < DHC_B_MIN || ctx->B > DHC_B_MAX ||
                 !size || size > INT_MAX - 3 || src_size > INT_MAX) return -1;
-            int written = decompress_ans_block(ctx, src, (int)src_size, dst, size, prefix);
+            uint16_t levels[256];
+            DhcAnsBlkHeader streams;
+            if (dhc_blk_parse_ans_header(src, (int)src_size, size, prefix, levels, &streams) < 0)
+                return -1;
+            int written = dhc_decode_multi(ctx, levels, &streams, dst);
             ctx->all_subs = NULL;
             if (written < 0) ctx->n_subs = 0;
             return written;

@@ -42,7 +42,7 @@ static size_t columns_size(int n)
 size_t dhc_tree_scratch(int B)
 {
     if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
-    return DHC_ARENA_BYTES(sizeof(TreeScratch), alignof(TreeScratch)) +
+    return DHC_ALIGNED_BYTES(sizeof(TreeScratch), alignof(TreeScratch)) +
            columns_size(dhc_sub_limit(B));
 }
 
@@ -186,12 +186,14 @@ static void record_depths(uint8_t *depth, const uint16_t *code, const Level *lev
     }
 }
 
-int dhc_build_tree(DhcArena ar, Sub *subs, int n, int B)
+int dhc_build_tree(DhcWorkspace scratch, Sub *subs, int n, int B)
 {
     if (!subs || B < DHC_B_MIN || B > DHC_B_MAX || n < 1 || n > dhc_sub_limit(B)) return -1;
-    TreeScratch *tmp = dhc_arena_alloc_aligned(&ar, sizeof(*tmp), alignof(TreeScratch));
-    uint16_t *ids = dhc_arena_alloc(&ar, columns_size(n));
-    if (!tmp || !ids) return -1;
+    uint8_t *base = dhc_workspace_split(scratch, sizeof(TreeScratch) + columns_size(n),
+                                        alignof(TreeScratch), NULL);
+    if (!base) return -1;
+    TreeScratch *tmp = (TreeScratch *)base;
+    uint16_t *ids = (uint16_t *)(base + sizeof(*tmp));
     uint16_t *keys = ids + (2*n - 1);
 
     int (*bins)[BUCKETS] = tmp->bins;

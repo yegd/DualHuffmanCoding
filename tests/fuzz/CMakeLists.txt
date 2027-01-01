@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+cmake_minimum_required(VERSION 3.16)
+project(dhc_fuzz LANGUAGES C)
+if(NOT CMAKE_C_COMPILER_ID STREQUAL "Clang")
+    message(FATAL_ERROR "Use Clang with libFuzzer, AddressSanitizer and UBSan")
+endif()
+add_subdirectory(../.. dhc-source)
+add_executable(fuzz_block block.c)
+target_compile_features(fuzz_block PRIVATE c_std_11)
+target_link_libraries(fuzz_block PRIVATE dhc::dhc)
+foreach(target dhc fuzz_block)
+    target_compile_options(${target} PRIVATE -fsanitize=fuzzer-no-link,address,undefined
+                           -fno-sanitize-recover=all -fno-omit-frame-pointer)
+endforeach()
+target_link_options(fuzz_block PRIVATE -fsanitize=fuzzer,address,undefined)

@@ -26,7 +26,7 @@ The build helpers `.\scripts\build_main.bat` and `bash scripts/build.sh` honor `
 | --- | --- | --- |
 | `DHC_BUILD_CLI` | ON | Build target `dhc_cli` with output name `dhc` |
 | `DHC_BUILD_TESTS` | ON | Register CTest tests, including format vectors |
-| `DHC_BUILD_EXAMPLES` | OFF | Build `dhc_example` |
+| `DHC_BUILD_EXAMPLES` | OFF | Build `dhc_example` and `dhc_block_example` |
 | `DHC_ENABLE_MSVC_BMI2` | OFF | Build the optional four-stream decoder with MSVC x64 and MASM. CPUs without BMI2 use the C loop. |
 | `DHC_ENABLE_X86_OPT` | OFF | Target the local x86-64 CPU with GCC 13+, BMI2 and AVX2. Use AVX2 to pack four streams, build subchannels and pair tree nodes on short pages. Enable AVX-512 table merging when available at compile time. |
 | `DHC_ENABLE_PROFILING` | OFF | Record and print detailed timing for individual codec phases in benchmarks |

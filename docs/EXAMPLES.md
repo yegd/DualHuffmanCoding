@@ -10,6 +10,17 @@ SPDX-License-Identifier: MIT
 
 Run the following from the project root after a Ninja build with `DHC_BUILD_EXAMPLES=ON`. In PowerShell, use `.\build\dhc.exe` and `.\build\dhc_example.exe` in place of the POSIX paths.
 
+## Try the in-memory API
+
+Run these examples without any input files.
+
+```sh
+./build/dhc_block_example
+./build/dhc_model_example
+```
+
+[block_roundtrip.c](../examples/block_roundtrip.c) shows the one-shot calls. [block_model.c](../examples/block_model.c) initializes one workspace, transmits a distribution once and compares complete blocks with unframed payloads. The [Blosc2 integration](../examples/blosc2/) builds separately with an installed C-Blosc2 package. See the [block API contract](API.md#independent-blocks) for buffer sizing and ownership.
+
 ## Verify a round trip
 
 ```sh

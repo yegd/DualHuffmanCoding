@@ -140,11 +140,11 @@ int main(int argc, char **argv)
     uint8_t *restored = malloc(size);
     int *lens = malloc(count * sizeof(*lens));
     DhcCtx ctx = {0};
-    if (!src || !packed || !restored || !lens || dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(DHC_DEFAULT_B, BLOCK)) < 0)
-        goto cleanup;
-    ctx.B = DHC_DEFAULT_B;
-    ctx.dhc_cache = dhc_tables_create(&ctx.ar, ctx.B);
-    if (!ctx.dhc_cache || fread(src, 1, size, stdin) != size) goto cleanup;
+    const size_t bytes = dhc_roundtrip_workspace(DHC_DEFAULT_B, BLOCK);
+    DhcWorkspace storage = {malloc(bytes), bytes};
+    if (!src || !packed || !restored || !lens ||
+        dhc_init_context(&ctx, DHC_DEFAULT_B, storage) < 0 ||
+        fread(src, 1, size, stdin) != size) goto cleanup;
     memset(packed, 0, count * CAP);
     for (int i = 0; i < CODECS; ++i) {
         enum Codec codec = (enum Codec)((i + first) % CODECS);
@@ -155,7 +155,7 @@ int main(int argc, char **argv)
     }
     status = 0;
 cleanup:
-    dhc_arena_free(&ctx.ar);
+    free(storage.base);
     free(lens);
     free(restored);
     free(packed);

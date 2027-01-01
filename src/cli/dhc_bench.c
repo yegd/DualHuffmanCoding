@@ -193,8 +193,9 @@ static int prob_fits(size_t size)
     const uint32_t block = 1u << DHC_DEFAULT_BLOCK_LOG2;
     const uint32_t raw = size < block ? (uint32_t)size : block;
     int sync = 1;
-    return dhc_pipeline_capacity(DHC_DEFAULT_B, dhc_encode_scratch(DHC_DEFAULT_B, raw),
-                                 raw, raw + DHC_BLK_HDR_MAX_SIZE, index, DHC_MEMORY_BUDGET, &sync) != 0;
+    const size_t scratch = dhc_encode_scratch(DHC_DEFAULT_B, raw);
+    return dhc_pipeline_capacity(dhc_codec_workspace(DHC_DEFAULT_B, scratch), raw,
+                                 raw + DHC_BLK_HDR_MAX_SIZE, index, DHC_MEMORY_BUDGET, &sync) != 0;
 }
 
 int dhc_bench_prob(double p, size_t size) {

@@ -32,10 +32,10 @@
 #endif
 
 /* ============================================================
- * [1] count_raw — 字节直方图 (小块直接计数，大块 8 路并行)  [纯函数, 与 T 无关]
+ * [1] dhc_count_raw — 字节直方图 (小块直接计数，大块 8 路并行)  [纯函数, 与 T 无关]
  * ============================================================ */
 
-MEM_STATIC void count_raw(const uint8_t *block, const int n_bytes, uint32_t raw[256])
+void dhc_count_raw(const uint8_t *block, const int n_bytes, uint32_t raw[256])
 {
     const uint8_t *ip   = block;
     const uint8_t *iend = block + n_bytes;
@@ -577,12 +577,22 @@ static TableLayout table_layout(int B)
     return size;
 }
 
+static size_t table_storage_size(TableLayout size)
+{
+    return sizeof(DhcTables) + size.levels * sizeof(SubCache) + size.subs * sizeof(Sub);
+}
+
+size_t dhc_tables_bytes(const DhcTables *T)
+{
+    /* 计入最后一项模板后的批读余量。 */
+    TableLayout size = {T->n_levels, T->sub_cache_used + DHC_MAX_SUBS_PER_SYM};
+    return table_storage_size(size);
+}
+
 size_t dhc_table_workspace(int B)
 {
     if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
-    TableLayout size = table_layout(B);
-    return DHC_ARENA_BYTES(sizeof(DhcTables) + size.levels * sizeof(SubCache) +
-                           size.subs * sizeof(Sub), 8);
+    return DHC_ALIGNED_BYTES(table_storage_size(table_layout(B)), _Alignof(DhcTables));
 }
 
 /* ============================================================
@@ -597,19 +607,20 @@ size_t dhc_table_workspace(int B)
  *  每次初始化都重新构建，后续块复用同一张表。
  * ============================================================ */
 
-DhcTables *dhc_tables_create(DhcArena *arena, int B)
+const DhcTables *dhc_tables_create(DhcWorkspace storage, int B)
 {
-    if (!arena || B < DHC_B_MIN || B > DHC_B_MAX) return NULL;
-    _Static_assert(sizeof(DhcTables) % _Alignof(SubCache) == 0 &&
-                   sizeof(SubCache) % _Alignof(Sub) == 0, "table layout padding");
-    TableLayout size = table_layout(B);
-    DhcArena a = *arena;
-    DhcTables *T = dhc_arena_alloc_aligned(&a, sizeof(*T), 8);
-    if (!T || size.levels > DHC_N_LEVELS_MAX) return NULL;
+    if (B < DHC_B_MIN || B > DHC_B_MAX) return NULL;
+    _Static_assert(_Alignof(DhcTables) >= _Alignof(SubCache) &&
+                   _Alignof(SubCache) >= _Alignof(Sub), "table layout alignment");
+    const TableLayout size = table_layout(B);
+    /* 一次核对整张表的范围，容量不足时不写入半张表。 */
+    uint8_t *base = dhc_workspace_split(storage, table_storage_size(size),
+                                        _Alignof(DhcTables), NULL);
+    if (!base || size.levels > DHC_N_LEVELS_MAX) return NULL;
+    DhcTables *T = (DhcTables *)base;
     memset(T, 0, sizeof(*T));
-    T->cache = dhc_arena_alloc(&a, size.levels * sizeof(SubCache));
-    T->sub_cache = dhc_arena_alloc(&a, size.subs * sizeof(Sub));
-    if (!T->cache || !T->sub_cache) return NULL;
+    T->cache = (SubCache *)(base + sizeof(*T));
+    T->sub_cache = (Sub *)(base + sizeof(*T) + size.levels * sizeof(SubCache));
     T->cache[0] = (SubCache){0};
     memset(T->sub_cache, 0, size.subs * sizeof(Sub));
     const uint32_t L_MAX = 1u << B;
@@ -657,7 +668,6 @@ DhcTables *dhc_tables_create(DhcArena *arena, int B)
     if ((unsigned)lv != size.levels ||
         T->sub_cache_used + DHC_MAX_SUBS_PER_SYM != size.subs) return NULL;
     T->n_levels = (uint16_t)lv;
-    *arena = a;
     return T;
 }
 
@@ -665,12 +675,40 @@ DhcTables *dhc_tables_create(DhcArena *arena, int B)
  * 块级接口
  * ============================================================ */
 
+/* v0 的档位表随精度增大只追加新档。恢复代表频率后才能求和。
+ * 文件解码仍直接使用头部声明的 B，由 dhc_build_subs 核对总量。 */
+DhcStatus dhc_precision_from_levels(const DhcTables *T, const uint16_t levels[256], int *B)
+{
+    uint32_t sum = 0;
+    unsigned symbols = 0;
+    for (int i = 0; i < 256; ++i) {
+        symbols += levels[i] != 0;
+        if (levels[i] >= T->n_levels)
+            return T->n_levels_at_B[DHC_B_MAX] ? DHC_INVALID_FORMAT : DHC_RESOURCE_ERROR;
+        sum += T->level_freq[levels[i]];
+    }
+    if (symbols < 2) return DHC_INVALID_FORMAT;
+    if (sum < (1u << DHC_B_MIN) || sum > (1u << DHC_B_MAX) || (sum & (sum - 1)))
+        return DHC_INVALID_FORMAT;
+    int bits = (int)BIT_highbit32(sum);
+    if (!T->n_levels_at_B[bits]) return DHC_RESOURCE_ERROR;
+    *B = bits;
+    return DHC_OK;
+}
+
 void dhc_normalize_freq_quantized(
     const uint8_t *block, const DhcTables *T, int B, int n_bytes,
     uint16_t enc_bytes[256])
 {
     uint32_t raw[256];
-    count_raw(block, n_bytes, raw);
+    dhc_count_raw(block, n_bytes, raw);
+    dhc_normalize_counts(raw, T, B, n_bytes, enc_bytes);
+}
+
+void dhc_normalize_counts(
+    const uint32_t raw[256], const DhcTables *T, int B, int n_bytes,
+    uint16_t enc_bytes[256])
+{
     normalize_levels(T, B, raw, n_bytes, enc_bytes);
 }
 

@@ -37,13 +37,11 @@ static int check_secondary(DhcCtx *ctx)
         for (int i = 0; i < B; ++i)
             memset(input + ((size_t)1 << i), i + 1, (size_t)1 << i);
         dhc_normalize_freq_quantized(input, ctx->dhc_cache, B, 1 << B, levels);
-        CHECK(!dhc_build_model(ctx->ar, levels, ctx, NULL));
+        CHECK(!dhc_build_model(ctx->scratch, levels, ctx, NULL));
         DhcDecBuilder model = {ctx->all_subs, ctx->n_subs, B, DHC_MAIN_BITS, NULL, 0};
-        DhcArena ar = ctx->ar;
-        CHECK(!build_dec_tables(&model, a, &ar));
-        ar = ctx->ar;
+        CHECK(!build_dec_tables(&model, a, ctx->scratch));
         model.linear = 1;
-        CHECK(!build_dec_tables(&model, b, &ar));
+        CHECK(!build_dec_tables(&model, b, ctx->scratch));
         CHECK(!memcmp(a, b, MAIN * sizeof(*a)));
         unsigned seen = 0;
         for (int i = 0; i < ctx->n_subs; ++i) {
@@ -76,7 +74,7 @@ static int check_secondary(DhcCtx *ctx)
 int main(void)
 {
     enum { EXAMPLE_B = 14 };  /* docs/ALGORITHM.md 中的固定状态图。 */
-    static DhcTables *tables;
+    static const DhcTables *tables;
     static Sub subs[DHC_MAX_TOTAL_SUBS];
     static uint64_t cells[(2u << EXAMPLE_B) + (2u << DHC_MAIN_BITS)];
     uint8_t input[4096];
@@ -84,17 +82,19 @@ int main(void)
     DhcCtx ctx = {0};
     ctx.B = EXAMPLE_B;
     ctx.all_subs = subs;
-    CHECK(dhc_arena_init(&ctx.ar, dhc_decode_scratch(ctx.B)) == 0);
-    DhcArena cache;
-    CHECK(dhc_arena_init(&cache, dhc_table_workspace(DHC_B_MAX)) == 0);
-    tables = dhc_tables_create(&cache, DHC_B_MAX);
+    ctx.scratch.capacity = dhc_decode_scratch(DHC_B_MAX);
+    ctx.scratch.base = malloc(ctx.scratch.capacity);
+    CHECK(ctx.scratch.base);
+    const size_t bytes = dhc_table_workspace(DHC_B_MAX);
+    DhcWorkspace cache = {malloc(bytes), bytes};
+    tables = dhc_tables_create(cache, DHC_B_MAX);
     CHECK(tables);
     ctx.dhc_cache = tables;
     for (size_t i = 0; i < sizeof(input); i++) input[i] = "AAAB"[i % 4];
     dhc_normalize_freq_quantized(input, tables, ctx.B, sizeof(input), levels);
     CHECK(tables->level_freq[levels['A']] == 12288);
     CHECK(tables->level_freq[levels['B']] == 4096);
-    CHECK(dhc_build_model(ctx.ar, levels, &ctx, NULL) == 0);
+    CHECK(dhc_build_model(ctx.scratch, levels, &ctx, NULL) == 0);
     CHECK(ctx.n_subs == 5);
 
     /* The five prefixes partition 2^14 slots, independently of leaf order. */
@@ -110,7 +110,7 @@ int main(void)
     }
     CHECK(covered == 31);
     DhcDecBuilder model = {subs, ctx.n_subs, ctx.B, DHC_MAIN_BITS, NULL, 0};
-    CHECK(build_dec_tables(&model, cells, &ctx.ar) == 0);
+    CHECK(build_dec_tables(&model, cells, ctx.scratch) == 0);
 #ifdef DHC_BENCH_SINGLE_SYMBOL
     /* Enumerate all three-bit suffixes. Every path emits AAAB and consumes
      * exactly those three bits, so the final state equals the suffix. */
@@ -153,9 +153,8 @@ int main(void)
     basic[0].newBase = 1;
     memcpy(original, basic, sizeof(original));
     CHECK(decompress_multi_streams(&h, basic, decoded, DHC_MAIN_BITS, ctx.B, original) < 0);
-    ctx.ar.top = 0;
     CHECK(!check_secondary(&ctx));
-    dhc_arena_free(&ctx.ar);
-    dhc_arena_free(&cache);
+    free(ctx.scratch.base);
+    free(cache.base);
     return 0;
 }

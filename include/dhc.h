@@ -12,7 +12,7 @@
  * 请使用可信且稳定的目录，协调同一路径的并发写入。替换会创建新的文件对象，
  * 支持权限控制时默认仅允许当前用户访问，原目标的共享权限不会保留。
  * 空路径参数返回 DHC_INVALID_ARGUMENT，
- * 找不到输入文件时返回 DHC_IO_ERROR。接口仅处理完整文件。
+ * 找不到输入文件时返回 DHC_IO_ERROR。内存块接口见 dhc_block.h。
  *
  * @code{.c}
  * #include <dhc.h>
@@ -68,16 +68,18 @@ unsigned dhc_version_number(void);
 #error "DHC_DEFAULT_BLOCK_LOG2 must be 12 or in [17, 29]"
 #endif
 
-/** 文件操作的返回值。请比较具名常量，避免依赖错误编号。 */
+/** 文件操作和块操作的状态。请比较具名常量，避免依赖错误编号。 */
 typedef enum {
     DHC_OK = 0,                  /**< 操作成功。 */
-    DHC_INVALID_ARGUMENT = -1,   /**< 路径为 NULL、空字符串或指向同一个文件。 */
+    DHC_INVALID_ARGUMENT = -1,   /**< 路径、缓冲区或其他调用参数无效。 */
     DHC_IO_ERROR = -2,           /**< 找不到输入文件，或打开、定位、读写、关闭或替换失败。 */
     DHC_RESOURCE_ERROR = -3,     /**< 内存、工作区或后台线程资源不足。 */
-    DHC_INVALID_FORMAT = -4,     /**< 文件截断、格式不合法或版本不支持。 */
+    DHC_INVALID_FORMAT = -4,     /**< 数据截断、格式不合法或版本不支持。 */
     DHC_CHECKSUM_MISMATCH = -5,  /**< 解压后数据的 CRC32C 与文件头不匹配。 */
     DHC_SIZE_LIMIT = -6,         /**< 超过本地输入、输出、块数或解压倍率上限。 */
-    DHC_ENCODE_ERROR = -7        /**< 无法生成合法的压缩块或文件头。 */
+    DHC_ENCODE_ERROR = -7,       /**< 无法生成合法的压缩块或文件头。 */
+    DHC_OUTPUT_TOO_SMALL = -8,   /**< 块操作的输出缓冲区容量不足。 */
+    DHC_MODEL_MISMATCH = -9      /**< 直方图或复用表与当前块不匹配。 */
 } DhcStatus;
 
 /** 单次调用的统计结果，字节数按本次操作的读写方向计算。 */

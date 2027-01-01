@@ -80,19 +80,15 @@
  * 类型定义
  * ========================================================================== */
 
-/* ANS 块解析结果
+/* 四路码流视图。频率档位只用于建模，不随码流传入解码热循环。
  *
  * 字段语义:
  *   n_bytes             : 原始 (未压缩) 字节数, 用于解码输出缓冲边界校验
- *   enc_freq_bytes[]    : 解码后的 level 数组 (值域 [0, DHC_LEVEL_MAX)),
- *                         用于重建 ANS 解码器的频率表.
- *                         由 dhc_blk_parse_freq 在解析四条流之前填充
  *   payload             : ANS 编码数据起点 (指向 src 内部, 不拥有所有权)
  *   stream_sizes[]      : 4 条流各自的字节数
  */
 typedef struct {
     uint32_t       n_bytes;
-    uint16_t       enc_freq_bytes[DHC_LEVEL_COUNT];
     const uint8_t *payload;
     uint32_t       stream_sizes[DHC_NB_STREAMS];
 } DhcAnsBlkHeader;
@@ -222,7 +218,6 @@ int dhc_blk_encode_stream_sizes(const uint32_t stream_sizes[4],
 /* 解析字节流段
  *
  * 只填充 h 的流视图部分 (n_bytes / stream_sizes / payload),
- * 不修改已解析的 enc_freq_bytes。
  *
  * 参数:
  *   src / src_size : 段边界, src_size 由外部容器传入

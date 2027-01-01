@@ -3,6 +3,7 @@
 #include "dhc_model.h"
 #include "dhc_tree.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CHECK(expr) do { \
@@ -13,7 +14,7 @@
 } while (0)
 
 enum { MAX_STATES = 1 << DHC_B_MAX };
-static DhcTables *tables;
+static const DhcTables *tables;
 static Sub subs[DHC_MAX_TOTAL_SUBS];
 
 static int level_of(int f)
@@ -124,7 +125,7 @@ static int check_model(DhcCtx *ctx, int dominant, int second, int third)
     levels[1] = (uint16_t)level_of(second);
     levels[2] = (uint16_t)level_of(third);
     CHECK(levels[dominant] && levels[1] && (!third || levels[2]));
-    CHECK(dhc_build_model(ctx->ar, levels, ctx, tt) == 0);
+    CHECK(dhc_build_model(ctx->scratch, levels, ctx, tt) == 0);
     for (int x = 0; x < L; ++x) {
         next[x] = -2;
         encoder[x] = mark[x] = -1;
@@ -183,13 +184,15 @@ int main(void)
 {
     DhcCtx ctx = {0};
     ctx.all_subs = subs;
-    DhcArena cache;
-    CHECK(dhc_arena_init(&cache, dhc_table_workspace(DHC_B_MAX)) == 0);
-    tables = dhc_tables_create(&cache, DHC_B_MAX);
+    const size_t bytes = dhc_table_workspace(DHC_B_MAX);
+    DhcWorkspace cache = {malloc(bytes), bytes};
+    tables = dhc_tables_create(cache, DHC_B_MAX);
     CHECK(tables);
     ctx.dhc_cache = tables;
     CHECK(check_symbol_order() == 0);
-    CHECK(dhc_arena_init(&ctx.ar, dhc_tree_scratch(DHC_B_MAX)) == 0);
+    ctx.scratch.capacity = dhc_tree_scratch(DHC_B_MAX);
+    ctx.scratch.base = malloc(ctx.scratch.capacity);
+    CHECK(ctx.scratch.base);
     for (int B = DHC_B_MIN; B <= DHC_B_MAX; ++B) {
         ctx.B = B;
         CHECK(check_levels(B) == 0);
@@ -205,7 +208,7 @@ int main(void)
     ctx.B = 14;
     CHECK(check_model(&ctx, 0, 304, 16) == 0);
     CHECK(check_model(&ctx, 255, 184, 8) == 0);
-    dhc_arena_free(&ctx.ar);
-    dhc_arena_free(&cache);
+    free(ctx.scratch.base);
+    free(cache.base);
     return 0;
 }

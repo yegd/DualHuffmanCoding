@@ -12,7 +12,6 @@
 #include <stdint.h>
 #include "dhc_block_format.h"   /* for DhcAnsBlkHeader */
 #include "dhc_common.h"
-#include "dhc_arena.h"
 
 /* 临时空间上界，含最坏对齐填充，不含文件级量化表及 I/O 缓冲。 */
 size_t dhc_decode_scratch(int B);
@@ -43,13 +42,13 @@ static inline int dhc_use_page_table(const DhcAnsBlkHeader *h, int B, int n_subs
  * @param[in] h 已解析的块头，包含各段码流地址和长度信息。
  * @param[in] ctx 由 dhc_build_model 重建的子信道及状态前缀。
  * @param[out] dst 输出缓冲区，容量至少为 h->n_bytes，与码流不重叠。
- * @param[in,out] ar 已跳过当前子信道数组，供主表、二级表和临时副本使用。
+ * @param[in] scratch 主表、二级表和临时副本的空间，与子信道数组分离。
  * @return 成功返回 h->n_bytes，建表或解码失败返回 -1。
  */
 int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
                          const DhcCtx          *ctx,
                          uint8_t               *dst,
-                         DhcArena              *ar);
+                         DhcWorkspace           scratch);
 
 #ifdef DHC_COUNT_LOOKUPS
 #include "dhc_platform.h"

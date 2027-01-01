@@ -9,7 +9,7 @@
 #ifndef DHC_COMMON_H
 #define DHC_COMMON_H
 
-#include "dhc_arena.h"
+#include "dhc_memory.h"
 #include "dhc_limits.h"
 
 /* ===================================================================
@@ -67,7 +67,7 @@ typedef struct {
     uint16_t F;           /* 当前档位对应的总频率 */
 } SubCache;
 
-typedef struct {
+typedef struct DhcBlockTables {
     uint32_t sub_cache_used;                      /* 已生成的模板项数 */
     uint16_t n_levels;                            /* 有效档位数 */
     uint16_t n_levels_at_B[DHC_B_MAX + 1];
@@ -82,7 +82,7 @@ typedef struct {
 typedef struct {
     int              B;          /* 实际精度，不超过模板建表上限 */
     int              n_subs;     /* 块返回后仅成功的 MULTI 保留计数 */
-    DhcArena         ar;         /* 按值借出游标，底层临时区可被下一阶段覆盖 */
+    DhcWorkspace     scratch;    /* 借用的逐块临时区，与模板和输入输出分离 */
     const DhcTables *dhc_cache;  /* 跨块复用的档位和子信道模板 */
     Sub             *all_subs;   /* 仅供当前块建模和建表，块返回时为空 */
 } DhcCtx;
