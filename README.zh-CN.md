@@ -4,21 +4,23 @@
 SPDX-License-Identifier: MIT
 -->
 
-# DHC · C11 高性能熵编码库
+# 对偶霍夫曼编码（DHC）· C11 多符号 tANS 熵编码库
 
 [![Build and test](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml/badge.svg)](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 [English](README.md) · [适用场景](#适用场景) · [快速上手](#快速上手) · [算法原理](#算法原理) · [性能实测](#性能实测) · [C 接口](#接入项目) · [MIT](LICENSE)
 
-DHC（Dual Huffman Coding）是一个面向无损压缩的高性能 **C11 熵编码库**。它用双侧前缀码构建表式**非对称数字系统（tANS/ANS）**，解码时**一次查表最多能从同一条码流中连续输出四个字节**。
+DHC（Dual Huffman Coding）是用于无损压缩的 C11 熵编码库。它用双侧前缀码构建表式非对称数字系统（tANS），**一次查表最多能从同一条码流中连续解出四个字节**。
 
-DHC 面向块式存储、遥测数据、二进制资源和自定义压缩格式中的熵编码阶段，重点关注解码吞吐与可控的工作区。项目提供 CMake 库目标、命令行压缩工具、通用 C 实现，以及可选的 AVX2/BMI2 加速路径。
+用单线程解码 Silesia 全部 12 个文件，按 128 KiB 分块，DHC 的解码吞吐量在 **Intel 上是 FSE 0.9.0 的 2.13 倍，在鲲鹏上是 2.17 倍**。两者的块输出分别占输入的 61.931% 和 61.957%。[测试方法与原始数据](docs/benchmarks/6b4f9c9/README.md)
+
+[**动手试试单次查表解码**](https://yegd.github.io/DualHuffmanCoding/zh/) · [切换处理器和块大小对比性能](https://yegd.github.io/DualHuffmanCoding/zh/#bench) · [AtomGit](https://atomgit.com/lzuorc/DualHuffmanCoding)
 
 ## 项目特点
 
-- 通过多符号表项合并提升 tANS 解码吞吐。
+- 通用 C 解码器支持多符号表项合并，可选 AVX2/BMI2 加速。
 - 对每个数据块独立建立字节频率模型。
-- 使用 C11 编写，支持 CMake 集成，采用 MIT 许可证。
+- 提供 CMake 库目标与命令行压缩工具，采用 MIT 许可证。
 - 提供高偏斜数据和 Silesia 语料上的 FSE 对比实验。
 - 提供带 CRC32C 和解码资源限制的文件压缩接口。
 
@@ -28,12 +30,12 @@ DHC 面向块式存储、遥测数据、二进制资源和自定义压缩格式�
 >
 > 任何版本更新都可能调整接口和文件格式，**不保证跨版本兼容**。请参阅[归档保留建议](#beta-兼容性)。
 
-默认使用 **128 KiB** 独立块。在两台处理器上，DHC 解码完整 Silesia 语料的速度都超过随库 FSE 0.9.0 的两倍。下表给出 DHC 的单线程解码速度，括号内为 DHC 与 FSE 的速度比。[测试方法与原始数据](docs/benchmarks/6b4f9c9/README.md)
+下表给出 **128 KiB** 独立块下 DHC 的单线程解码速度中位数，括号内为其与随库 FSE 0.9.0 的速度比。prob80 是合成样本，其中约 80% 的字节取值相同。
 
 | 输入 | Intel Core Ultra 5 225H · MSVC | 鲲鹏 920 · GCC | 块输出大小（DHC / FSE） |
 | --- | ---: | ---: | ---: |
-| prob80 · 16 MiB | 5,479.5 MiB/s（**7.47×**） | 2,607.2 MiB/s（**7.11×**） | 0.9081 / 0.9050 比特/字节 |
 | Silesia · 12 个文件 | 1,816.3 MiB/s（**2.13×**） | 935.5 MiB/s（**2.17×**） | 原文的 61.931% / 61.957% |
+| prob80 · 16 MiB | 5,479.5 MiB/s（**7.47×**） | 2,607.2 MiB/s（**7.11×**） | 0.9081 / 0.9050 比特/字节 |
 
 ## 适用场景
 

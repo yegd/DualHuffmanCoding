@@ -4,21 +4,23 @@
 SPDX-License-Identifier: MIT
 -->
 
-# DHC · Fast C11 Entropy Coding Library
+# Dual Huffman Coding (DHC) · Multi-symbol tANS entropy coding in C11
 
 [![Build and test](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml/badge.svg)](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 [简体中文](README.zh-CN.md) · [Use cases](#use-cases) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Measurements](#measurements) · [C API](#use-the-library) · [MIT](LICENSE)
 
-DHC (Dual Huffman Coding) is a high-performance **C11 entropy coding library** for lossless compression. It combines paired prefix codes with tabled **Asymmetric Numeral Systems (tANS/ANS)** to decode **up to four consecutive bytes from one stream per table lookup**.
+DHC is a C11 library for the entropy coding stage of lossless compression. It uses paired prefix codes to build a tabled asymmetric numeral system (tANS). **One table lookup can decode up to four consecutive bytes from the same stream.**
 
-DHC is designed for the entropy-coding stage of block-oriented storage, telemetry, binary assets, and other systems where fast decoding and predictable working memory matter. It provides a CMake library target, a command-line compressor, a portable C implementation, and optional AVX2/BMI2 acceleration.
+On the 12 files of the Silesia corpus, DHC reached **2.13× the decode throughput of FSE 0.9.0 on Intel and 2.17× on Kunpeng**. Both used one thread and 128 KiB blocks. Block output was 61.931% of the input for DHC and 61.957% for FSE. [Method and raw results](docs/benchmarks/6b4f9c9/README.md)
+
+[**Try the interactive decoder**](https://yegd.github.io/DualHuffmanCoding/) · [Compare CPUs and block sizes](https://yegd.github.io/DualHuffmanCoding/#bench) · [AtomGit](https://atomgit.com/lzuorc/DualHuffmanCoding)
 
 ## Why DHC
 
-- High-throughput tANS decoding with multi-symbol table fusion.
+- Portable C decoder with multi-symbol table fusion and optional AVX2/BMI2 acceleration.
 - Independent byte-frequency modeling for each block.
-- C11 source with CMake integration and an MIT license.
+- CMake library target and command-line compressor under the MIT license.
 - Reproducible comparisons with FSE on skewed data and the Silesia corpus.
 - File compression and decompression with CRC32C and decoder resource limits.
 
@@ -28,12 +30,12 @@ DHC is designed for the entropy-coding stage of block-oriented storage, telemetr
 >
 > The API and file format may change in any release. Cross-version compatibility is not guaranteed. [Retaining archives](#beta-compatibility)
 
-With the default **128 KiB** blocks, DHC decoded the full Silesia corpus at more than twice the throughput of the bundled FSE 0.9.0 on both CPUs. The table shows single-thread DHC decode rates and the DHC/FSE speed ratio in parentheses. [Method and raw results](docs/benchmarks/6b4f9c9/README.md)
+The table shows median single-thread DHC decode rates for **128 KiB** blocks, with the ratio to the bundled FSE 0.9.0 in parentheses. The synthetic prob80 sample has one symbol accounting for about 80% of the input.
 
 | Input | Intel Core Ultra 5 225H · MSVC | Kunpeng 920 · GCC | DHC / FSE block output |
 | --- | ---: | ---: | ---: |
-| prob80 · 16 MiB | 5,479.5 MiB/s (**7.47×**) | 2,607.2 MiB/s (**7.11×**) | 0.9081 / 0.9050 bits per byte |
 | Silesia · 12 files | 1,816.3 MiB/s (**2.13×**) | 935.5 MiB/s (**2.17×**) | 61.931% / 61.957% of input |
+| prob80 · 16 MiB | 5,479.5 MiB/s (**7.47×**) | 2,607.2 MiB/s (**7.11×**) | 0.9081 / 0.9050 bits per byte |
 
 ## Use cases
 
