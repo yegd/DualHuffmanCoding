@@ -134,7 +134,7 @@ size_t encode_counted(const DhcBlockContext *ctx, void *dst, size_t cap,
 
 1. 调用 `dhc_block_context_init` 即可覆盖下面的建表和用表工作区。需要单独规划建表内存时，先用 `dhc_block_tables_init` 准备精度模板。把模板和至少 `dhc_model_scratch_size(B)` 字节的临时区填入 `DhcBlockContext`。这个查询针对实际 B。可能用多个精度时分别查询再取最大值。
 2. 编码端用 `dhc_frequency_normalize(&f, ctx.tables, counts, B)` 生成 `DhcFrequency`。合并样本的总计数可以和单块长度不同，上限为 `DHC_BLOCK_MAX_SIZE`。要求至少两个非零符号，且数量不超过 `2^B`。若 B=8 且 256 个符号都出现，所有状态都会被均分，完整块会回退为 RAW。
-3. 解码端可以用 `dhc_block_read_frequency` 读取完整块。RAW / RLE 时成功返回且 `f.bits == 0`，直接普通解压即可。外部已有独立的 v0 频率段时，使用 `dhc_frequency_read` 并传准确段长。写入用 `dhc_frequency_write`，只写 EG-k 字节，段长另存。容量上限为 `DHC_FREQUENCY_MAX_SIZE`。超出 v0 频率段预算时，写段返回 `DHC_ENCODE_ERROR`，编码表初始化失败。直接复制 C 结构体不能持久化模型。
+3. 用 `dhc_block_read_frequency` 从完整块提取模型。它不解码各路码流，成功也不能保证载荷有效。RAW / RLE 时成功返回且 `f.bits == 0`，直接普通解压即可。外部已有[独立频率段](BLOCK_FORMAT.zh-CN.md#频率段和精度)时，使用 `dhc_frequency_read` 并传准确段长。`dhc_frequency_write` 写出最后一个非零档位的符号编号、k、档位码字和填充位，段长另存。容量上限为 `DHC_FREQUENCY_MAX_SIZE`。超出 v0 频率段预算时，写段返回 `DHC_ENCODE_ERROR`，编码表初始化失败。直接复制 C 结构体不能持久化模型。
 4. 用 `dhc_ctable_size(B)` 和 `dhc_dtable_size(B)` 分别规划长期存储，按需要调用 `dhc_ctable_init`、`dhc_dtable_init`。若只做一种操作，只需相应的表。两次建表可串行使用同一段临时区。初始化失败返回 NULL。需要诊断时调用 `dhc_ctable_build(&ct, ...)` 或 `dhc_dtable_build(&dt, ...)`，其余参数与 `_init` 相同。它们直接返回 `DhcStatus`，仅成功时设置表指针。请在空闲存储上建表，避免覆盖仍在使用的表。初始化后保持各自表的地址固定，原来的模板和建表临时区可以回收或另作他用。
 5. 每个并发编码调用另需 `dhc_ctable_scratch_size(B, max_input)` 字节和输出缓冲。复用编码表跳过 RLE 探测，空块仍写 RAW，其他块按 MULTI 与 RAW 的实际大小取舍。解码表使用通用多符号布局，不随单块长度或载荷重新选择。调用时无需额外的解码工作区。多个线程可以共享只读表，并分别提供可写空间。
 
