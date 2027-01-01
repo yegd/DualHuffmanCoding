@@ -2,7 +2,7 @@
 
 # 独立内存块的 C 接口
 
-[头文件](../include/dhc_block.h) · [一次性往返](../examples/block_roundtrip.c) · [三种编码器的容器示例](../benchmarks/switch_codec.c) · [块格式](FORMAT.md) · [回归测试](../tests/test_block.c)
+[头文件](../include/dhc_block.h) · [一次性往返](../examples/block_roundtrip.c) · [三种编码器的容器示例](../benchmarks/switch_codec.c) · [块格式](BLOCK_FORMAT.zh-CN.md) · [文件格式](FORMAT.md) · [回归测试](../tests/test_block.c)
 
 实验接口，支持 C11 和 C++。每次传入一个完整的 v0 块，压缩和解压均无文件 I/O。应用已经有页、记录或消息边界时，优先从这里接入。需要文件头、索引和 CRC32C 时使用 `<dhc.h>` 中的文件 API。
 
