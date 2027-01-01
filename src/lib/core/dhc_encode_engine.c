@@ -27,11 +27,6 @@
 #include <immintrin.h>
 #endif
 
-typedef struct {
-    DhcSymbolTransform symbolTT_fse[256];
-    uint16_t    *stateTable_fse;            /* 工作区内的 1<<B 个状态 */
-} DhcEncCtx;
-
 _Static_assert(DHC_NB_STREAMS == 4 && DHC_B_MAX < 16,
                "recheck the two-stream output bound");
 /* 包括每路的终态、结束位和快速刷新时写入的完整机器字。 */
@@ -185,7 +180,7 @@ MEM_STATIC void dhc_store_stream(uint8_t *dst, const char *src, size_t size,
 /* ===================================================================
  * 4 流并行编码
  * =================================================================== */
-MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, DhcEncCtx *ectx,
+MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
                             const uint8_t *src, int src_size, int B,
                             uint8_t *payload, int payload_cap,
                             uint32_t *stream_sizes)
@@ -381,34 +376,27 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, DhcEncCtx *ectx,
     return total_written;
 }
 
-/* ===================================================================
- * dhc_encode_ans_block — 块编码器使用的内部入口
- * -------------------------------------------------------------------
- * dhc_build_model → 建编码表 → 4 流编码，流长写入 stream_sizes。
- * 返回写入 payload 的总字节数, < 0 表示失败。
- * =================================================================== */
-int dhc_encode_ans_block(DhcCtx *ctx, const uint8_t *src, int src_size,
-                         const uint16_t levels[DHC_LEVEL_COUNT],
-                         uint8_t *payload, int payload_cap,
-                         uint32_t stream_sizes[DHC_NB_STREAMS])
+/* 对按 compress_bound 提供的输出，若两路缓冲放不进输出，
+ * 四路都使用临时区。B <= 15 时，
+ * 2 * stride <= 15*n/16 + 160，对 n >= 4096 恒能直接写两路。
+ * 分别对两段求上界，确保查询 max_src_size 也覆盖所有更短输入。 */
+size_t dhc_ctable_scratch_size(unsigned bits, size_t max_src_size)
 {
-    if (!ctx || !src || !levels || !payload || !stream_sizes) return -1;
-    DhcWorkspace scratch = ctx->scratch;
+    if (bits < DHC_B_MIN || bits > DHC_B_MAX || max_src_size > DHC_BLOCK_MAX_SIZE)
+        return 0;
+    size_t len = (max_src_size + 3) / 4;
+    size_t small = 4 * stream_capacity(len < 1024 ? len : 1024, bits);
+    size_t large = 2 * stream_capacity(len, bits);
+    return DHC_ALIGNED_BYTES(small > large ? small : large, DHC_BUFFER_ALIGNMENT);
+}
+
+int dhc_prepare_encoder(DhcCtx *ctx, DhcWorkspace scratch,
+                        const uint16_t levels[256], DhcEncCtx *ectx)
+{
     const int B = ctx->B;
-    if (B < DHC_B_MIN || B > DHC_B_MAX) return -1;
-
     DHC_PROFILE_TIME(tB);
-
-    DhcEncCtx *ectx = dhc_workspace_split(scratch, sizeof(*ectx), alignof(DhcEncCtx), &scratch);
-    if (!ectx) return -1;
-    memset(ectx, 0, sizeof(DhcEncCtx));
-
-    /* 按 B 分配 stateTable */
-    uint32_t N = 1u << B;
-    ectx->stateTable_fse = dhc_workspace_split(scratch, sizeof(uint16_t) * N,
-                                                alignof(uint16_t), &scratch);
-    if (!ectx->stateTable_fse) return -1;
-    memset(ectx->stateTable_fse, 0, sizeof(uint16_t) * (1ULL << B));
+    memset(ectx->symbolTT_fse, 0, sizeof(ectx->symbolTT_fse));
+    memset(ectx->stateTable_fse, 0, sizeof(uint16_t) << B);
 
     /* 编码表生成后不再读取子信道，四流临时缓冲复用整段建模空间。 */
     DhcWorkspace tree;
@@ -427,16 +415,38 @@ int dhc_encode_ans_block(DhcCtx *ctx, const uint8_t *src, int src_size,
     DHC_PROFILE_TIME(t0);
     dhc_build_enc_tables(ectx, ctx);
     ctx->all_subs = NULL;
-    DHC_PROFILE_TIME(t1);
-    DHC_PROFILE_ADD(enc_table, t1 - t0);
+    DHC_PROFILE_ADD(enc_table, dhc_now_sec() - t0);
 
-    /* --- 编码阶段 --- */
-    int total_written = dhc_encode_phase(scratch, ectx, src, src_size, B,
-                                         payload, payload_cap,
-                                         stream_sizes);
-    if (total_written < 0) return -1;
+    return 0;
+}
 
-    DHC_PROFILE_TIME(t2);
-    DHC_PROFILE_ADD(enc_stream, t2 - t1);
-    return total_written;
+int dhc_encode_ans_block(DhcCtx *ctx, const uint8_t *src, int src_size,
+                         const uint16_t levels[DHC_LEVEL_COUNT],
+                         const DhcCTable *prepared,
+                         uint8_t *payload, int payload_cap,
+                         uint32_t stream_sizes[DHC_NB_STREAMS])
+{
+    if (!ctx || !src || (!levels && !prepared) || !payload || !stream_sizes) return -1;
+    DhcWorkspace scratch = ctx->scratch;
+    const int B = ctx->B;
+    if (B < DHC_B_MIN || B > DHC_B_MAX) return -1;
+
+    const DhcEncCtx *enc;
+    if (prepared) {
+        enc = &prepared->enc;
+    } else {
+        DhcEncCtx *tmp = dhc_workspace_split(scratch, sizeof(*tmp), alignof(DhcEncCtx), &scratch);
+        if (!tmp) return -1;
+        tmp->stateTable_fse = dhc_workspace_split(scratch, sizeof(uint16_t) << B,
+                                                   alignof(uint16_t), &scratch);
+        if (!tmp->stateTable_fse) return -1;
+        if (dhc_prepare_encoder(ctx, scratch, levels, tmp) < 0) return -1;
+        enc = tmp;
+    }
+
+    DHC_PROFILE_TIME(start);
+    int written = dhc_encode_phase(scratch, enc, src, src_size, B, payload,
+                                    payload_cap, stream_sizes);
+    DHC_PROFILE_ADD(enc_stream, dhc_now_sec() - start);
+    return written;
 }

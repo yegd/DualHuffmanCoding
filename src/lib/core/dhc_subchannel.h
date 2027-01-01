@@ -37,6 +37,11 @@ DhcStatus dhc_precision_from_levels(const DhcTables *T, const uint16_t levels[25
 void dhc_normalize_freq_quantized(const uint8_t *block, const DhcTables *T,
                                    int B, int n_bytes, uint16_t enc_bytes[256]);
 
+/* 调用方已核对直方图总量、精度及输入范围。 */
+void dhc_count_raw(const uint8_t *block, int n_bytes, uint32_t raw[256]);
+void dhc_normalize_counts(const uint32_t raw[256], const DhcTables *T, int B,
+                          int n_bytes, uint16_t levels[256]);
+
 /**
  * 根据 256 个档位填充 all_subs（容量至少 dhc_sub_limit(B)）。
  * 所有子信道均参与构树，高频符号可按块拆成比缓存模板更多的子信道。

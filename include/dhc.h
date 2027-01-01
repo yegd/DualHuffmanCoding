@@ -78,7 +78,8 @@ typedef enum {
     DHC_CHECKSUM_MISMATCH = -5,  /**< 解压后数据的 CRC32C 与文件头不匹配。 */
     DHC_SIZE_LIMIT = -6,         /**< 超过本地输入、输出、块数或解压倍率上限。 */
     DHC_ENCODE_ERROR = -7,       /**< 无法生成合法的压缩块或文件头。 */
-    DHC_OUTPUT_TOO_SMALL = -8    /**< 块操作的输出缓冲区容量不足。 */
+    DHC_OUTPUT_TOO_SMALL = -8,   /**< 块操作的输出缓冲区容量不足。 */
+    DHC_MODEL_MISMATCH = -9      /**< 直方图或复用表与当前块不匹配。 */
 } DhcStatus;
 
 /** 单次调用的统计结果，字节数按本次操作的读写方向计算。 */

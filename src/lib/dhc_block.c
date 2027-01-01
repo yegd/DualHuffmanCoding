@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#include "dhc_block.h"
+#include "dhc_block_internal.h"
+#include <string.h>
 #include "dhc_compress.h"
 #include "dhc_decompress.h"
 #include "dhc_resource_limits.h"
@@ -55,24 +56,6 @@ size_t dhc_block_decode_scratch_size(unsigned max_bits)
     return max;
 }
 
-static int overlaps(const void *a, size_t n, const void *b, size_t m)
-{
-    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
-    return n && m && (x <= y ? y - x < n : x - y < m);
-}
-
-static int invalid_context(const DhcBlockContext *ctx,
-                           void *dst, size_t cap, const void *src, size_t n)
-{
-    if (!ctx || !ctx->tables || !ctx->scratch || ctx->scratch_size > PTRDIFF_MAX) return 1;
-    const size_t bytes = dhc_tables_bytes(ctx->tables);
-    return overlaps(ctx->tables, bytes, ctx->scratch, ctx->scratch_size) ||
-           overlaps(ctx->tables, bytes, dst, cap) ||
-           overlaps(ctx->tables, bytes, src, n) ||
-           overlaps(ctx->scratch, ctx->scratch_size, dst, cap) ||
-           overlaps(ctx->scratch, ctx->scratch_size, src, n);
-}
-
 /* Only the one-shot API owns storage. A reusable context borrows both
  * regions and never retains the model, input or output of a previous call. */
 static DhcStatus prepare(DhcCtx *job, const DhcBlockContext *ctx,
@@ -95,8 +78,17 @@ static DhcStatus prepare(DhcCtx *job, const DhcBlockContext *ctx,
     return DHC_OK;
 }
 
+/* 检查覆盖，无须重建直方图。全字母表时跳过输入扫描。 */
+static int covers(const uint8_t present[256], const uint8_t *src, size_t n)
+{
+    unsigned ok = 1;
+    for (size_t i = 0; i < n; ++i) ok &= present[src[i]];
+    return (int)ok;
+}
+
 static size_t compress(const DhcBlockContext *ctx, void *dst, size_t cap,
-                       const void *src, size_t n, unsigned bits)
+                       const void *src, size_t n, unsigned bits,
+                       const uint32_t *counts, const DhcCTable *ct)
 {
     if (bits < DHC_B_MIN || bits > DHC_B_MAX || (!src && n) || (!dst && cap))
         return (size_t)DHC_INVALID_ARGUMENT;
@@ -104,14 +96,31 @@ static size_t compress(const DhcBlockContext *ctx, void *dst, size_t cap,
     if (!bound) return (size_t)DHC_SIZE_LIMIT;
     if (!cap) return (size_t)DHC_OUTPUT_TOO_SMALL;
     if (cap > bound) cap = bound;
-    if (overlaps(src, n, dst, cap)) return (size_t)DHC_INVALID_ARGUMENT;
+    if (dhc_overlaps(src, n, dst, cap)) return (size_t)DHC_INVALID_ARGUMENT;
 
+    if (counts) {
+        if (dhc_count_sum(counts) != n) return (size_t)DHC_MODEL_MISMATCH;
+        uint8_t present[256];
+        int all = 1;
+        for (int i = 0; i < 256; ++i) {
+            present[i] = counts[i] != 0;
+            all &= present[i];
+        }
+        if (!all && !covers(present, src, n)) return (size_t)DHC_MODEL_MISMATCH;
+    }
     DhcCtx job;
     void *owned = NULL;
-    DhcStatus status = prepare(&job, ctx, (int)bits,
-                               dhc_block_encode_scratch_size(bits, n), &owned);
-    if (status != DHC_OK) return (size_t)status;
-    int result = dhc_compress_block(&job, src, (int)n, dst, (int)cap);
+    if (ct) {
+        if (ctx->scratch_size < dhc_ctable_scratch_size(bits, n))
+            return (size_t)DHC_RESOURCE_ERROR;
+        if (!ct->all_present && !covers(ct->present, src, n)) return (size_t)DHC_MODEL_MISMATCH;
+        job = (DhcCtx){ .B = (int)bits, .scratch = {ctx->scratch, ctx->scratch_size} };
+    } else {
+        DhcStatus status = prepare(&job, ctx, (int)bits,
+                                   dhc_block_encode_scratch_size(bits, n), &owned);
+        if (status != DHC_OK) return (size_t)status;
+    }
+    int result = dhc_compress_with_model(&job, src, (int)n, dst, (int)cap, counts, ct);
     if (owned) free(owned);
     if (result < 0) return (size_t)(cap < bound ? DHC_OUTPUT_TOO_SMALL : DHC_ENCODE_ERROR);
     return (size_t)result;
@@ -119,17 +128,42 @@ static size_t compress(const DhcBlockContext *ctx, void *dst, size_t cap,
 
 size_t dhc_block_compress(void *dst, size_t cap, const void *src, size_t n)
 {
-    return compress(NULL, dst, cap, src, n, DHC_DEFAULT_B);
+    return compress(NULL, dst, cap, src, n, DHC_DEFAULT_B, NULL, NULL);
 }
 
 size_t dhc_block_compress_using(const DhcBlockContext *ctx, void *dst, size_t cap,
                                 const void *src, size_t n, unsigned bits)
 {
-    if (invalid_context(ctx, dst, cap, src, n)) return (size_t)DHC_INVALID_ARGUMENT;
-    return compress(ctx, dst, cap, src, n, bits);
+    if (dhc_invalid_context(ctx, dst, cap, src, n)) return (size_t)DHC_INVALID_ARGUMENT;
+    return compress(ctx, dst, cap, src, n, bits, NULL, NULL);
 }
 
-static size_t read_prefix(const void *src, size_t n, int *type, int *prefix)
+size_t dhc_block_compress_counted(const DhcBlockContext *ctx, void *dst, size_t cap,
+                                  const void *src, size_t n, unsigned bits,
+                                  const uint32_t counts[256])
+{
+    size_t bytes = 256 * sizeof(*counts);
+    if (!counts || dhc_invalid_context(ctx, dst, cap, src, n) ||
+        dhc_overlaps(counts, bytes, ctx->scratch, ctx->scratch_size) ||
+        dhc_overlaps(counts, bytes, ctx->tables, dhc_tables_bytes(ctx->tables)) ||
+        dhc_overlaps(counts, bytes, dst, cap) || dhc_overlaps(counts, bytes, src, n))
+        return (size_t)DHC_INVALID_ARGUMENT;
+    return compress(ctx, dst, cap, src, n, bits, counts, NULL);
+}
+
+size_t dhc_block_compress_ctable(const DhcCTable *ct, void *dst, size_t cap,
+                                 const void *src, size_t n, void *scratch, size_t bytes)
+{
+    if (!ct || !scratch || bytes > PTRDIFF_MAX ||
+        dhc_overlaps(ct, ct->span, scratch, bytes) ||
+        dhc_overlaps(ct, ct->span, dst, cap) || dhc_overlaps(ct, ct->span, src, n) ||
+        dhc_overlaps(scratch, bytes, dst, cap) || dhc_overlaps(scratch, bytes, src, n))
+        return (size_t)DHC_INVALID_ARGUMENT;
+    const DhcBlockContext workspace = {NULL, scratch, bytes};
+    return compress(&workspace, dst, cap, src, n, (unsigned)ct->B, NULL, ct);
+}
+
+size_t dhc_read_block_prefix(const void *src, size_t n, int *type, int *prefix)
 {
     if (!src && n) return (size_t)DHC_INVALID_ARGUMENT;
     if (!n || n > INT_MAX) return (size_t)DHC_INVALID_FORMAT;
@@ -148,18 +182,19 @@ static size_t read_prefix(const void *src, size_t n, int *type, int *prefix)
 size_t dhc_block_content_size(const void *src, size_t n)
 {
     int type, prefix;
-    return read_prefix(src, n, &type, &prefix);
+    return dhc_read_block_prefix(src, n, &type, &prefix);
 }
 
-static size_t decompress(const DhcBlockContext *ctx, void *dst, size_t cap,
+static size_t decompress(const DhcBlockContext *ctx, const DhcDTable *dt,
+                         void *dst, size_t cap,
                          const void *src, size_t n)
 {
     int type, prefix;
-    size_t size = read_prefix(src, n, &type, &prefix);
+    size_t size = dhc_read_block_prefix(src, n, &type, &prefix);
     if (dhc_block_status(size) != DHC_OK) return size;
     if (!dst && cap) return (size_t)DHC_INVALID_ARGUMENT;
     if (size > cap) return (size_t)DHC_OUTPUT_TOO_SMALL;
-    if (overlaps(src, n, dst, size)) return (size_t)DHC_INVALID_ARGUMENT;
+    if (dhc_overlaps(src, n, dst, size)) return (size_t)DHC_INVALID_ARGUMENT;
     if (!size) return 0;
     if (type != DHC_BTYPE_MULTI) {
         int rc = dhc_decompress_block(NULL, src, (uint32_t)n, dst, (uint32_t)size);
@@ -170,6 +205,11 @@ static size_t decompress(const DhcBlockContext *ctx, void *dst, size_t cap,
     DhcAnsBlkHeader streams;
     if (dhc_blk_parse_ans_header(src, (int)n, (uint32_t)size, prefix, levels, &streams) < 0)
         return (size_t)DHC_INVALID_FORMAT;
+
+    if (dt) {
+        if (memcmp(levels, dt->levels, sizeof(levels))) return (size_t)DHC_MODEL_MISMATCH;
+        return dhc_decode_prepared(dt, &streams, dst) < 0 ? (size_t)DHC_INVALID_FORMAT : size;
+    }
 
     DhcCtx job;
     void *owned = NULL;
@@ -191,12 +231,20 @@ static size_t decompress(const DhcBlockContext *ctx, void *dst, size_t cap,
 
 size_t dhc_block_decompress(void *dst, size_t cap, const void *src, size_t n)
 {
-    return decompress(NULL, dst, cap, src, n);
+    return decompress(NULL, NULL, dst, cap, src, n);
 }
 
 size_t dhc_block_decompress_using(const DhcBlockContext *ctx, void *dst, size_t cap,
                                   const void *src, size_t n)
 {
-    if (invalid_context(ctx, dst, cap, src, n)) return (size_t)DHC_INVALID_ARGUMENT;
-    return decompress(ctx, dst, cap, src, n);
+    if (dhc_invalid_context(ctx, dst, cap, src, n)) return (size_t)DHC_INVALID_ARGUMENT;
+    return decompress(ctx, NULL, dst, cap, src, n);
+}
+
+size_t dhc_block_decompress_dtable(const DhcDTable *dt, void *dst, size_t cap,
+                                   const void *src, size_t n)
+{
+    if (!dt || dhc_overlaps(dt, dt->span, dst, cap) || dhc_overlaps(dt, dt->span, src, n))
+        return (size_t)DHC_INVALID_ARGUMENT;
+    return decompress(NULL, dt, dst, cap, src, n);
 }

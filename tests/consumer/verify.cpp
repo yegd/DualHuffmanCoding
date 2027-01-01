@@ -9,6 +9,7 @@
 
 #include <dhc.h>
 #include <dhc_block.h>
+#include <dhc_block_model.h>
 #include <vector>
 #include <fstream>
 #include <iterator>
@@ -25,6 +26,18 @@ int main()
         dhc_block_decompress(decoded, sizeof(decoded), packed.data(), len) != sizeof(source))
         return 1;
     for (auto value : decoded) if (value != 7) return 1;
+    uint32_t counts[256]{};
+    if (dhc_histogram_count(counts, source, sizeof(source)) != DHC_OK ||
+        counts[7] != sizeof(source)) return 1;
+    counts[2] = 3;
+    const unsigned b = 10;
+    std::vector<unsigned char> t(dhc_block_tables_size(b)), m(dhc_model_scratch_size(b));
+    DhcBlockContext ctx{dhc_block_tables_init(t.data(), t.size(), b), m.data(), m.size()};
+    DhcFrequency freq{};
+    if (dhc_frequency_normalize(&freq, ctx.tables, counts, b) != DHC_OK) return 1;
+    std::vector<unsigned char> c(dhc_ctable_size(b)), d(dhc_dtable_size(b));
+    if (!dhc_ctable_init(c.data(), c.size(), &ctx, &freq) ||
+        !dhc_dtable_init(d.data(), d.size(), &ctx, &freq)) return 1;
     DhcStats stats{};
     if (dhc_decompress_file("sample.dhc", "cpp.txt", &stats) != DHC_OK) return 1;
     std::ifstream input("input.txt", std::ios::binary);

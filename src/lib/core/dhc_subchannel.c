@@ -32,10 +32,10 @@
 #endif
 
 /* ============================================================
- * [1] count_raw — 字节直方图 (小块直接计数，大块 8 路并行)  [纯函数, 与 T 无关]
+ * [1] dhc_count_raw — 字节直方图 (小块直接计数，大块 8 路并行)  [纯函数, 与 T 无关]
  * ============================================================ */
 
-MEM_STATIC void count_raw(const uint8_t *block, const int n_bytes, uint32_t raw[256])
+void dhc_count_raw(const uint8_t *block, const int n_bytes, uint32_t raw[256])
 {
     const uint8_t *ip   = block;
     const uint8_t *iend = block + n_bytes;
@@ -698,7 +698,14 @@ void dhc_normalize_freq_quantized(
     uint16_t enc_bytes[256])
 {
     uint32_t raw[256];
-    count_raw(block, n_bytes, raw);
+    dhc_count_raw(block, n_bytes, raw);
+    dhc_normalize_counts(raw, T, B, n_bytes, enc_bytes);
+}
+
+void dhc_normalize_counts(
+    const uint32_t raw[256], const DhcTables *T, int B, int n_bytes,
+    uint16_t enc_bytes[256])
+{
     normalize_levels(T, B, raw, n_bytes, enc_bytes);
 }
 

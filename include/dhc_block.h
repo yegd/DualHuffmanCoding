@@ -3,6 +3,7 @@
  * @file dhc_block.h
  * @brief Independent DHC v0 blocks in caller-owned byte buffers. Experimental.
  *
+ * For external histograms and reusable code tables see dhc_block_model.h.
  * Save the exact compressed size. The prefix carries the original size.
  * RAW and RLE are complete blocks. MULTI carries the quantized distribution
  * from which the decoder recovers the precision. There is no file header,

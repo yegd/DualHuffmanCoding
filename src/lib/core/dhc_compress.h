@@ -10,6 +10,7 @@
 #define DHC_COMPRESS_H
 
 #include "dhc_common.h"
+#include "dhc_prepared.h"
 
 /**
  * @param[in,out] ctx 已初始化模板、精度和临时工作区。返回时 all_subs 为空，
@@ -23,5 +24,10 @@
  */
 int dhc_compress_block(DhcCtx *ctx, const uint8_t *src, int src_size,
                        uint8_t *dst, int dst_cap);
+
+/* 外部统计和复用编码表二选一，入口已检查直方图及符号覆盖。 */
+int dhc_compress_with_model(DhcCtx *ctx, const uint8_t *src, int src_size,
+                            uint8_t *dst, int dst_cap, const uint32_t counts[256],
+                            const DhcCTable *prepared);
 
 #endif /* DHC_COMPRESS_H */
