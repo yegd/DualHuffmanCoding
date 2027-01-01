@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 [![Build and test](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml/badge.svg)](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-[简体中文](README.zh-CN.md) · [Use cases](#use-cases) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Measurements](#measurements) · [C API](#use-the-library) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · [Entropy coding optimization](#entropy-coding-optimization) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Measurements](#measurements) · [C API](#use-the-library) · [MIT](LICENSE)
 
 DHC is a C11 library for the entropy coding stage of lossless compression. It uses paired prefix codes to build a tabled asymmetric numeral system (tANS). **One table lookup can decode up to four consecutive bytes from the same stream.**
 
@@ -36,6 +36,40 @@ The table shows median single-thread DHC decode rates for **128 KiB** blocks, wi
 | --- | ---: | ---: | ---: |
 | Silesia · 12 files | 1,816.3 MiB/s (**2.13×**) | 935.5 MiB/s (**2.17×**) | 61.931% / 61.957% of input |
 | prob80 · 16 MiB | 5,479.5 MiB/s (**7.47×**) | 2,607.2 MiB/s (**7.11×**) | 0.9081 / 0.9050 bits per byte |
+
+## Entropy coding optimization
+
+**When does decoding more symbols per lookup pay off?** In an [Intel experiment with 128 KiB blocks](docs/benchmarks/6b4f9c9/intel-fusion.json), turning on table fusion increased median decode throughput by **84.92% on `nci`** and reduced it by **2.18% on `x-ray`**. Compressed sizes stayed equal. These are eight paired runs of two DHC builds on each file.
+
+| Research question | Where to start |
+| --- | --- |
+| Can a byte histogram predict when to skip table fusion? | Compare [single-symbol](docs/benchmarks/6b4f9c9/intel-count-single.json) and [fused](docs/benchmarks/6b4f9c9/intel-count.json) lookup counts. Include [table construction](src/lib/core/dhc_decode_engine.c) in the timing. |
+| Can better frequency quantization improve the compression ratio without trial encodes? | Try counts `(8064, 8064, 256)` in the [quantizer](src/lib/core/dhc_subchannel.c). The [study](docs/OPTIMIZATION.zh-CN.md) measured a gap of 0.09635 bits per byte above empirical entropy. Test on fresh permutations. |
+| Can a smaller model help 4 KiB pages? | On Silesia, [frequency tables](src/lib/format/dhc_frequency.c) accounted for about 78% of the [bits above per-page zero-order entropy](docs/benchmarks/zero-order/entropy.csv). Compare total block bytes, including the model. |
+
+<details>
+<summary>Recheck the data or benchmark your own change</summary>
+
+Run these Python 3 checks from the repository root. They use the committed data and need no corpus download.
+
+```sh
+python3 docs/paper/verify_example.py
+python3 docs/benchmarks/6b4f9c9/verify.py
+```
+
+The last two lines report **16.06% higher median throughput** and **30.70% fewer lookups** across Silesia. To repeat the experiment on a 64-bit system, unpack the [12 files](tests/silesia.sha256) under `data/silesia`. Use the same compiler and flags for both builds. These commands use CMake and Ninja.
+
+```sh
+cmake -S benchmarks -B build/fused -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S benchmarks -B build/single -G Ninja -DCMAKE_BUILD_TYPE=Release -DDHC_BENCH_SINGLE_SYMBOL=ON
+cmake --build build/fused --target compare_blocks
+cmake --build build/single --target compare_blocks
+python3 benchmarks/paired_lookup.py --merged build/fused/compare_blocks --single build/single/compare_blocks --corpus data/silesia --out build/fusion.json
+```
+
+On Windows, use `python` and append `.exe` to both executable paths. The [driver](benchmarks/paired_lookup.py) alternates build order, checks restored bytes and compares compressed lengths. For the published Intel flags and CPU affinity, see the [benchmark notes](docs/benchmarks/6b4f9c9/README.md). [How to report results](CONTRIBUTING.md)
+
+</details>
 
 ## Use cases
 

@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 [![Build and test](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml/badge.svg)](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-[English](README.md) · [适用场景](#适用场景) · [快速上手](#快速上手) · [算法原理](#算法原理) · [性能实测](#性能实测) · [C 接口](#接入项目) · [MIT](LICENSE)
+[English](README.md) · [熵编码优化](#熵编码优化) · [快速上手](#快速上手) · [算法原理](#算法原理) · [性能实测](#性能实测) · [C 接口](#接入项目) · [MIT](LICENSE)
 
 DHC（Dual Huffman Coding）是用于无损压缩的 C11 熵编码库。它用双侧前缀码构建表式非对称数字系统（tANS），**一次查表最多能从同一条码流中连续解出四个字节**。
 
@@ -36,6 +36,40 @@ DHC（Dual Huffman Coding）是用于无损压缩的 C11 熵编码库。它用�
 | --- | ---: | ---: | ---: |
 | Silesia · 12 个文件 | 1,816.3 MiB/s（**2.13×**） | 935.5 MiB/s（**2.17×**） | 原文的 61.931% / 61.957% |
 | prob80 · 16 MiB | 5,479.5 MiB/s（**7.47×**） | 2,607.2 MiB/s（**7.11×**） | 0.9081 / 0.9050 比特/字节 |
+
+## 熵编码优化
+
+**一次查表多解几个字节，什么时候值得？** 在 [Intel 上的 128 KiB 分块实验](docs/benchmarks/6b4f9c9/intel-fusion.json)中，开启表项合并后，`nci` 的解码吞吐量中位数**提高了 84.92%**，`x-ray` 却**降低了 2.18%**。每个文件都用两种 DHC 构建做了八轮配对测试，压缩大小保持一致。
+
+| 可以尝试的问题 | 从哪里入手 |
+| --- | --- |
+| 能否仅凭字节频数判断何时跳过表项合并？ | 对比[单符号](docs/benchmarks/6b4f9c9/intel-count-single.json)与[合并后](docs/benchmarks/6b4f9c9/intel-count.json)的查表次数。测量解码速度时计入[建表](src/lib/core/dhc_decode_engine.c)耗时。 |
+| 能否改进频率量化，在不反复试编码的情况下提高压缩率？ | 从[量化函数](src/lib/core/dhc_subchannel.c)和频数 `(8064, 8064, 256)` 入手。[已有实验](docs/OPTIMIZATION.zh-CN.md)中，逻辑码长比经验熵高 0.09635 位/字节。用新排列验证收益。 |
+| 4 KiB 小块的模型还能缩小多少？ | 在 Silesia 上，[频率表](src/lib/format/dhc_frequency.c)约占[超出逐页零阶熵的位数](docs/benchmarks/zero-order/entropy.csv)的 78%。比较时把模型计入压缩块总字节数。 |
+
+<details>
+<summary>复核已有数据，或测试自己的改动</summary>
+
+在仓库根目录运行以下 Python 3 命令。复核用的是随库数据，无需下载语料。
+
+```sh
+python3 docs/paper/verify_example.py
+python3 docs/benchmarks/6b4f9c9/verify.py
+```
+
+最后两行给出 Silesia 全集的结果，解码吞吐量中位数**提高 16.06%**，查表次数**减少 30.70%**。要在自己的 64 位机器上重新计时，请将 [12 个文件](tests/silesia.sha256) 解压到 `data/silesia`，用同一编译器和编译选项构建两份程序。以下命令需要 CMake 和 Ninja。
+
+```sh
+cmake -S benchmarks -B build/fused -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S benchmarks -B build/single -G Ninja -DCMAKE_BUILD_TYPE=Release -DDHC_BENCH_SINGLE_SYMBOL=ON
+cmake --build build/fused --target compare_blocks
+cmake --build build/single --target compare_blocks
+python3 benchmarks/paired_lookup.py --merged build/fused/compare_blocks --single build/single/compare_blocks --corpus data/silesia --out build/fusion.json
+```
+
+在 Windows 上将 `python3` 换成 `python`，两个可执行文件路径都要加上 `.exe`。[测试脚本](benchmarks/paired_lookup.py)交替切换两份程序的运行顺序，校验还原数据并比较压缩长度。原实验的 Intel 编译选项和绑核方法见[测试说明](docs/benchmarks/6b4f9c9/README.md)。[如何提交结果](CONTRIBUTING.md)
+
+</details>
 
 ## 适用场景
 
