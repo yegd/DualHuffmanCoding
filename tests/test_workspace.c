@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Verify workspace bounds with deliberately misaligned start addresses. */
 #include "dhc_workspace.h"
+#include "dhc_arena.h"
 #include "dhc_resource_limits.h"
 #include "dhc_compress.h"
 #include "dhc_decompress.h"
@@ -46,6 +47,48 @@ static void check_arena(void)
     dhc_arena_free(&ar);
 }
 
+static void check_borrowed_storage(void)
+{
+    uint8_t data[192];
+    DhcWorkspace space = {data + 1, sizeof(data) - 1};
+    DhcWorkspace tail = space;
+    CHECK(!dhc_workspace_split((DhcWorkspace){NULL, 64}, 1, 1, &tail));
+    CHECK(!dhc_workspace_split((DhcWorkspace){data, SIZE_MAX}, 1, 1, &tail));
+    CHECK(!dhc_workspace_split(space, 1, 0, &tail));
+    CHECK(!dhc_workspace_split(space, 1, 3, &tail));
+    CHECK(!dhc_workspace_split(space, SIZE_MAX, 64, &tail));
+    CHECK(tail.base == space.base && tail.capacity == space.capacity);
+    uint8_t *p = dhc_workspace_split(space, 64, 64, &tail);
+    CHECK(p && !((uintptr_t)p & 63) && tail.base == p + 64);
+    CHECK(tail.base + tail.capacity == data + sizeof(data));
+    CHECK(dhc_workspace_split(tail, tail.capacity, 1, &tail) == p + 64);
+    CHECK(!tail.capacity && !dhc_workspace_split(tail, 1, 1, NULL));
+
+    enum { B = 10, N = 4096 };
+    const size_t bytes = dhc_roundtrip_workspace(B, N);
+    uint8_t *mem = malloc(bytes + 2);
+    CHECK(mem);
+    DhcWorkspace storage = {mem + 1, bytes};
+    DhcCtx ctx = {0};
+    memset(mem, 0xa5, bytes + 2);
+    CHECK(dhc_init_context(NULL, B, storage) < 0);
+    CHECK(dhc_init_context(&ctx, DHC_B_MAX + 1, storage) < 0);
+    CHECK(dhc_init_context(&ctx, B, (DhcWorkspace){NULL, bytes}) < 0);
+    CHECK(dhc_init_context(&ctx, B, (DhcWorkspace){mem, SIZE_MAX}) < 0);
+    CHECK(dhc_init_context(&ctx, B, (DhcWorkspace){mem, dhc_table_workspace(B)}) < 0);
+    for (size_t i = 0; i < bytes + 2; ++i) CHECK(mem[i] == 0xa5);
+    CHECK(!dhc_init_context(&ctx, B, storage));
+    CHECK(ctx.B == B && ctx.dhc_cache && !ctx.all_subs && !ctx.n_subs);
+    CHECK(ctx.scratch.base == storage.base + dhc_table_workspace(B));
+    CHECK(ctx.scratch.capacity == dhc_roundtrip_scratch(B, N));
+    for (size_t i = 0; i < ctx.scratch.capacity; ++i) CHECK(ctx.scratch.base[i] == 0xa5);
+    const DhcTables *cache = ctx.dhc_cache;
+    CHECK(dhc_init_context(&ctx, B, (DhcWorkspace){NULL, bytes}) < 0);
+    CHECK(ctx.dhc_cache == cache && ctx.scratch.base == storage.base + dhc_table_workspace(B));
+    CHECK(mem[0] == 0xa5 && mem[bytes + 1] == 0xa5);
+    free(mem);
+}
+
 /* The bound includes padding for any base address. Find the exact allocation
  * threshold for this address, then verify failure one byte below it. The
  * block wrapper may legally switch to RAW when the ANS workspace is short. */
@@ -58,8 +101,8 @@ static void check_threshold(DhcCtx *ctx, const uint8_t *src, int n,
     for (;;) {
         int last = hi == lo + 1;
         size_t limit = last ? lo : (hi + lo) / 2;
-        ctx->ar.capacity = limit;
-        memset(ctx->ar.base + limit, 0xa5, 32);
+        ctx->scratch.capacity = limit;
+        memset(ctx->scratch.base + limit, 0xa5, 32);
         int ok;
         if (decode) {
             int count = dhc_decompress_block(ctx, packed, (uint32_t)size, out, (uint32_t)n);
@@ -72,12 +115,12 @@ static void check_threshold(DhcCtx *ctx, const uint8_t *src, int n,
             CHECK(ok ? count == size : (packed[0] >> 6) == DHC_BTYPE_RAW);
         }
         CHECK(!ctx->all_subs && (ok ? ctx->n_subs > 0 : ctx->n_subs == 0));
-        for (int i = 0; i < 32; ++i) CHECK(ctx->ar.base[limit + i] == 0xa5);
+        for (int i = 0; i < 32; ++i) CHECK(ctx->scratch.base[limit + i] == 0xa5);
         if (last) { CHECK(!ok); break; }
         if (ok) hi = limit;
         else lo = limit;
     }
-    ctx->ar.capacity = hi;
+    ctx->scratch.capacity = hi;
     if (decode) {
         CHECK(dhc_decompress_block(ctx, packed, (uint32_t)size, out, (uint32_t)n) == n);
         CHECK(!memcmp(src, out, (size_t)n));
@@ -96,11 +139,12 @@ static void check_tables(void)
         uint8_t *buf = malloc(bytes + 2);
         CHECK(buf);
         memset(buf, 0xa5, bytes + 2);
-        DhcArena a = {buf + 1, bytes - 1, 0}; /* seven bytes of padding */
-        CHECK(!dhc_tables_create(&a, B) && !a.top);
-        a.capacity = bytes;
-        DhcTables *t = dhc_tables_create(&a, B);
-        CHECK(t && a.top == bytes && t->sub_cache_used == counts[B - DHC_B_MIN]);
+        DhcWorkspace storage = {buf + 1, bytes - 1}; /* seven bytes of padding */
+        CHECK(!dhc_tables_create(storage, B));
+        for (size_t i = 0; i < bytes + 2; ++i) CHECK(buf[i] == 0xa5);
+        storage.capacity = bytes;
+        const DhcTables *t = dhc_tables_create(storage, B);
+        CHECK(t && t->sub_cache_used == counts[B - DHC_B_MIN]);
         if (B < DHC_B_MAX) {
             uint8_t src[] = {1, 2}, dst[16];
             DhcCtx wrong = {0};
@@ -117,12 +161,12 @@ static void check_tables(void)
 static void check_scratch(void)
 {
     enum { BLOCK = 1 << 17, CAP = BLOCK + DHC_BLK_HDR_MAX_SIZE };
-    static DhcTables *tables;
+    static const DhcTables *tables;
     static uint8_t src[BLOCK], packed[CAP], restored[BLOCK];
     DhcCtx ctx = {0};
-    DhcArena cache;
-    CHECK(dhc_arena_init(&cache, dhc_table_workspace(DHC_B_MAX)) == 0);
-    tables = dhc_tables_create(&cache, DHC_B_MAX);
+    const size_t bytes = dhc_table_workspace(DHC_B_MAX);
+    DhcWorkspace cache = {malloc(bytes), bytes};
+    tables = dhc_tables_create(cache, DHC_B_MAX);
     CHECK(tables);
     ctx.dhc_cache = tables;
     CHECK(dhc_encode_scratch(DHC_B_MIN - 1, BLOCK) == 0);
@@ -134,20 +178,24 @@ static void check_scratch(void)
         CHECK(enc && dec && enc < (1u << 20) && dec < (1u << 20));
         uint8_t *mem = malloc((enc > dec ? enc : dec) + 96);
         CHECK(mem);
-        for (int offset = 1; offset <= 64; offset += 7) {
-            ctx.ar.base = mem + offset;
-            ctx.ar.capacity = enc;
-            ctx.ar.base[enc] = 0x55;
+        for (int offset = 1; offset <= 64; ++offset) {
+            mem[offset - 1] = 0xa5;
+            ctx.scratch.base = mem + offset;
+            ctx.scratch.capacity = enc;
+            ctx.scratch.base[enc] = 0x55;
             int size = dhc_compress_block(&ctx, src, BLOCK, packed, CAP);
             CHECK(size > 0 && (packed[0] >> 6) == DHC_BTYPE_MULTI);
-            CHECK(!ctx.ar.top && ctx.ar.base[enc] == 0x55);
-            ctx.ar.capacity = dec;
-            ctx.ar.base[dec] = 0x55;
+            CHECK(ctx.scratch.base == mem + offset && ctx.scratch.capacity == enc);
+            CHECK(mem[offset - 1] == 0xa5 && ctx.scratch.base[enc] == 0x55);
+            ctx.scratch.capacity = dec;
+            ctx.scratch.base[dec] = 0x55;
             CHECK(dhc_decompress_block(&ctx, packed, (uint32_t)size, restored, BLOCK) == BLOCK);
-            CHECK(!memcmp(src, restored, BLOCK) && !ctx.ar.top && ctx.ar.base[dec] == 0x55);
+            CHECK(!memcmp(src, restored, BLOCK));
+            CHECK(ctx.scratch.base == mem + offset && ctx.scratch.capacity == dec);
+            CHECK(mem[offset - 1] == 0xa5 && ctx.scratch.base[dec] == 0x55);
         }
         for (int decode = 0; decode <= 1; ++decode) {
-            ctx.ar.capacity = enc;
+            ctx.scratch.capacity = enc;
             check_threshold(&ctx, src, BLOCK - 3, packed, CAP, restored, decode);
         }
         /* Use the last nontrivial level for maximal splitting. Then mix
@@ -162,16 +210,16 @@ static void check_scratch(void)
                 else if (x < 384) src[i] = (uint8_t)(1 + x / 3);
                 else src[i] = (uint8_t)(x < 510 ? 129 + x - 384 : 255);
             }
-            ctx.ar.capacity = enc;
+            ctx.scratch.capacity = enc;
             int size = dhc_compress_block(&ctx, src, BLOCK, packed, CAP);
             CHECK(size > 0 && (packed[0] >> 6) == DHC_BTYPE_MULTI);
-            ctx.ar.capacity = dec;
+            ctx.scratch.capacity = dec;
             CHECK(dhc_decompress_block(&ctx, packed, (uint32_t)size, restored, BLOCK) == BLOCK);
             CHECK(!memcmp(src, restored, BLOCK));
         }
         free(mem);
     }
-    dhc_arena_free(&cache);
+    free(cache.base);
 }
 
 /* Probe every writer size, including 512 MiB, without allocating the buffers. */
@@ -186,27 +234,32 @@ static void check_pipeline(void)
                 size_t scratch = decode ? dhc_decode_scratch(B) : dhc_encode_scratch(B, raw);
                 uint32_t packed = decode ? dhc_max_encoded_block(log) : raw + DHC_BLK_HDR_MAX_SIZE;
                 size_t pair = (size_t)raw + packed + 2 * (DHC_BUFFER_ALIGNMENT - 1);
-                size_t one = dhc_table_workspace(B) + scratch + pair;
+                size_t codec = dhc_codec_workspace(B, scratch);
+                CHECK(codec == dhc_table_workspace(B) + scratch);
+                size_t one = codec + pair;
                 size_t two = one + pair;
                 int sync = 0;
                 CHECK(scratch && one + index <= DHC_DEFAULT_MEMORY_BUDGET);
-                CHECK(!dhc_pipeline_capacity(B, scratch, raw, packed, index, index + one - 1, &sync));
-                CHECK(dhc_pipeline_capacity(B, scratch, raw, packed, index, index + one, &sync) == one && sync);
+                CHECK(!dhc_pipeline_capacity(codec, raw, packed, index, index + one - 1, &sync));
+                CHECK(dhc_pipeline_capacity(codec, raw, packed, index, index + one, &sync) == one && sync);
                 sync = 0;
-                CHECK(dhc_pipeline_capacity(B, scratch, raw, packed, index, index + two - 1, &sync) == one && sync);
-                CHECK(dhc_pipeline_capacity(B, scratch, raw, packed, index, index + two, &sync) == one && sync);
+                CHECK(dhc_pipeline_capacity(codec, raw, packed, index, index + two - 1, &sync) == one && sync);
+                CHECK(dhc_pipeline_capacity(codec, raw, packed, index, index + two, &sync) == one && sync);
                 sync = 0;
-                CHECK(dhc_pipeline_capacity(B, scratch, raw, packed, index, index + two, &sync) == two && !sync);
+                CHECK(dhc_pipeline_capacity(codec, raw, packed, index, index + two, &sync) == two && !sync);
             }
         }
     }
     int sync = 0;
-    CHECK(!dhc_pipeline_capacity(14, SIZE_MAX, 1, 1, 0, SIZE_MAX, &sync));
-    CHECK(!dhc_pipeline_capacity(14, 1, 1, 1, SIZE_MAX, 1024, &sync));
-    CHECK(!dhc_pipeline_capacity(14, 0, 1, 1, 0, SIZE_MAX, &sync));
+    CHECK(!dhc_codec_workspace(DHC_B_MIN - 1, 1));
+    CHECK(!dhc_codec_workspace(14, 0));
+    CHECK(!dhc_codec_workspace(14, SIZE_MAX));
+    CHECK(!dhc_pipeline_capacity(SIZE_MAX, 1, 1, 0, SIZE_MAX, &sync));
+    CHECK(!dhc_pipeline_capacity(1, 1, 1, SIZE_MAX, 1024, &sync));
+    CHECK(!dhc_pipeline_capacity(0, 1, 1, 0, SIZE_MAX, &sync));
 }
 
-/* A reusable context keeps templates and its cursor across calls. The leaf
+/* A reusable context keeps templates and its scratch range across calls. The leaf
  * array is temporary even when the block finishes successfully. */
 static void check_block_lifetime(void)
 {
@@ -215,12 +268,13 @@ static void check_block_lifetime(void)
     for (int i = 0; i < N; ++i) input[i] = (uint8_t)(i % 4 == 3);
     for (int B = DHC_B_MIN; B <= DHC_B_MAX; ++B) {
         DhcCtx ctx = {0};
-        ctx.B = B;
-        CHECK(!dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(B, N)));
-        const DhcTables *tables = dhc_tables_create(&ctx.ar, B);
-        CHECK(tables);
-        ctx.dhc_cache = tables;
-        DhcArena saved = ctx.ar;
+        const size_t bytes = dhc_roundtrip_workspace(B, N);
+        DhcWorkspace storage = {malloc(bytes), bytes};
+        CHECK(!dhc_init_context(&ctx, B, storage));
+        const DhcTables *tables = ctx.dhc_cache;
+        DhcWorkspace saved = ctx.scratch;
+        CHECK(saved.base == storage.base + dhc_table_workspace(B));
+        CHECK(saved.capacity == dhc_roundtrip_scratch(B, N));
         int len = dhc_compress_block(&ctx, input, N, packed, CAP);
         CHECK(len > 0 && (packed[0] >> 6) == DHC_BTYPE_MULTI);
         const int subs = ctx.n_subs;
@@ -255,20 +309,20 @@ static void check_block_lifetime(void)
         CHECK(dhc_decompress_block(&ctx, other, empty, out, N) == 0);
         CHECK(!ctx.all_subs && !ctx.n_subs);
 
-        /* Force a failure after the leaf allocation. Then reuse the arena. */
-        ctx.ar.capacity = saved.top + sizeof(Sub) * dhc_sub_limit(B) + sizeof(Sub);
+        /* Force a failure after the leaf allocation. Then reuse the storage. */
+        ctx.scratch.capacity = sizeof(Sub) * dhc_sub_limit(B) + sizeof(Sub);
         CHECK(dhc_decompress_block(&ctx, packed, len, out, N) < 0);
         CHECK(!ctx.all_subs && !ctx.n_subs);
-        ctx.ar.capacity = saved.capacity;
+        ctx.scratch.capacity = saved.capacity;
         CHECK(dhc_decompress_block(&ctx, packed, len, out, N) == N);
         CHECK(!ctx.all_subs && ctx.n_subs == subs && !memcmp(input, out, N));
         CHECK(dhc_compress_block(&ctx, input, N, other, 0) < 0);
         CHECK(!ctx.all_subs && !ctx.n_subs);
         CHECK(dhc_compress_block(&ctx, input, N, other, CAP) == len);
         CHECK(!ctx.all_subs && ctx.n_subs == subs && !memcmp(packed, other, len));
-        CHECK(ctx.ar.base == saved.base && ctx.ar.top == saved.top);
-        CHECK(ctx.ar.capacity == saved.capacity && ctx.dhc_cache == tables && ctx.B == B);
-        dhc_arena_free(&ctx.ar);
+        CHECK(ctx.scratch.base == saved.base);
+        CHECK(ctx.scratch.capacity == saved.capacity && ctx.dhc_cache == tables && ctx.B == B);
+        free(storage.base);
     }
 }
 
@@ -297,6 +351,7 @@ static void check_reader(void)
 int main(void)
 {
     check_arena();
+    check_borrowed_storage();
     check_tables();
     check_scratch();
     check_block_lifetime();

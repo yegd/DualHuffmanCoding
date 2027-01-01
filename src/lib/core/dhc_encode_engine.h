@@ -25,7 +25,7 @@ size_t dhc_encode_scratch(int B, uint32_t src_size);
 
 /**
  * @brief 在同一棵状态树上建立编码表，逆向编码四个连续的输入段。
- * @param[in,out] ctx 借用模板，在工作区副本中建模，保留外层游标。
+ * @param[in,out] ctx 借用只读模板和可写临时区，返回后临时区可复用。
  * @param[in] src 原始块，与输出缓冲区不重叠。
  * @param[in] src_size 输入长度，单位为字节。
  * @param[in] levels 已经写入当前块头的 256 个频率档位。

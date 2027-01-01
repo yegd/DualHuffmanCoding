@@ -61,13 +61,14 @@ static int decompress_ans_block(DhcCtx *ctx, const uint8_t *src, int src_size,
         return -1;
 
     DHC_PROFILE_TIME(start);
-    DhcArena ar = ctx->ar;
-    ctx->all_subs = dhc_arena_alloc_aligned(&ar, sizeof(Sub) * dhc_sub_limit(ctx->B), sizeof(Sub));
-    if (!ctx->all_subs || dhc_build_model(ar, header.enc_freq_bytes, ctx, NULL) < 0)
+    /* 子信道跨阶段存活，构树和解码表依次使用其后的同一段空间。 */
+    DhcWorkspace scratch;
+    ctx->all_subs = dhc_workspace_split(ctx->scratch, sizeof(Sub) * dhc_sub_limit(ctx->B),
+                                         sizeof(Sub), &scratch);
+    if (!ctx->all_subs || dhc_build_model(scratch, header.enc_freq_bytes, ctx, NULL) < 0)
         return -1;
     DHC_PROFILE_ADD(dec_build_dhc, dhc_now_sec() - start);
-    /* ar 已越过子信道，后续表可以复用构树空间，但不能覆盖子信道。 */
-    return dhc_decode_ans_block(&header, ctx, dst, &ar);
+    return dhc_decode_ans_block(&header, ctx, dst, scratch);
 }
 
 int dhc_decompress_block(DhcCtx *ctx, const uint8_t *src, uint32_t src_size,

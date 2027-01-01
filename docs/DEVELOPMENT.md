@@ -31,6 +31,33 @@ SPDX-License-Identifier: MIT
 4. `dhc_compress_block` 识别单字节重复块，否则尝试 ANS，必要时回退到 RAW。编码器和解码器共用 `dhc_build_model`，以保持子信道顺序和前缀分配一致。
 5. 全部块和后台读写完成后回填文件头。文件关闭成功后才替换输出路径。解压时按索引中最大块长分配输入缓冲。平均原始块长小于 4 KiB 时使用同步读写。提交前检查文件边界、还原长度及文件头声明的 CRC32C。
 
+### 内部块接口的内存约定
+
+文件层的 `FileJob` 用 [`DhcArena`](../src/lib/common/dhc_arena.h) 持有存储，等读写线程退出后统一释放。算法层只接收 [`DhcWorkspace`](../src/lib/common/dhc_memory.h)，其中 `base` 是起始地址，`capacity` 是可写字节数。地址可以非对齐。调用方须保证范围真实可写，在使用期间保持地址稳定，并让输入、输出、模板和临时区互不重叠。
+
+| 需要的存储 | 容量查询 | 使用期限 |
+| --- | --- | --- |
+| 预计算模板 | `dhc_table_workspace(max_B)` | `dhc_tables_create(storage, max_B)` 返回的指针借用这段存储，最后一次使用前不能移动、覆盖或释放 |
+| 编码临时区 | `dhc_encode_scratch(B, n)` | 一次编码。输出容量按 `n + DHC_BLK_HDR_MAX_SIZE` 预留 |
+| 解码临时区 | `dhc_decode_scratch(B)` | 一次解码。子信道存活到解码表建好 |
+| 顺序往返的临时区 | `dhc_roundtrip_scratch(B, n)` | 取编解码两者较大值，下一次调用可覆盖 |
+| 模板和顺序往返临时区 | `dhc_roundtrip_workspace(B, n)` | 一次初始化后可逐块复用 |
+
+已有一段连续存储时，按下例初始化一次。容量查询返回 0 表示参数无效。初始化只检查模板及临时区的划分，各阶段还会按实际对齐和用量检查边界。查询值包含最坏对齐开销，低于上界的范围有时仍能容纳当前块。ANS 空间不足时编码可能回退到 RAW，解码 MULTI 会失败。
+
+```c
+/* storage 由调用方持有，bytes 为可用字节数。 */
+size_t need = dhc_roundtrip_workspace(B, n);
+DhcCtx ctx;
+if (!need || bytes < need ||
+    dhc_init_context(&ctx, B, (DhcWorkspace){storage, bytes}) < 0)
+    return -1;
+```
+
+需要共享预计算时，用 `dhc_tables_create` 单独建表，各上下文分别设置 `B`、`dhc_cache` 和 `scratch`。实际精度须满足 `DHC_B_MIN <= B <= max_B`。只读模板可以共享，同时工作的上下文各用独立的临时区。参见[顺序往返](../benchmarks/compare_blocks.c)和[分离模板与临时区的测试](../tests/test_pages.c)。
+
+编码时，编码状态和状态表保留到四路码流完成，四路缓冲可覆盖建模区。解码时，子信道数组和构树区分开，解码表只复用构树区。块函数返回时 `all_subs` 为空，仅成功的 MULTI 保留 `n_subs`。
+
 ## 构建与安装
 
 | CMake 选项 | 单独构建默认值 | 含义 |

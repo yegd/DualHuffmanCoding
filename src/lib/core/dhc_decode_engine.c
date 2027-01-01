@@ -82,10 +82,10 @@ size_t dhc_decode_scratch(int B)
     if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
     const int main_bits = B < DHC_MAIN_BITS ? B : DHC_MAIN_BITS;
     size_t slots = table_slots(B, main_bits);
-    size_t live = DHC_ARENA_BYTES(sizeof(Sub) * dhc_sub_limit(B), sizeof(Sub));
+    size_t live = DHC_ALIGNED_BYTES(sizeof(Sub) * dhc_sub_limit(B), sizeof(Sub));
     size_t tree = dhc_tree_scratch(B);
-    size_t tables = DHC_ARENA_BYTES(table_bytes(slots, main_bits), DHC_BUFFER_ALIGNMENT) +
-                    DHC_ARENA_BYTES(slots, 8);
+    size_t tables = DHC_ALIGNED_BYTES(table_bytes(slots, main_bits), DHC_BUFFER_ALIGNMENT) +
+                    DHC_ALIGNED_BYTES(slots, 8);
     return live + (tree > tables ? tree : tables);
 }
 
@@ -164,7 +164,7 @@ static inline void merge_cells(uint64_t *cells, const uint64_t *orig,
  */
 MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
                                 uint64_t      *dec_cells,
-                                DhcArena      *ar)
+                                DhcWorkspace   scratch)
 {
     /* ---------- 共享配置与派生常量 ---------- */
     const int code_bits = bld->B;
@@ -180,8 +180,7 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
     /* sub_run[slot] = log2(该 slot 所属等价块大小)，供 Phase 2 look-ahead 判定:
      * run >= nbBits 意味着"下一步无论读到什么位, 都落在同一等价块内",
      * 即行为一致, 可安全继续前瞻。 */
-    uint8_t *sub_run = (uint8_t *)dhc_arena_alloc_aligned(
-                          ar, (size_t)slot_cap, 8);
+    uint8_t *sub_run = dhc_workspace_split(scratch, (size_t)slot_cap, 8, NULL);
     if (!sub_run) return -1;
     /* 只有长码需要判别跳转入口是否已分配。单层表的前缀恰好覆盖所有槽。 */
     if (code_bits > main_bits)
@@ -987,7 +986,7 @@ static void build_page_table(uint64_t *cells, const DhcCtx *ctx, int B)
 int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
                          const DhcCtx          *ctx,
                          uint8_t               *dst,
-                         DhcArena              *ar)
+                         DhcWorkspace           scratch)
 {
     const int B = ctx->B;
     const int main_bits = B < DHC_MAIN_BITS ? B : DHC_MAIN_BITS;
@@ -996,7 +995,7 @@ int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
     _Static_assert(DHC_MAIN_BITS >= 10, "page table must cover all states");
 #if defined(__aarch64__) || defined(_M_ARM64)
     if (page) {
-        uint32_t *cells = dhc_arena_alloc_aligned(ar, sizeof(*cells) << B, DHC_BUFFER_ALIGNMENT);
+        uint32_t *cells = dhc_workspace_split(scratch, sizeof(*cells) << B, DHC_BUFFER_ALIGNMENT, NULL);
         if (!cells) return -1;
         DHC_PROFILE_TIME(start);
         build_page_table(cells, ctx, B);
@@ -1009,8 +1008,8 @@ int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
 #endif
     const size_t slots = table_slots(B, main_bits);
     const size_t bytes = page ? sizeof(DhcDecCell) * slots : table_bytes(slots, main_bits);
-    DhcDecCell *dec_cells = (DhcDecCell *)dhc_arena_alloc_aligned(
-        ar, bytes, DHC_BUFFER_ALIGNMENT);
+    DhcWorkspace aux;
+    DhcDecCell *dec_cells = dhc_workspace_split(scratch, bytes, DHC_BUFFER_ALIGNMENT, &aux);
     if (!dec_cells) return -1;
 
     /* 建表 (计时) */
@@ -1031,7 +1030,7 @@ int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
         bld.original = (const uint64_t *)dec_cells;
     } else
 #endif
-    if (build_dec_tables(&bld, (uint64_t*)dec_cells, ar) < 0) return -1;
+    if (build_dec_tables(&bld, (uint64_t*)dec_cells, aux) < 0) return -1;
 
     /* 解压 (计时) */
     DHC_PROFILE_TIME(t1);

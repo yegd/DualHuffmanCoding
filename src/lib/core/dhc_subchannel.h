@@ -22,8 +22,9 @@ typedef struct {
 
 /** 含最坏对齐开销。实际分配与容量计算共用同一份布局。 */
 size_t dhc_table_workspace(int B);
-/** 在 arena 中构建精度不超过 B 的全部模板。失败时不推进游标。 */
-DhcTables *dhc_tables_create(DhcArena *arena, int B);
+/** 在调用方提供的存储中预计算精度不超过 B 的模板。返回值借用该存储，
+ * 建好后按只读方式复用。精度无效或空间不足时返回 NULL。 */
+const DhcTables *dhc_tables_create(DhcWorkspace storage, int B);
 
 /**
  * 统计 block 的 n_bytes 个字节并归一化到 B 位精度。

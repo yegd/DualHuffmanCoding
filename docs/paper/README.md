@@ -28,7 +28,7 @@ gcc -std=c11 -O2 -Wall -Wextra \
   -Iinclude -Isrc/lib -Isrc/lib/common -Isrc/lib/core -Ithird_party \
   docs/paper/verify_trees.c \
   src/lib/core/dhc_subchannel.c src/lib/core/dhc_tree.c \
-  src/lib/common/dhc_arena.c -lm -o verify_trees
+  -lm -o verify_trees
 ./verify_trees
 
 python3 docs/paper/verify_results.py

@@ -7,6 +7,7 @@
 #include "dhc_block_format.h"
 #include "dhc_util.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CHECK(expr) do { \
@@ -20,14 +21,10 @@ int main(void)
 {
     enum { BLOCK = 1 << 17, GUARD = 32 };
     static uint8_t src[BLOCK], dst[BLOCK + 5 + 2 * GUARD], decoded[BLOCK];
-    static DhcTables *tables;
     DhcCtx ctx = {0};
-    DhcArena cache;
-    CHECK(dhc_arena_init(&cache, dhc_table_workspace(DHC_B_MAX)) == 0);
-    tables = dhc_tables_create(&cache, DHC_B_MAX);
-    CHECK(tables);
-    ctx.dhc_cache = tables;
-    CHECK(dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(DHC_B_MAX, BLOCK)) == 0);
+    const size_t bytes = dhc_roundtrip_workspace(DHC_B_MAX, BLOCK);
+    DhcWorkspace storage = {malloc(bytes), bytes};
+    CHECK(dhc_init_context(&ctx, DHC_B_MAX, storage) == 0);
 
     /* Block fingerprints from d90b307. Unequal symbol distributions keep the
      * four bit positions independent. Stream 3 also ends three bytes early. */
@@ -90,7 +87,6 @@ int main(void)
         for (int j = 0; j < GUARD; ++j)
             CHECK(dst[j] == 0xcd && dst[GUARD + BLOCK + 1 + j] == 0xcd);
     }
-    dhc_arena_free(&ctx.ar);
-    dhc_arena_free(&cache);
+    free(storage.base);
     return 0;
 }

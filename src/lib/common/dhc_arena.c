@@ -30,22 +30,16 @@ void dhc_arena_free(DhcArena *ar) {
     ar->top      = 0;
 }
 
-void *dhc_arena_alloc(DhcArena *ar, size_t size) {
-    if (!ar || !ar->base || ar->top > ar->capacity || size > ar->capacity - ar->top) return NULL;
-    void *p = ar->base + ar->top;
-    ar->top += size;
-    return p;
+void *dhc_arena_alloc(DhcArena *ar, size_t size)
+{
+    return dhc_arena_alloc_aligned(ar, size, 1);
 }
 
 void *dhc_arena_alloc_aligned(DhcArena *ar, size_t size, size_t align)
 {
-    if (!ar || !ar->base || ar->top > ar->capacity || !align || (align & (align - 1))) return NULL;
-    /* malloc 的首地址未必对齐到 cache line，需要对实际地址取整。 */
-    uintptr_t address = (uintptr_t)(ar->base + ar->top);
-    size_t padding = (size_t)(0 - address) & (align - 1);
-    size_t available = ar->capacity - ar->top;
-    if (padding > available || size > available - padding) return NULL;
-    uint8_t *p = ar->base + ar->top + padding;
-    ar->top += padding + size;
+    if (!ar || !ar->base || ar->capacity > PTRDIFF_MAX || ar->top > ar->capacity) return NULL;
+    DhcWorkspace remaining = {ar->base + ar->top, ar->capacity - ar->top};
+    void *p = dhc_workspace_split(remaining, size, align, &remaining);
+    if (p) ar->top = ar->capacity - remaining.capacity;
     return p;
 }

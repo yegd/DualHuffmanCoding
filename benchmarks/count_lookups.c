@@ -16,6 +16,7 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #  include <fcntl.h>
@@ -38,10 +39,9 @@ int main(int argc, char **argv)
 #ifdef _WIN32
     if (_setmode(_fileno(stdin), _O_BINARY) == -1) return 1;
 #endif
-    if (dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(DHC_DEFAULT_B, BLOCK))) return 1;
-    ctx.B = DHC_DEFAULT_B;
-    ctx.dhc_cache = dhc_tables_create(&ctx.ar, ctx.B);
-    if (!ctx.dhc_cache) goto done;
+    const size_t bytes = dhc_roundtrip_workspace(DHC_DEFAULT_B, BLOCK);
+    DhcWorkspace storage = {malloc(bytes), bytes};
+    if (dhc_init_context(&ctx, DHC_DEFAULT_B, storage) < 0) goto done;
     for (;;) {
         size_t size = fread(src, 1, BLOCK, stdin);
         if (!size) break;
@@ -65,7 +65,7 @@ int main(int argc, char **argv)
     putchar('\n');
     rc = 0;
 done:
-    dhc_arena_free(&ctx.ar);
+    free(storage.base);
     if (rc) fputs("Lookup count or round trip mismatch\n", stderr);
     return rc;
 }

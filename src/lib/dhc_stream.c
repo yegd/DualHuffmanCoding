@@ -7,6 +7,7 @@
  * 开源软件与实时系统教育部工程研究中心
  */
 #include "dhc_stream.h"
+#include "dhc_arena.h"
 #include "dhc_async_io.h"
 #include "dhc_block_format.h"
 #include "dhc_compress.h"
@@ -31,6 +32,7 @@ typedef struct {
     uint32_t block_size;
     uint32_t compressed_cap;
     uint32_t output_cap;
+    DhcArena arena;              /* 持有模板、逐块临时区和所有 I/O 缓冲。 */
     DhcCtx ctx;
     uint8_t *buffers[2];         /* writer 仍在使用上一块时，主线程填充下一块。 */
     uint64_t compressed_bytes;   /* 含文件头。 */
@@ -199,7 +201,7 @@ static DhcStatus transfer_blocks(FileJob *job, FILE *input, FILE *output,
 
 static DhcStatus run_pipeline(FileJob *job, FILE *input, FILE *output, uint32_t *crc)
 {
-    DhcCtx *ctx = &job->ctx;
+    DhcArena *arena = &job->arena;
     const DhcFileHeader *h = &job->header;
     int sync = h->n_blocks == 1 || h->block_log2 <= 12 ||
                (job->direction == DECODE && h->total_size < 4096ULL * h->n_blocks);
@@ -208,33 +210,34 @@ static DhcStatus run_pipeline(FileJob *job, FILE *input, FILE *output, uint32_t 
     uint32_t dst_cap = encode ? job->compressed_cap : job->block_size;
     const size_t scratch = encode ? dhc_encode_scratch(h->B, src_cap)
                                   : dhc_decode_scratch(h->B);
+    const size_t codec_bytes = dhc_codec_workspace(h->B, scratch);
     const size_t index = h->n_blocks > 1 ? (size_t)h->n_blocks * sizeof(*job->sizes) : 0;
-    size_t capacity = dhc_pipeline_capacity(h->B, scratch, src_cap, dst_cap, index,
+    size_t capacity = dhc_pipeline_capacity(codec_bytes, src_cap, dst_cap, index,
                                              DHC_MEMORY_BUDGET, &sync);
     /* 声明上限不一定实际用到。扣除索引、表、输入和对齐后，将剩余
      * 空间交给同步输出缓冲。读到每块前缀时再核实实际长度。 */
     if (!capacity && !encode && h->n_blocks > 1) {
         sync = 1;
-        const size_t floor = dhc_pipeline_capacity(h->B, scratch, src_cap, 1, index,
+        const size_t floor = dhc_pipeline_capacity(codec_bytes, src_cap, 1, index,
                                                    DHC_MEMORY_BUDGET, &sync);
         if (!floor) return DHC_RESOURCE_ERROR;
         const size_t available = DHC_MEMORY_BUDGET - index - floor + 1;
         if (available < dst_cap) dst_cap = (uint32_t)available;
-        capacity = dhc_pipeline_capacity(h->B, scratch, src_cap, dst_cap, index,
+        capacity = dhc_pipeline_capacity(codec_bytes, src_cap, dst_cap, index,
                                          DHC_MEMORY_BUDGET, &sync);
     }
     job->output_cap = dst_cap;
-    if (!capacity || dhc_arena_init(&ctx->ar, capacity) < 0) return DHC_RESOURCE_ERROR;
-    const size_t buffers = sync ? 1u : 2u;
-    ctx->B = h->B;
-    ctx->dhc_cache = dhc_tables_create(&ctx->ar, ctx->B);
-    if (!ctx->dhc_cache) return DHC_RESOURCE_ERROR;
+    if (!capacity || dhc_arena_init(arena, capacity) < 0) return DHC_RESOURCE_ERROR;
 
-    /* 读写缓冲在工作区前部整次调用有效，块处理仅能使用其后的临时空间。 */
+    /* 只借出查询所得的字节数。对齐余量和后台读写的缓冲均留在文件层。 */
+    DhcWorkspace codec = {dhc_arena_alloc(arena, codec_bytes), codec_bytes};
+    if (dhc_init_context(&job->ctx, h->B, codec) < 0) return DHC_RESOURCE_ERROR;
+
+    const size_t buffers = sync ? 1u : 2u;
     uint8_t *inputs[2];
     for (size_t i = 0; i < buffers; ++i) {
-        job->buffers[i] = dhc_arena_alloc_aligned(&ctx->ar, dst_cap, DHC_BUFFER_ALIGNMENT);
-        inputs[i] = dhc_arena_alloc_aligned(&ctx->ar, src_cap, DHC_BUFFER_ALIGNMENT);
+        job->buffers[i] = dhc_arena_alloc_aligned(arena, dst_cap, DHC_BUFFER_ALIGNMENT);
+        inputs[i] = dhc_arena_alloc_aligned(arena, src_cap, DHC_BUFFER_ALIGNMENT);
         if (!job->buffers[i] || !inputs[i]) return DHC_RESOURCE_ERROR;
     }
     if (sync)
@@ -263,7 +266,7 @@ static DhcStatus process_stream(FILE *input, FILE *output, Direction direction, 
     DhcStatus status = prepare_header(&job, input, output);
     if (status == DHC_OK && job.header.n_blocks)
         status = run_pipeline(&job, input, output, &crc);
-    dhc_arena_free(&job.ctx.ar);
+    dhc_arena_free(&job.arena);
 
     /* 包括空文件。异步读线程退出后才能再次访问输入流。 */
     if (status == DHC_OK && direction == DECODE) {

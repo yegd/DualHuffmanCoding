@@ -91,7 +91,7 @@ static int uses_page_table(const uint8_t *src, int len, int n, int B, int n_subs
 
 /* Six occurrences are exactly 1.5 states at B=10. The bias applies only
  * to a full page with at least 128 symbols and no count above 1024. */
-static void check_rounding(DhcTables *tables)
+static void check_rounding(const DhcTables *tables)
 {
     static const int cases[][4] = {
         {127, 1024, 4096, 3022}, {128, 1024, 4096, 3004},
@@ -100,7 +100,9 @@ static void check_rounding(DhcTables *tables)
     DhcCtx ctx = {0};
     ctx.B = 10;
     ctx.dhc_cache = tables;
-    CHECK(!dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(10, 4096)));
+    ctx.scratch.capacity = dhc_roundtrip_scratch(10, 4096);
+    ctx.scratch.base = malloc(ctx.scratch.capacity);
+    CHECK(ctx.scratch.base);
     uint8_t page[4096], packed[4096 + DHC_BLK_HDR_MAX_SIZE], out[4096];
     for (size_t i = 0; i < sizeof(cases) / sizeof(*cases); ++i) {
         int alphabet = cases[i][0], peak = cases[i][1], n = cases[i][2];
@@ -113,7 +115,7 @@ static void check_rounding(DhcTables *tables)
         CHECK(dhc_decompress_block(&ctx, packed, len, out, n) == n);
         CHECK(!memcmp(page, out, (size_t)n));
     }
-    dhc_arena_free(&ctx.ar);
+    free(ctx.scratch.base);
 }
 
 int main(void)
@@ -123,16 +125,16 @@ int main(void)
         65536, 131071, 131072, 131073};
     static const unsigned alphabets[] = {1, 2, 4, 11, 12, 13, 16, 23, 24, 25, 64, 128, 255, 256};
     static const unsigned skew[] = {0, 50, 74, 75, 80, 95, 99};
-    static DhcTables *tables;
+    static const DhcTables *tables;
     int count = 0, direct = 0, damaged = 0;
 #if DHC_DEFAULT_BLOCK_LOG2 == 12
     _Static_assert(DHC_WRITER_LIMIT == (32ULL << 30), "4 KiB pages support 32 GiB");
 #else
     _Static_assert(DHC_WRITER_LIMIT == (1ULL << 40), "large-block writer supports 1 TiB");
 #endif
-    DhcArena cache;
-    CHECK(dhc_arena_init(&cache, dhc_table_workspace(DHC_B_MAX)) == 0);
-    tables = dhc_tables_create(&cache, DHC_B_MAX);
+    const size_t bytes = dhc_table_workspace(DHC_B_MAX);
+    DhcWorkspace cache = {malloc(bytes), bytes};
+    tables = dhc_tables_create(cache, DHC_B_MAX);
     CHECK(tables);
     check_rounding(tables);
     check_levels();
@@ -152,12 +154,16 @@ int main(void)
         DhcCtx enc = {0}, dec = {0};
         enc.B = dec.B = B;
         enc.dhc_cache = dec.dhc_cache = tables;
-        CHECK(dhc_arena_init(&dec.ar, dhc_decode_scratch(B)) == 0);
+        dec.scratch.capacity = dhc_decode_scratch(B);
+        dec.scratch.base = malloc(dec.scratch.capacity);
+        CHECK(dec.scratch.base);
         for (size_t i = 0; i < sizeof(lengths) / sizeof(*lengths); ++i) {
             int n = lengths[i], cap = n + DHC_BLK_HDR_MAX_SIZE;
             uint8_t *src = malloc(n), *out = malloc(n), *packed = malloc(cap);
             CHECK(src && out && packed);
-            CHECK(dhc_arena_init(&enc.ar, dhc_encode_scratch(B, (uint32_t)n)) == 0);
+            enc.scratch.capacity = dhc_encode_scratch(B, (uint32_t)n);
+            enc.scratch.base = malloc(enc.scratch.capacity);
+            CHECK(enc.scratch.base);
             for (size_t a = 0; a < sizeof(alphabets) / sizeof(*alphabets); ++a) {
                 for (size_t j = 0; j < sizeof(skew) / sizeof(*skew); ++j) {
                     for (int x = 0; x < n; ++x) {
@@ -185,15 +191,15 @@ int main(void)
                     ++count;
                 }
             }
-            dhc_arena_free(&enc.ar);
+            free(enc.scratch.base);
             free(src);
             free(out);
             free(packed);
         }
-        dhc_arena_free(&dec.ar);
+        free(dec.scratch.base);
     }
     CHECK(direct > 0 && damaged);
     printf("%d round trips, %d direct pages\n", count, direct);
-    dhc_arena_free(&cache);
+    free(cache.base);
     return 0;
 }

@@ -577,12 +577,15 @@ static TableLayout table_layout(int B)
     return size;
 }
 
+static size_t table_storage_size(TableLayout size)
+{
+    return sizeof(DhcTables) + size.levels * sizeof(SubCache) + size.subs * sizeof(Sub);
+}
+
 size_t dhc_table_workspace(int B)
 {
     if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
-    TableLayout size = table_layout(B);
-    return DHC_ARENA_BYTES(sizeof(DhcTables) + size.levels * sizeof(SubCache) +
-                           size.subs * sizeof(Sub), 8);
+    return DHC_ALIGNED_BYTES(table_storage_size(table_layout(B)), _Alignof(DhcTables));
 }
 
 /* ============================================================
@@ -597,19 +600,20 @@ size_t dhc_table_workspace(int B)
  *  每次初始化都重新构建，后续块复用同一张表。
  * ============================================================ */
 
-DhcTables *dhc_tables_create(DhcArena *arena, int B)
+const DhcTables *dhc_tables_create(DhcWorkspace storage, int B)
 {
-    if (!arena || B < DHC_B_MIN || B > DHC_B_MAX) return NULL;
-    _Static_assert(sizeof(DhcTables) % _Alignof(SubCache) == 0 &&
-                   sizeof(SubCache) % _Alignof(Sub) == 0, "table layout padding");
-    TableLayout size = table_layout(B);
-    DhcArena a = *arena;
-    DhcTables *T = dhc_arena_alloc_aligned(&a, sizeof(*T), 8);
-    if (!T || size.levels > DHC_N_LEVELS_MAX) return NULL;
+    if (B < DHC_B_MIN || B > DHC_B_MAX) return NULL;
+    _Static_assert(_Alignof(DhcTables) >= _Alignof(SubCache) &&
+                   _Alignof(SubCache) >= _Alignof(Sub), "table layout alignment");
+    const TableLayout size = table_layout(B);
+    /* 一次核对整张表的范围，容量不足时不写入半张表。 */
+    uint8_t *base = dhc_workspace_split(storage, table_storage_size(size),
+                                        _Alignof(DhcTables), NULL);
+    if (!base || size.levels > DHC_N_LEVELS_MAX) return NULL;
+    DhcTables *T = (DhcTables *)base;
     memset(T, 0, sizeof(*T));
-    T->cache = dhc_arena_alloc(&a, size.levels * sizeof(SubCache));
-    T->sub_cache = dhc_arena_alloc(&a, size.subs * sizeof(Sub));
-    if (!T->cache || !T->sub_cache) return NULL;
+    T->cache = (SubCache *)(base + sizeof(*T));
+    T->sub_cache = (Sub *)(base + sizeof(*T) + size.levels * sizeof(SubCache));
     T->cache[0] = (SubCache){0};
     memset(T->sub_cache, 0, size.subs * sizeof(Sub));
     const uint32_t L_MAX = 1u << B;
@@ -657,7 +661,6 @@ DhcTables *dhc_tables_create(DhcArena *arena, int B)
     if ((unsigned)lv != size.levels ||
         T->sub_cache_used + DHC_MAX_SUBS_PER_SYM != size.subs) return NULL;
     T->n_levels = (uint16_t)lv;
-    *arena = a;
     return T;
 }
 

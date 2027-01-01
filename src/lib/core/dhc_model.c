@@ -10,7 +10,7 @@
 #include "dhc_profile.h"
 #include "dhc_tree.h"
 
-int dhc_build_model(DhcArena ar, const uint16_t levels[256], DhcCtx *ctx,
+int dhc_build_model(DhcWorkspace scratch, const uint16_t levels[256], DhcCtx *ctx,
                     DhcSymbolTransform *transforms)
 {
     DHC_PROFILE_TIME(start);
@@ -18,7 +18,7 @@ int dhc_build_model(DhcArena ar, const uint16_t levels[256], DhcCtx *ctx,
                                transforms);
     if (count < 0) return -1;
     DHC_PROFILE_TIME(split);
-    if (dhc_build_tree(ar, ctx->all_subs, count, ctx->B) < 0) return -1;
+    if (dhc_build_tree(scratch, ctx->all_subs, count, ctx->B) < 0) return -1;
     ctx->n_subs = count;
 
     DHC_PROFILE_ADD(bd_subchannels, split - start);

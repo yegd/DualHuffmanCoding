@@ -15,12 +15,12 @@
 size_t dhc_tree_scratch(int B);
 
 /**
- * @param[in] ar 构树临时工作区的副本。
+ * @param[in] scratch 构树临时区，返回后可复用。
  * @param[in,out] all_subs 每项覆盖 2^j 个状态，前缀长 B - j。各项的 code_c 从排序键改写为前缀，需要二级表时填充 deep，否则置零。
  * @param[in] n_subs 有效子信道数，须大于 0。
  * @param[in] B 状态位宽。
  * @return 非负根节点编号，失败返回 -1。
  */
-int dhc_build_tree(DhcArena ar, Sub *all_subs, int n_subs, int B);
+int dhc_build_tree(DhcWorkspace scratch, Sub *all_subs, int n_subs, int B);
 
 #endif /* DHC_TREE_H */

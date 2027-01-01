@@ -1,26 +1,15 @@
 /* SPDX-License-Identifier: MIT */
 /**
  * @file dhc_arena.h
- * @brief 线性工作区。副本共享底层存储，各自推进游标。
+ * @brief 文件层的线性分配器。由同一所有者初始化、划分并释放。
  * @author 叶国栋
  * @par 单位
  * 开源软件与实时系统教育部工程研究中心
- *
- * 仅所有者负责释放。按值传入的副本用于临时分配，调用者再次分配时
- * 可能覆盖先前副本的内容，副本返回的指针不能跨越该时点。
  */
 #ifndef DHC_ARENA_H
 #define DHC_ARENA_H
 
-#include <stddef.h>
-#include <stdint.h>
-#include "dhc.h"
-
-/* 流缓冲及热表的对齐粒度。 */
-#define DHC_BUFFER_ALIGNMENT 64u
-
-/* 任意起始地址最多需要 alignment - 1 字节填充。 */
-#define DHC_ARENA_BYTES(bytes, alignment) ((size_t)(bytes) + ((alignment) - 1u))
+#include "dhc_memory.h"
 
 typedef struct {
     uint8_t *base;   /**< 底层分配的首地址。 */

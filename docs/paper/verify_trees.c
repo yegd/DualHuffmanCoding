@@ -5,9 +5,10 @@
 #include "dhc_subchannel.h"
 #include "dhc_tree.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-static DhcTables *tables;
+static const DhcTables *tables;
 static Sub leaves[DHC_MAX_TOTAL_SUBS];
 static unsigned weight[2u << DHC_B_MAX];
 
@@ -51,11 +52,14 @@ static int check_tree(const Sub *s, int n, int B, int local, unsigned total)
 
 int main(void)
 {
-    DhcArena arena;
-    if (dhc_arena_init(&arena, dhc_tree_scratch(DHC_B_MAX) + dhc_table_workspace(DHC_B_MAX)) < 0) return 2;
-    tables = dhc_tables_create(&arena, DHC_B_MAX);
-    if (!tables) {
-        dhc_arena_free(&arena);
+    size_t bytes = dhc_table_workspace(DHC_B_MAX);
+    DhcWorkspace storage = {malloc(bytes), bytes};
+    size_t scratch = dhc_tree_scratch(DHC_B_MAX);
+    DhcWorkspace tree = {malloc(scratch), scratch};
+    tables = dhc_tables_create(storage, DHC_B_MAX);
+    if (!tables || !tree.base) {
+        free(tree.base);
+        free(storage.base);
         return 2;
     }
     int models = 0, skew = 0, local_trees = 0;
@@ -70,7 +74,7 @@ int main(void)
                 if ((L - F) & (1 << bit)) levels[bit+1] = tables->lvl_base[bit];
             int n = dhc_build_subs(levels, tables, B, leaves, NULL);
             if (n <= 0 || n > dhc_sub_limit(B) ||
-                dhc_build_tree(arena, leaves, n, B) < 0 ||
+                dhc_build_tree(tree, leaves, n, B) < 0 ||
                 !check_tree(leaves, n, B, 0, (unsigned)L)) goto failed;
             int pos = 0;
             for (int sym = 0; sym <= B; ++sym) {
@@ -87,11 +91,13 @@ int main(void)
             continue;
 failed:
             fprintf(stderr, "Tree check failed at B=%d F=%d\n", B, F);
-            dhc_arena_free(&arena);
+            free(tree.base);
+            free(storage.base);
             return 1;
         }
     }
-    dhc_arena_free(&arena);
+    free(tree.base);
+    free(storage.base);
     printf("global=%d local=%d target_at_least_75_percent=%d\n",
            models, local_trees, skew);
     return models ? 0 : 1;
