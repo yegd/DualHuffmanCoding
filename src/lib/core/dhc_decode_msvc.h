@@ -5,14 +5,13 @@
 #include "dhc_platform.h"
 
 /* 与 dhc_decode_msvc.asm 的寻址常量同步。 */
-_Static_assert(sizeof(DhcDecCell) == 8 && offsetof(DhcDecCell, syms) == 0 &&
-               offsetof(DhcDecCell, newBase) == 4 &&
-               offsetof(DhcDecCell, nbBits) == 6 && offsetof(DhcDecCell, outLen) == 7,
-               "MSVC decoder cell layout");
+_Static_assert(sizeof(DhcDecCell) == 8 && CELL_NEWBASE(0x0403123400000000ULL) == 0x1234 &&
+               CELL_NBBITS(0x0403123400000000ULL) == 3 &&
+               CELL_OUTLEN(0x0403123400000000ULL) == 4, "decoder cell layout");
 _Static_assert(sizeof(DecStreamCtx) == 72 && offsetof(DecStreamCtx, bd) == 0 &&
                offsetof(DecStreamCtx, op) == 40 && offsetof(DecStreamCtx, state) == 64 &&
-               offsetof(BIT_DStream_t, bitContainer) == 0 &&
-               offsetof(BIT_DStream_t, bitsConsumed) == 8 && offsetof(BIT_DStream_t, ptr) == 16,
+               offsetof(DhcBitReader, bitContainer) == 0 &&
+               offsetof(DhcBitReader, bitsConsumed) == 8 && offsetof(DhcBitReader, ptr) == 16,
                "MSVC decoder stream layout");
 _Static_assert(DHC_NB_STREAMS == 4 && DHC_MAIN_BITS == 11 &&
                DHC_B_MAX <= 15 && DHC_LOOKAHEAD_MAX_DEPTH == 4,

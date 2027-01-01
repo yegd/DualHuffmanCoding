@@ -206,8 +206,8 @@ void dhc_hdr_init_defaults(DhcFileHeader *h);
  * dhc_hdr_calc_size
  *   计算序列化后的完整头部字节数, 包含:
  *     固定段 + para[] + para_v[] + block_sizes[]
- *   编码侧在实际写入前调用, 用返回值预留文件头空间 (seek 占位). */
-size_t dhc_hdr_calc_size(const DhcFileHeader *h);
+ *   返回文件中的字节数，可能超过本机 SIZE_MAX。编码侧按此偏移预留文件头。 */
+uint64_t dhc_hdr_calc_size(const DhcFileHeader *h);
 
 /* -------------------------------------------------------------------
  * dhc_hdr_pack

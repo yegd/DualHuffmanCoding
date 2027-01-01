@@ -49,20 +49,55 @@ jobs:
           cmake --build build/limited --parallel
           ctest --test-dir build/limited --output-on-failure --timeout 90
 
+  cross:
+    name: Linux / QEMU / ${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: s390x, deb: s390x, abi: gnu, flags: '' }
+          - { arch: aarch64, deb: arm64, abi: gnu, flags: '-mstrict-align' }
+          - { arch: arm, deb: armhf, abi: gnueabihf, flags: '-mno-unaligned-access' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and run target tests
+        env:
+          ARCH: ${{ matrix.arch }}
+          TRIPLE: ${{ matrix.arch }}-linux-${{ matrix.abi }}
+          DEB_ARCH: ${{ matrix.deb }}
+          CFLAGS: ${{ matrix.flags }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "gcc-${TRIPLE}" "libc6-dev-${DEB_ARCH}-cross" qemu-user
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR="$ARCH" \
+            -DCMAKE_C_COMPILER="${TRIPLE}-gcc" \
+            -DCMAKE_CROSSCOMPILING_EMULATOR="qemu-${ARCH};-L;/usr/${TRIPLE}" \
+            -DDHC_BUILD_CLI=OFF -DDHC_BUILD_TESTS=ON
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure --timeout 180
+
   msvc:
     runs-on: windows-latest
     timeout-minutes: 20
     strategy:
       matrix:
+        arch: [x64]
         block: [12, 17]
         bmi2: ['OFF', 'ON']
+        include:
+          - { arch: Win32, block: 17, bmi2: 'OFF' }
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Build and test with MSVC
         run: |
-          cmake -S . -B build -A x64 -DDHC_DEFAULT_BLOCK_LOG2=${{ matrix.block }} -DDHC_ENABLE_MSVC_BMI2=${{ matrix.bmi2 }}
+          cmake -S . -B build -A ${{ matrix.arch }} -DDHC_DEFAULT_BLOCK_LOG2=${{ matrix.block }} -DDHC_ENABLE_MSVC_BMI2=${{ matrix.bmi2 }}
           cmake --build build --config Release --parallel
           ctest --test-dir build -C Release --output-on-failure --timeout 90
 

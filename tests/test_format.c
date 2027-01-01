@@ -11,6 +11,7 @@
 #include "dhc_file_format.h"
 #include "dhc_resource_limits.h"
 #include "dhc_temp.h"
+#include <zstd/mem.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -47,7 +48,7 @@ static void check_header(void)
     original.crc32_d = 33;
     original.crc32c_d = 44;
     for (unsigned i = 1; i <= 7; ++i) original.has_param[i] = 1;
-    size_t n = dhc_hdr_calc_size(&original);
+    size_t n = (size_t)dhc_hdr_calc_size(&original);
     CHECK(n == 21 + 7 + 3 + 16 + 7);
     CHECK(dhc_hdr_pack(&original, NULL, bytes, sizeof(bytes)) == 0);
     CHECK(dhc_hdr_pack(&original, sizes, bytes, n - 1) == 0);
@@ -124,11 +125,11 @@ static void check_large_header(void)
     h.total_size = (uint64_t)UINT32_MAX << h.block_log2;
     CHECK(dhc_hdr_calc_size(&h) == 27 + 4ULL * UINT32_MAX);
     CHECK(dhc_hdr_pack(&h, NULL, bytes, sizeof(bytes)) == 0);
-    memcpy(bytes + 16, &h.n_blocks, 4);
+    MEM_writeLE32(bytes + 16, h.n_blocks);
     bytes[26] = h.block_sizes_bits;
     const uint64_t totals[] = {h.total_size, h.total_size + 1, UINT64_MAX, UINT32_MAX - 1u};
     for (size_t i = 0; i < sizeof(totals) / sizeof(totals[0]); ++i) {
-        memcpy(bytes + 8, &totals[i], 8);
+        MEM_writeLE64(bytes + 8, totals[i]);
         f = dhc_temp_stream();
         CHECK(f && fwrite(bytes, 1, 27, f) == 27);
         rewind(f);

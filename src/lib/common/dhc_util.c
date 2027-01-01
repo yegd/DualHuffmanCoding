@@ -94,8 +94,7 @@ static uint32_t s_crc32c_sw(uint32_t crc, const void *data, size_t len) {
 
     /* 主循环: 一次 8 字节 */
     while (len >= 8) {
-        uint64_t v;
-        memcpy(&v, p, 8);
+        const uint64_t v = MEM_readLE64(p);
         crc ^= (uint32_t)v;
         uint32_t high = (uint32_t)(v >> 32);
         crc = s_crc32c_tab[7][crc         & 0xFF] ^
@@ -134,8 +133,7 @@ static uint32_t s_crc32c_hw(uint32_t crc, const void *data, size_t len) {
 
     /* 主循环: 一次 8 字节 */
     while (len >= 8) {
-        uint64_t v;
-        memcpy(&v, p, 8);
+        const uint64_t v = MEM_readLE64(p);
         c = _mm_crc32_u64(c, v);
         p += 8;
         len -= 8;
@@ -175,8 +173,7 @@ static uint32_t s_crc32c_arm(uint32_t crc, const void *data, size_t len)
 {
     const uint8_t *p = data;
     while (len >= 8) {
-        uint64_t word;
-        memcpy(&word, p, sizeof(word));
+        const uint64_t word = MEM_readLE64(p);
         crc = __crc32cd(crc, word);
         p += 8;
         len -= 8;

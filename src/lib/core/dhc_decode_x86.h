@@ -11,10 +11,9 @@
  * ROL 将高位转到低端，BZHI 取补读位，XOR 清掉这些位。剩下的窗口
  * 等价于左移，最低标记位的位置给出本批累计消耗的位数。
  */
-_Static_assert(sizeof(DhcDecCell) == 8 && offsetof(DhcDecCell, syms) == 0 &&
-               offsetof(DhcDecCell, newBase) == 4 &&
-               offsetof(DhcDecCell, nbBits) == 6 &&
-               offsetof(DhcDecCell, outLen) == 7, "Unexpected decoder cell layout");
+_Static_assert(sizeof(DhcDecCell) == 8 && CELL_NEWBASE(0x0403123400000000ULL) == 0x1234 &&
+               CELL_NBBITS(0x0403123400000000ULL) == 3 &&
+               CELL_OUTLEN(0x0403123400000000ULL) == 4, "decoder cell layout");
 _Static_assert(DHC_MAIN_BITS == 11 && DHC_B_MAX <= 15 &&
                DHC_LOOKAHEAD_MAX_DEPTH == 4, "Recheck window and output bounds");
 

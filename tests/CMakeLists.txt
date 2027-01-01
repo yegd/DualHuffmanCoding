@@ -51,10 +51,18 @@ target_include_directories(dhc_test_crc PRIVATE ../src/lib/common ../include)
 target_include_directories(dhc_test_crc SYSTEM PRIVATE ../third_party)
 add_test(NAME codec.crc32c COMMAND dhc_test_crc)
 
+add_executable(dhc_test_portability test_portability.c)
+dhc_configure_target(dhc_test_portability)
+target_include_directories(dhc_test_portability PRIVATE ../src/lib/common)
+target_include_directories(dhc_test_portability SYSTEM PRIVATE ../third_party)
+target_link_libraries(dhc_test_portability PRIVATE dhc::dhc)
+add_test(NAME codec.portability COMMAND dhc_test_portability)
+
 add_executable(dhc_test_format test_format.c)
 dhc_configure_target(dhc_test_format)
 dhc_apply_limits(dhc_test_format)
 target_link_libraries(dhc_test_format PRIVATE dhc::dhc)
+target_include_directories(dhc_test_format SYSTEM PRIVATE ../third_party)
 target_include_directories(dhc_test_format PRIVATE ../src/lib/common ../src/lib/format)
 add_test(NAME format.fields COMMAND dhc_test_format)
 

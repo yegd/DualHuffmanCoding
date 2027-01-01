@@ -71,8 +71,36 @@ static int check_secondary(DhcCtx *ctx)
     return 0;
 }
 
+/* No padding beyond the physical stream. After its marker and payload,
+ * reads must yield zero, even when the initial window was incomplete. */
+static int check_windows(void)
+{
+    for (unsigned size = 1; size <= 17; ++size) {
+        uint8_t *p = malloc(size);
+        CHECK(p);
+        for (unsigned i = 0; i < size; ++i) p[i] = (uint8_t)(i * 157 + 19);
+        DhcBitReader r;
+        p[size - 1] = 0;
+        CHECK(dhc_reader_init(&r, p, size) < 0);
+        for (unsigned bit = 0; bit < 8; ++bit) {
+            p[size - 1] = (uint8_t)((2u << bit) - 1);
+            CHECK(!dhc_reader_init(&r, p, size));
+            for (unsigned left = (size - 1) * 8 + bit; left; --left) {
+                const unsigned i = left - 1;
+                CHECK(dhc_take_top(&r, 1) == ((p[i / 8] >> (i % 8)) & 1u));
+                dhc_reloadDStream(&r);
+            }
+            CHECK(dhc_reloadDStream(&r) == BIT_DStream_completed);
+            CHECK(dhc_take_top(&r, 11) == 0);
+        }
+        free(p);
+    }
+    return 0;
+}
+
 int main(void)
 {
+    CHECK(!check_windows());
     enum { EXAMPLE_B = 14 };  /* docs/ALGORITHM.md 中的固定状态图。 */
     static const DhcTables *tables;
     static Sub subs[DHC_MAX_TOTAL_SUBS];
@@ -145,12 +173,12 @@ int main(void)
     h.n_bytes = 1;
     h.payload = payload;
     h.stream_sizes[0] = 2;
-    DhcDecCell basic[2] = {{'A', 0, 0, 1}, {'B', 0, 0, 1}};
+    DhcDecCell basic[2] = {(1ULL << 56) | 'A', (1ULL << 56) | 'B'};
     uint64_t original[2];
     memcpy(original, basic, sizeof(original));
     CHECK(decompress_multi_streams(&h, basic, decoded, DHC_MAIN_BITS, ctx.B, original) == 0);
     CHECK(decoded[0] == 'A');
-    basic[0].newBase = 1;
+    basic[0] |= 1ULL << 32;
     memcpy(original, basic, sizeof(original));
     CHECK(decompress_multi_streams(&h, basic, decoded, DHC_MAIN_BITS, ctx.B, original) < 0);
     CHECK(!check_secondary(&ctx));

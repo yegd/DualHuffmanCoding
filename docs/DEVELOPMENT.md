@@ -23,6 +23,14 @@ SPDX-License-Identifier: MIT
 | `tests/` | 公共 API 回归、查表模型、命令行测试、固定样本 | 通过 CTest 运行 |
 | `scripts/benchmark.py` 和 `benchmarks/` | 文件与内存块基准 | 复测步骤见[基准说明](BENCHMARKS.md) |
 
+### 跨平台验证
+
+- [位流窗口](../src/lib/core/dhc_bitstream.h)始终为 64 位。按小端载入，解码从最后一个字节的结束位向前读。短流只读实际长度，读完后按编码规则补零。频率段保留高位先行的位序。
+- 解码表以 64 位整数保存，最低字节最先输出。调用者提供的字节缓冲可从任意地址开始。内部数组由工作区切分函数对齐，默认构建通过 `memcpy` 读写未对齐的多字节数据。
+- 文件长度、索引序列化长度与内存预算用 64 位计算。单次分配前检查 `PTRDIFF_MAX`。跨进程传输时只传归档、完整块或频率数据和载荷，接收端按本机查询的容量重新建表。
+- [跨平台测试](../tests/test_portability.c)按 4 到 15 位精度和 8 种起始偏移核对完整块与预计算载荷。对照值来自 `1def9c2` 的 x64 编码器。修改格式时同时检查 `format.golden` 和 `api.compatibility`。
+- [CI](../.github/workflows/ci.yml)包含 Win32、QEMU s390x 大端及严格对齐的 AArch64 和 32 位 ARM。交叉构建通过 CMake 的 `CMAKE_CROSSCOMPILING_EMULATOR` 运行目标程序，命令行脚本由原生构建覆盖。
+
 ### 一次压缩如何执行
 
 1. `dhc_compress_file` 检查路径，在目标目录独占创建临时文件。

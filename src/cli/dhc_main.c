@@ -71,13 +71,13 @@ static int run(int argc, char **argv)
             percent = strtod(argv[2], &end);
             if (*end || !(percent > 0.0 && percent <= 100.0)) return 2;
         }
-        size_t bytes = 0;
+        uint64_t bytes = 0;
         if (argc > next) {
             if (argv[next][0] < '0' || argv[next][0] > '9') return 2;
             errno = 0;
             unsigned long long mib = strtoull(argv[next], &end, 10);
             if (errno || *end || !mib || mib > DHC_PROB_LIMIT_MIB) return 2;
-            bytes = (size_t)mib << 20;
+            bytes = (uint64_t)mib << 20;
         }
         return dhc_bench_prob(percent / 100.0, bytes);
     }

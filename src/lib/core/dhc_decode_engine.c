@@ -23,7 +23,7 @@
 #include "dhc_tree.h"
 #include <zstd/mem.h>
 #include "dhc_util.h"
-#include <zstd/bitstream.h>
+#include "dhc_bitstream.h"
 #include "dhc_profile.h"
 
 /* AVX2 填充相邻表项。启用优化且编译目标支持 AVX-512F 时，批量判断合并条件。 */
@@ -35,7 +35,7 @@
 /* ===================================================================
  * DhcDecCell: 解码器指令字 (8 字节, 对齐友好)
  *
- * 与 uint64_t 视图共享同一内存, 位段布局 (LSB → MSB):
+ * 按 uint64_t 数值存取，不依赖宿主结构布局, 位段布局 (LSB → MSB):
  *   [31: 0] syms     打包的输出字节: 字节0 | 字节1<<8 | ... (低字节先出)
  *   [47:32] newBase  后继区间的起点，加上新读出的位值得到下一索引
  *   [55:48] nbBits   这步要从 bit 流读多少位
@@ -44,12 +44,8 @@
  * 基础表中，短前缀直接输出一个符号。长前缀的主表入口只跳转到二级表。
  * 合并后表项可输出 0 至 4 字节，输出长度与补读位数相互独立。
  * =================================================================== */
-typedef struct DhcDecCell {
-    uint32_t syms;
-    uint16_t newBase;
-    uint8_t  nbBits;
-    uint8_t  outLen;
-} DhcDecCell;
+typedef uint64_t DhcDecCell;
+_Static_assert(5 * DHC_MAIN_BITS + 7 < 64, "decoder batch exceeds bit window");
 
 static inline size_t table_slots(int B, int main_bits)
 {
@@ -277,7 +273,7 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
                 }
             } else {
                 /* range >= 8: 展开填充 */
-                const uint64_t range = 1ULL << cell_shift;
+                const size_t range = (size_t)1 << cell_shift;
 
         #if defined(DHC_HAS_AVX2)
                 /* AVX2 4x 展开: 16 slots/iter, 4 条独立依赖链 */
@@ -314,7 +310,7 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
                 }
         #else
                 /* 相邻表项的基址按固定步长递增。 */
-                for (uint64_t j = 0; j < range; ++j)
+                for (size_t j = 0; j < range; ++j)
                     dst[j] = cell + j * step;
         #endif
                 memset(sub_run + mi_base, cell_shift, range);
@@ -472,7 +468,7 @@ MEM_STATIC int build_dec_tables(DhcDecBuilder *bld,
 
 /* 单个解码流的运行状态 */
 typedef struct {
-    BIT_DStream_t  bd;       /* 位流读取器 */
+    DhcBitReader  bd;       /* 位流读取器 */
     uint8_t       *op;       /* 当前输出位置 */
     uint8_t       *op_end;   /* 输出段真实末尾 */
     uint8_t       *op_lim;   /* 主循环安全边界，最早钳到段起点 */
@@ -487,15 +483,19 @@ typedef struct {
  *  到达物理起点且剩余位全为零时返回 completed。此状态只说明没有剩余
  *  非零位，输出是否完成仍由各段的 op_end 决定。允许从省略的零位继续解码。
  */
-MEM_STATIC BIT_DStream_status dhc_reloadDStream(BIT_DStream_t* bitD)
+MEM_STATIC BIT_DStream_status dhc_reloadDStream(DhcBitReader* bitD)
 {
     /* 真溢出 (如流已越界): 提前返回 */
-    if (UNLIKELY(bitD->bitsConsumed > (sizeof(bitD->bitContainer) * 8)))
+    if (UNLIKELY(bitD->bitsConsumed > 64))
         return BIT_DStream_overflow;
 
     /* 快速路径: 流仍充裕, 常规回退 */
-    if (LIKELY(bitD->ptr >= bitD->limitPtr))
-        return BIT_reloadDStreamFast(bitD);
+    if (LIKELY(bitD->ptr >= bitD->limitPtr)) {
+        bitD->ptr -= bitD->bitsConsumed >> 3;
+        bitD->bitsConsumed &= 7;
+        bitD->bitContainer = MEM_readLE64(bitD->ptr);
+        return BIT_DStream_unfinished;
+    }
 
     /* 常规回退区: start < ptr < limitPtr */
     if (bitD->ptr > bitD->start) {
@@ -507,12 +507,12 @@ MEM_STATIC BIT_DStream_status dhc_reloadDStream(BIT_DStream_t* bitD)
             nbBytes = (U32)(bitD->ptr - bitD->start);
             bitD->ptr           = bitD->start;
             bitD->bitsConsumed -= nbBytes * 8;
-            bitD->bitContainer  = MEM_readLEST(bitD->start);
+            bitD->bitContainer  = MEM_readLE64(bitD->start);
         } else {
             /* 未触底: 正常回退, 直接返回 */
             bitD->ptr          -= nbBytes;
             bitD->bitsConsumed -= nbBytes * 8;
-            bitD->bitContainer  = MEM_readLEST(bitD->ptr);
+            bitD->bitContainer  = MEM_readLE64(bitD->ptr);
             return BIT_DStream_unfinished;
         }
     }
@@ -547,37 +547,36 @@ DHC_THREAD_LOCAL uint64_t dhc_lookup_histogram[5];
 /* 通用 STEP 宏: 解码单个 cell
  *   st    : uint32_t state (会被更新)
  *   op_p  : uint8_t*  输出指针 (会被推进)
- *   pbd   : BIT_DStream_t* 位流指针
+ *   pbd   : DhcBitReader* 位流指针
  *   cells : const DhcDecCell* 解码表
  *
- * MEM_write32 固定写 4 字节，只有前 outLen 个字节有效。后续转移覆盖多写部分，
+ * MEM_writeLE32 固定写 4 字节，只有前 outLen 个字节有效。后续转移覆盖多写部分，
  * 调用侧必须保证 op 之后至少有 4 字节可写空间。
  */
 #if defined(__aarch64__) || defined(_M_ARM64)
 /* ARM64 一次读出整项。按 1 和 63-n 两步右移提取最高 n 位，
  * n 为零时结果也为零，避免移位 64 位及零位转移的条件分支。 */
-_Static_assert(sizeof(DhcDecCell) == sizeof(uint64_t), "packed decoder cell size");
 #define DHC_DEC_STEP(st, op_p, pbd, cells) do {                          \
     DHC_TRACE_BEGIN(op_p);                                               \
-    const uint64_t packed_cell = MEM_read64(&(cells)[st]);               \
-    MEM_write32((op_p), (uint32_t)packed_cell);                          \
-    (op_p) += CELL_OUTLEN(packed_cell);                                   \
+    const uint64_t packed_cell = (cells)[st];                            \
+    MEM_writeLE32((op_p), (uint32_t)packed_cell);                        \
+    (op_p) += CELL_OUTLEN(packed_cell);                                  \
     DHC_TRACE_END(op_p);                                                 \
-    (st) = CELL_NEWBASE(packed_cell);                                     \
+    (st) = CELL_NEWBASE(packed_cell);                                    \
     const uint64_t top = (pbd)->bitContainer << ((pbd)->bitsConsumed & 63u); \
     (st) += (uint32_t)((top >> 1) >> (63u - CELL_NBBITS(packed_cell)));  \
-    (pbd)->bitsConsumed += CELL_NBBITS(packed_cell);                      \
+    (pbd)->bitsConsumed += CELL_NBBITS(packed_cell);                     \
 } while (0)
 #else
 #define DHC_DEC_STEP(st, op_p, pbd, cells) do {                          \
     DHC_TRACE_BEGIN(op_p);                                               \
-    DhcDecCell _c = (cells)[st];                                         \
-    MEM_write32((op_p), _c.syms);                                        \
-    (op_p) += _c.outLen;                                                 \
+    const DhcDecCell _c = (cells)[st];                                   \
+    MEM_writeLE32((op_p), (uint32_t)_c);                                 \
+    (op_p) += CELL_OUTLEN(_c);                                           \
     DHC_TRACE_END(op_p);                                                 \
-    (st) = (uint32_t)_c.newBase;                                         \
-    if (_c.nbBits) {                                                     \
-        (st) += (uint32_t)BIT_readBitsFast((pbd), _c.nbBits);            \
+    (st) = CELL_NEWBASE(_c);                                             \
+    if (CELL_NBBITS(_c)) {                                               \
+        (st) += dhc_take_top((pbd), CELL_NBBITS(_c));                    \
     }                                                                    \
 } while(0)
 #endif
@@ -595,7 +594,7 @@ static __attribute__((noinline))
 MEM_STATIC
 #endif
 void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
-                        uint32_t *p_state, BIT_DStream_t *pbd,
+                        uint32_t *p_state, DhcBitReader *pbd,
                         const DhcDecCell *cells, const uint64_t *original)
 {
     uint8_t  *op    = *p_op;
@@ -610,19 +609,19 @@ void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
     }
 
     /* 阶段 2: 逐 cell 处理; 距末尾不足 4 字节时降级为逐字节写,
-     * 避免 MEM_write32 越界 */
+     * 避免 MEM_writeLE32 越界 */
     while (op < op_end) {
         dhc_reloadDStream(pbd);
         for (uint32_t i = 0; i < 5; i++) {
             DHC_TRACE_BEGIN(op);
             uint8_t *begin = op;
-            DhcDecCell c = cells[state];
+            const DhcDecCell c = cells[state];
             if (op_end - op >= 4) {
-                MEM_write32(op, c.syms);
-                op += c.outLen;
+                MEM_writeLE32(op, (uint32_t)c);
+                op += CELL_OUTLEN(c);
             } else if (op < op_end) {
-                uint32_t syms   = c.syms;
-                uint32_t outLen = (uint32_t)c.outLen;
+                uint32_t syms   = (uint32_t)c;
+                uint32_t outLen = CELL_OUTLEN(c);
                 while (outLen--) {
                     *op++ = (uint8_t)syms;
                     syms >>= 8;
@@ -638,14 +637,14 @@ void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
                     uint64_t step = original_step(original, state);
                     unsigned bits = CELL_NBBITS(step);
                     state = CELL_NEWBASE(step);
-                    if (bits) state += (uint32_t)BIT_readBitsFast(pbd, bits);
+                    if (bits) state += dhc_take_top(pbd, bits);
                     count -= CELL_OUTLEN(step);
                 }
                 break;
             }
-            state = (uint32_t)c.newBase;
-            if (c.nbBits > 0) {
-                state += (uint32_t)BIT_readBitsFast(pbd, c.nbBits);
+            state = CELL_NEWBASE(c);
+            if (CELL_NBBITS(c) > 0) {
+                state += dhc_take_top(pbd, CELL_NBBITS(c));
             }
             if (op >= op_end) break;
         }
@@ -664,7 +663,7 @@ void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
     uint32_t      st##x  = (p)->state;                 \
     uint8_t      *op##x  = (p)->op;                    \
     uint8_t      *lim##x = (p)->op_lim;                \
-    BIT_DStream_t bd##x  = (p)->bd
+    DhcBitReader bd##x  = (p)->bd
 
 #define DHC_SAVE_STREAM(x, p) do {                     \
     (p)->state = st##x;                                \
@@ -675,12 +674,12 @@ void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
 #define DHC_STEP1(x, cells)  DHC_DEC_STEP(st##x, op##x, &bd##x, cells)
 
 /* 指针版: bd 用 restrict 指针别名, 不拷贝结构 (4s 热路径用,
- * 减少 4 份 BIT_DStream_t 的栈拷贝开销) */
+ * 减少 4 份 DhcBitReader 的栈拷贝开销) */
 #define DHC_DECL_STREAM_P(x, p)                        \
     uint32_t       st##x  = (p)->state;                \
     uint8_t       *op##x  = (p)->op;                   \
     uint8_t       *lim##x = (p)->op_lim;               \
-    BIT_DStream_t* __restrict pbd##x = &(p)->bd
+    DhcBitReader * __restrict pbd##x = &(p)->bd
 
 #define DHC_SAVE_STREAM_P(x, p) do {                   \
     (p)->state = st##x;                                \
@@ -689,17 +688,17 @@ void decode_stream_tail(uint8_t **p_op, uint8_t *op_end,
 
 #if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__) && !defined(_M_ARM64EC)
 /* MSVC x64 四流循环先读补位数，缩短到下一状态的依赖链。
- * 零位转移只更新基址和输出，不调用 BIT_readBitsFast。 */
+ * 零位转移只更新基址和输出，不调用 dhc_take_top。 */
 #define DHC_STEP1_P(x, cells) do {                                      \
-    DHC_TRACE_BEGIN(op##x);                                             \
-    const DhcDecCell *const cell = &(cells)[st##x];                     \
-    const unsigned bits = cell->nbBits;                                 \
-    MEM_write32(op##x, cell->syms);                                     \
-    op##x += cell->outLen;                                              \
-    DHC_TRACE_END(op##x);                                               \
-    st##x = cell->newBase;                                              \
+    DHC_TRACE_BEGIN(op##x);                                              \
+    const DhcDecCell cell = (cells)[st##x];                              \
+    const unsigned bits = CELL_NBBITS(cell);                             \
+    MEM_writeLE32(op##x, (uint32_t)cell);                                \
+    op##x += CELL_OUTLEN(cell);                                          \
+    DHC_TRACE_END(op##x);                                                \
+    st##x = CELL_NEWBASE(cell);                                          \
     if (bits) {                                                         \
-        st##x += (uint32_t)BIT_readBitsFast(pbd##x, bits);              \
+        st##x += dhc_take_top(pbd##x, bits);                             \
     }                                                                   \
 } while (0)
 #else
@@ -797,7 +796,7 @@ MEM_STATIC int init_stream_ctx(DecStreamCtx *dc,
 
     if (!seg_size || op_start == op_end)
         return !seg_size && op_start == op_end ? 0 : -1;
-    if (BIT_initDStream(&dc->bd, seg_ptr, seg_size) == (size_t)-1)
+    if (dhc_reader_init(&dc->bd, seg_ptr, seg_size) < 0)
         return -1;
 
     /* 编码器总会写满 B 位状态。仅在此前的符号位中省略连续零，
@@ -805,7 +804,7 @@ MEM_STATIC int init_stream_ctx(DecStreamCtx *dc,
     unsigned available = 64u - dc->bd.bitsConsumed;
     if (available < (unsigned)B || (available > (unsigned)B && !(seg_ptr[0] & 1u)))
         return -1;
-    dc->state  = (uint32_t)BIT_readBitsFast(&dc->bd, main_bits);
+    dc->state  = dhc_take_top(&dc->bd, main_bits);
     dhc_reloadDStream(&dc->bd);
     dc->active = 1;
     return 0;
@@ -918,7 +917,7 @@ static void build_page_table(uint32_t *cells, const DhcCtx *ctx, int B)
     }
 }
 
-static inline uint32_t page_step(uint32_t v, uint8_t *op, BIT_DStream_t *bd)
+static inline uint32_t page_step(uint32_t v, uint8_t *op, DhcBitReader *bd)
 {
     const unsigned bits = (uint8_t)(v >> 8);
     const uint64_t window = bd->bitContainer << bd->bitsConsumed;
@@ -1046,11 +1045,11 @@ int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
     };
 #if !defined(__aarch64__) && !defined(_M_ARM64)
     if (page) {
-        build_page_table((uint64_t *)dec_cells, ctx, B);
-        bld.original = (const uint64_t *)dec_cells;
+        build_page_table(dec_cells, ctx, B);
+        bld.original = dec_cells;
     } else
 #endif
-    if (build_dec_tables(&bld, (uint64_t*)dec_cells, aux) < 0) return -1;
+    if (build_dec_tables(&bld, dec_cells, aux) < 0) return -1;
 
     /* 解压 (计时) */
     DHC_PROFILE_TIME(t1);
@@ -1081,7 +1080,7 @@ int dhc_prepare_decoder(DhcDTable *dt, const DhcCtx *ctx, DhcWorkspace cells,
         .main_bits = B < DHC_MAIN_BITS ? B : DHC_MAIN_BITS,
         .linear = ctx->n_subs > 64
     };
-    if (build_dec_tables(&bld, (uint64_t *)data, aux) < 0) return -1;
+    if (build_dec_tables(&bld, data, aux) < 0) return -1;
     dt->cells = data;
     dt->original = bld.original;
     dt->B = B;

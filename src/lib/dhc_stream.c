@@ -82,9 +82,9 @@ static DhcStatus prepare_header(FileJob *job, FILE *input, FILE *output)
     if (h->n_blocks == 1) {
         job->sizes = &job->single_size;
     } else if (h->n_blocks) {
-        size_t bytes = (size_t)h->n_blocks * sizeof(*job->sizes);
-        if (bytes > DHC_MEMORY_BUDGET) return DHC_RESOURCE_ERROR;
-        job->sizes = malloc(bytes);
+        const uint64_t bytes = (uint64_t)h->n_blocks * sizeof(*job->sizes);
+        if (bytes > PTRDIFF_MAX || bytes > DHC_MEMORY_BUDGET) return DHC_RESOURCE_ERROR;
+        job->sizes = malloc((size_t)bytes);
         if (!job->sizes) return DHC_RESOURCE_ERROR;
     }
     job->block_size = 1u << h->block_log2;
@@ -221,7 +221,7 @@ static DhcStatus run_pipeline(FileJob *job, FILE *input, FILE *output, uint32_t 
         const size_t floor = dhc_pipeline_capacity(codec_bytes, src_cap, 1, index,
                                                    DHC_MEMORY_BUDGET, &sync);
         if (!floor) return DHC_RESOURCE_ERROR;
-        const size_t available = DHC_MEMORY_BUDGET - index - floor + 1;
+        const uint64_t available = DHC_MEMORY_BUDGET - index - floor + 1;
         if (available < dst_cap) dst_cap = (uint32_t)available;
         capacity = dhc_pipeline_capacity(codec_bytes, src_cap, dst_cap, index,
                                          DHC_MEMORY_BUDGET, &sync);

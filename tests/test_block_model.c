@@ -196,7 +196,11 @@ static void edges(void)
     CHECK(tables && !dhc_model_scratch_size(3) && !dhc_ctable_size(16) && !dhc_dtable_size(0));
     CHECK(!dhc_payload_compress_bound(10, 0) && !dhc_payload_compress_bound(3, N));
     CHECK(!dhc_payload_compress_bound(16, N) && !dhc_payload_compress_bound(15, SIZE_MAX));
-    CHECK(dhc_payload_compress_bound(15, DHC_BLOCK_MAX_SIZE) > DHC_BLOCK_MAX_SIZE);
+    /* At 15 bits the intermediate bit count exceeds UINT32_MAX. */
+    for (unsigned b = 4; b <= 15; ++b) {
+        uint64_t bits = (uint64_t)DHC_BLOCK_MAX_SIZE * b + 4 * (b + 8);
+        CHECK(dhc_payload_compress_bound(b, DHC_BLOCK_MAX_SIZE) == bits / 8 + 13);
+    }
     CHECK(!dhc_ctable_scratch_size(10, SIZE_MAX) && !dhc_ctable_scratch_size(16, 1));
     /* One nonzero level of 16 states. The sum alone would suggest B=4. */
     const uint8_t single[] = {0xcc, 3, 0, 0x01, 0x60, 0x02};

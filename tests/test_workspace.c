@@ -246,7 +246,9 @@ static void check_pipeline(void)
                 CHECK(dhc_pipeline_capacity(codec, raw, packed, index, index + two - 1, &sync) == one && sync);
                 CHECK(dhc_pipeline_capacity(codec, raw, packed, index, index + two, &sync) == one && sync);
                 sync = 0;
-                CHECK(dhc_pipeline_capacity(codec, raw, packed, index, index + two, &sync) == two && !sync);
+                size_t chosen = dhc_pipeline_capacity(codec, raw, packed, index, index + two, &sync);
+                if (two > PTRDIFF_MAX) CHECK(chosen == one && sync);
+                else CHECK(chosen == two && !sync);
             }
         }
     }
@@ -257,6 +259,11 @@ static void check_pipeline(void)
     CHECK(!dhc_pipeline_capacity(SIZE_MAX, 1, 1, 0, SIZE_MAX, &sync));
     CHECK(!dhc_pipeline_capacity(1, 1, 1, SIZE_MAX, 1024, &sync));
     CHECK(!dhc_pipeline_capacity(0, 1, 1, 0, SIZE_MAX, &sync));
+    CHECK(!dhc_pipeline_capacity(PTRDIFF_MAX, 1, 1, 0, UINT64_MAX, &sync));
+    CHECK(!dhc_pipeline_capacity(1, 1, 1, SIZE_MAX, UINT64_MAX, &sync));
+#if SIZE_MAX == UINT32_MAX
+    CHECK(!dhc_pipeline_capacity(1, UINT32_MAX, UINT32_MAX, 0, UINT64_MAX, &sync));
+#endif
 }
 
 /* A reusable context keeps templates and its scratch range across calls. The leaf

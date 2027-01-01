@@ -8,7 +8,11 @@ SPDX-License-Identifier: MIT
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [API](API.md) · [Examples](EXAMPLES.md)
 
-DHC builds a static library and, by default, a command line tool. The build uses C11, CMake 3.16 or later and a 64-bit little-endian target. The commands below use Ninja. For Windows x64, use a Visual Studio developer shell or a MinGW-w64 UCRT toolchain. The [CI workflow](../.github/workflows/ci.yml) tests Linux builds with GCC and Clang and Windows builds with MSVC and MinGW-w64.
+DHC builds a static library and, by default, a command line tool. The portable build requires C11, CMake 3.16 or later, 8-bit bytes and a 32-bit or 64-bit address space. Both little-endian and big-endian hosts use the same [v0 format](FORMAT.md). The file API uses 64-bit offsets. The commands below use Ninja. On Windows use a Visual Studio developer shell or a MinGW-w64 UCRT toolchain.
+
+The [CI workflow](../.github/workflows/ci.yml) includes MSVC Win32 and x64, MinGW-w64, native Linux GCC and Clang, plus Linux tests under QEMU for big-endian s390x, AArch64 and 32-bit ARM with strict alignment. The optional BMI2 and GCC x86 optimizations require x86-64. The standalone comparison suite in `benchmarks/` requires a 64-bit build.
+
+On 32-bit systems each contiguous workspace and index must fit in `PTRDIFF_MAX` bytes. The file pipeline falls back to one buffer pair if two would exceed the budget or the addressable object size. Large allocations can still fail due to available memory or fragmentation. For reusable blocks, query workspace sizes on the target and rebuild prepared tables from the serialized frequency data. The in-memory objects contain pointers.
 
 ## Build and test
 

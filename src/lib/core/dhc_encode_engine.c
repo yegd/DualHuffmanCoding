@@ -10,7 +10,6 @@
  */
 
 #include <string.h>
-#include <limits.h>
 #include <stdalign.h>
 
 #include "dhc.h"
@@ -22,18 +21,18 @@
 #include "dhc_limits.h"
 #include "dhc_profile.h"
 #include "dhc_util.h"
-#include <zstd/bitstream.h>
+#include "dhc_bitstream.h"
 #ifdef DHC_ENABLE_X86_OPT
 #include <immintrin.h>
 #endif
 
 _Static_assert(DHC_NB_STREAMS == 4 && DHC_B_MAX < 16,
                "recheck the two-stream output bound");
-/* 包括每路的终态、结束位和快速刷新时写入的完整机器字。 */
+/* 包括每路的终态、结束位和快速刷新时写入的完整 64 位窗口。 */
 static inline size_t stream_capacity(size_t max_len, unsigned B)
 {
-    size_t bits = (max_len + 1) * B + 1;
-    size_t bound = (bits + 7) / 8 + sizeof(size_t) + 1;
+    uint64_t bits = ((uint64_t)max_len + 1) * B + 1;
+    size_t bound = (size_t)((bits + 7) / 8) + sizeof(uint64_t) + 1;
     /* 段间步长取整到缓存行。 */
     return (bound + DHC_BUFFER_ALIGNMENT - 1) & ~(size_t)(DHC_BUFFER_ALIGNMENT - 1);
 }
@@ -51,7 +50,7 @@ static size_t stream_scratch(unsigned bits, size_t max_src_size)
 
 size_t dhc_encode_scratch(int B, uint32_t src_size)
 {
-    if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
+    if (B < DHC_B_MIN || B > DHC_B_MAX || src_size > DHC_BLOCK_MAX_SIZE) return 0;
     size_t live = DHC_ALIGNED_BYTES(sizeof(DhcEncCtx), alignof(DhcEncCtx)) +
                   DHC_ALIGNED_BYTES(sizeof(uint16_t) << B, alignof(uint16_t));
     size_t tree = DHC_ALIGNED_BYTES(sizeof(Sub) * dhc_sub_limit(B), alignof(Sub)) + dhc_tree_scratch(B);
@@ -92,7 +91,7 @@ MEM_STATIC void dhc_build_enc_tables(DhcEncCtx *ectx, const DhcCtx *ctx)
  *   return 0 -> 撞到首个有效 1, 前导零阶段结束, 转入正常写入
  * 跳零流的 flush 由本函数内部负责 (else 分支的整字节 flush)。
  * =================================================================== */
-MEM_STATIC int dhc_skipzero(BIT_CStream_t* bitC)
+MEM_STATIC int dhc_skipzero(DhcBitWriter* bitC)
 {
     unsigned const ctz = ctz_u64(bitC->bitContainer);   /* 全零安全, 返回 64 */
     if (ctz >= bitC->bitPos) {
@@ -106,7 +105,7 @@ MEM_STATIC int dhc_skipzero(BIT_CStream_t* bitC)
         bitC->bitContainer >>= ctz;      /* ctz < bitPos <= 63, 移位安全 */
         bitC->bitPos       -= ctz;
         if (bitC->bitPos >= 8) {
-            BIT_flushBitsFast(bitC);         /* 刷整字节, 尾部残留留给 closeCStream */
+            dhc_flush_bits(bitC);         /* 刷整字节, 剩余位留给 dhc_writer_finish */
         }
         return 0;
     }
@@ -116,7 +115,7 @@ MEM_STATIC int dhc_skipzero(BIT_CStream_t* bitC)
  * 编码内部宏 (热路径)
  * =================================================================== */
 #ifdef DHC_ENABLE_X86_OPT
-#define DHC_APPEND(n, nb) BIT_addBitsFast(&bc##n, _bzhi_u32(st##n, nb), nb)
+#define DHC_APPEND(n, nb) dhc_put_bits(&bc##n, _bzhi_u32(st##n, nb), nb)
 #define DHC_NEXT(st, nb, tr) stab[((st) >> (nb)) + (uint32_t)(tr).deltaFindState]
 
 /* 状态转移仍是四条独立的标量依赖链，只有位流写入需要跨路打包。 */
@@ -137,9 +136,9 @@ MEM_STATIC DhcEncBits dhc_take_bits(uint32_t *state, DhcSymbolTransform tr,
 #else
 #if defined(__aarch64__) || defined(_M_ARM64)
 /* 复用查表所需的高位，异或消去它们。nb 为零时同样得到零。 */
-#define DHC_APPEND(n, nb) BIT_addBitsFast(&bc##n, st##n ^ ((st##n >> (nb)) << (nb)), nb)
+#define DHC_APPEND(n, nb) dhc_put_bits(&bc##n, st##n ^ ((st##n >> (nb)) << (nb)), nb)
 #else
-#define DHC_APPEND(n, nb) BIT_addBitsFast(&bc##n, st##n & ((1u << (nb)) - 1u), nb)
+#define DHC_APPEND(n, nb) dhc_put_bits(&bc##n, st##n & ((1u << (nb)) - 1u), nb)
 #endif
 #define DHC_NEXT(st, nb, tr) stab[(int32_t)((st) >> (nb)) + (tr).deltaFindState]
 #endif
@@ -157,7 +156,7 @@ MEM_STATIC DhcEncBits dhc_take_bits(uint32_t *state, DhcSymbolTransform tr,
 /* 四路缓冲分别刷新整字节，调用前由编码器保证缓冲空间。 */
 #define DHC_FLUSH(n)                                                          \
     do {                                                                      \
-        BIT_flushBitsFast(&bc##n);                                                \
+        dhc_flush_bits(&bc##n);                                               \
     } while (0)
 
 /* 跳零门控: 标记为真调 dhc_skipzero (内部管 flush), 否则正常 flush。
@@ -165,11 +164,8 @@ MEM_STATIC DhcEncBits dhc_take_bits(uint32_t *state, DhcSymbolTransform tr,
 #define DHC_SKIP_OR_FLUSH(n)                                                  \
     do {                                                                      \
         if (skip##n) skip##n = dhc_skipzero(&bc##n);                          \
-        else         BIT_flushBitsFast(&bc##n);                                   \
+        else         dhc_flush_bits(&bc##n);                                  \
     } while (0)
-
-/* 预热时每两步刷新。主循环在 4*B + 7 < 64 时每四步刷新一次。 */
-#define DHC_B_FITS(B) (3 * (B) + 7 <= (int)(sizeof(size_t) * 8))
 
 /* 直接写入时，第 0 路已就位，第 1 路前移可能重叠。
  * 其余码流都在独立的临时缓冲区。 */
@@ -197,16 +193,15 @@ static int encode_serial(DhcWorkspace scratch, size_t stride, const DhcEncCtx *e
     for (int s = 0; s < 4; ++s) {
         sizes[s] = 0;
         if (starts[s] == starts[s + 1]) continue;
-        BIT_CStream_t bc0;
-        if (BIT_initCStream(&bc0, tmp, stride) != 0) return -1;
+        DhcBitWriter bc0;
+        if (dhc_writer_init(&bc0, tmp, stride) != 0) return -1;
         uint32_t st0 = 1u << B;
         int skip0 = 1;
         for (int i = starts[s + 1]; i > starts[s]; --i) {
             DHC_ENC_SYMBOL(0, src[i - 1]);
             DHC_SKIP_OR_FLUSH(0);
         }
-        BIT_addBits(&bc0, st0, B);
-        size_t written = BIT_closeCStream(&bc0);
+        size_t written = dhc_writer_finish(&bc0, st0, B);
         if (!written || written > (size_t)(capacity - total)) return -1;
         memcpy(dst + total, tmp, written);
         sizes[s] = (uint32_t)written;
@@ -226,8 +221,7 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
 #if DHC_NB_STREAMS != 4
 #error "dhc_encode_phase is hard-unrolled for exactly 4 streams"
 #endif
-    if (payload_cap < 0 || src_size <= 0 || src_size > INT_MAX - 3) return -1;
-    if (!DHC_B_FITS(B))      return -1;
+    if (payload_cap < 0 || src_size <= 0 || (unsigned)src_size > DHC_BLOCK_MAX_SIZE) return -1;
 
     /* ---- 冷路径: 段划分 ---- */
     int seg_size = (src_size + 3) / 4;
@@ -246,7 +240,7 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
     const int min_len = len3;      /* len3 恒为最小 */
 
     /* 每符号最多写 B 位，末尾还有 B 位状态和 1 位结束标记。
-     * 快速刷新会写完整机器字，关闭时还要留出一字节余量。
+     * 快速刷新会写完整 64 位窗口，关闭时还要留出一字节余量。
      * 工作区与调用者提供的最终输出容量分别校验，热循环无需分支。 */
     size_t per_stream_cap = stream_capacity((size_t)max_len, (unsigned)B);
 
@@ -263,11 +257,11 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
     uint8_t *last = direct ? tmp_buf : tmp_buf + 2 * per_stream_cap;
 
     /* ---- 空流也初始化 (代价可忽略), 换热路径无分支; 收尾时跳过 ---- */
-    BIT_CStream_t bc0, bc1, bc2, bc3;
-    if (BIT_initCStream(&bc0, first, per_stream_cap) != 0 ||
-        BIT_initCStream(&bc1, first + per_stream_cap, per_stream_cap) != 0 ||
-        BIT_initCStream(&bc2, last, per_stream_cap) != 0 ||
-        BIT_initCStream(&bc3, last + per_stream_cap, per_stream_cap) != 0)
+    DhcBitWriter bc0, bc1, bc2, bc3;
+    if (dhc_writer_init(&bc0, first, per_stream_cap) != 0 ||
+        dhc_writer_init(&bc1, first + per_stream_cap, per_stream_cap) != 0 ||
+        dhc_writer_init(&bc2, last, per_stream_cap) != 0 ||
+        dhc_writer_init(&bc3, last + per_stream_cap, per_stream_cap) != 0)
         return -1;
 
     /* ---- Tier 0: 每符号只读 ---- */
@@ -343,10 +337,10 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
                 pos = _mm256_add_epi64(pos, count);
             }
 
-            /* 和 BIT_flushBitsFast 一样，每路缓冲都已预留整字写入空间。 */
+            /* 和 dhc_flush_bits 一样，每路缓冲都已预留整字写入空间。 */
             const __m256i bytes = _mm256_srli_epi64(pos, 3);
             #define DHC_FLUSH_LANE(n) do {                                    \
-                MEM_writeLE64(bc##n.ptr, _mm256_extract_epi64(window, n));     \
+                MEM_writeLE64(bc##n.ptr, _mm256_extract_epi64(window, n));    \
                 bc##n.ptr += _mm256_extract_epi64(bytes, n);                  \
             } while (0)
             DHC_FLUSH_LANE(0); DHC_FLUSH_LANE(1);
@@ -356,7 +350,7 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
             pos = _mm256_and_si256(pos, low3);
         }
         #define DHC_SAVE_LANE(n) do {                                         \
-            bc##n.bitContainer = (size_t)_mm256_extract_epi64(window, n);      \
+            bc##n.bitContainer = (uint64_t)_mm256_extract_epi64(window, n);   \
             bc##n.bitPos = (unsigned)_mm256_extract_epi64(pos, n);            \
         } while (0)
         DHC_SAVE_LANE(0); DHC_SAVE_LANE(1);
@@ -401,8 +395,7 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
     #define DHC_CLOSE(n)                                                      \
         do {                                                                  \
             if (len##n > 0) {                                                 \
-                BIT_addBits(&bc##n, st##n, B);                                \
-                size_t _cs = BIT_closeCStream(&bc##n);                        \
+                size_t _cs = dhc_writer_finish(&bc##n, st##n, B);             \
                 if (!_cs || _cs > (size_t)(payload_cap - total_written)) return -1; \
                 stream_sizes[n] = (uint32_t)_cs;                              \
                 dhc_store_stream(payload + total_written, bc##n.startPtr,     \

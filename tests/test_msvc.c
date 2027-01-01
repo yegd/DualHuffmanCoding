@@ -31,10 +31,10 @@ static void reference(DecStreamCtx dc[4], unsigned rounds)
         for (unsigned j = 0; j < 20; ++j) {
             DecStreamCtx *d = dc + j % 4;
             DhcDecCell c = table[d->state];
-            MEM_write32(d->op, c.syms);
-            d->op += c.outLen;
-            d->state = c.newBase;
-            if (c.nbBits) d->state += (uint32_t)BIT_readBitsFast(&d->bd, c.nbBits);
+            MEM_writeLE32(d->op, (uint32_t)c);
+            d->op += CELL_OUTLEN(c);
+            d->state = CELL_NEWBASE(c);
+            if (CELL_NBBITS(c)) d->state += dhc_take_top(&d->bd, CELL_NBBITS(c));
             if (j % 5 == 4)
                 CHECK(dhc_reloadDStream(&d->bd) == BIT_DStream_unfinished);
         }
@@ -47,7 +47,7 @@ static void check_limits(void)
 {
     const uint8_t input[16] = {0};
     uint8_t output[4][21];
-    table[0] = (DhcDecCell){ UINT32_C(0x01010101), 0, 0, 4 };
+    table[0] = (4ULL << 56) | UINT32_C(0x01010101);
     for (trial = 0; trial <= 12; ++trial) {
         DecStreamCtx dc[4] = {0}, saved[4];
         memset(output, 0, sizeof(output));
@@ -88,10 +88,10 @@ int main(void)
         for (unsigned j = 0; j < 1u << DHC_MAIN_BITS; ++j) {
             const unsigned n = trial < 96 ? trial / 8 : draw() % 12;
             const unsigned width = (1u << DHC_MAIN_BITS) - (1u << n) + 1;
-            table[j].syms = draw();
-            table[j].newBase = (uint16_t)(draw() % width);
-            table[j].nbBits = (uint8_t)n;
-            table[j].outLen = (uint8_t)(trial < 96 ? 4 : draw() % 5);
+            const uint32_t symbols = draw();
+            const uint64_t base = draw() % width;
+            const uint64_t length = trial < 96 ? 4 : draw() % 5;
+            table[j] = (length << 56) | ((uint64_t)n << 48) | (base << 32) | symbols;
         }
 
         memset(a, 0, sizeof(a));
@@ -100,7 +100,7 @@ int main(void)
         for (int i = 0; i < 4; ++i) {
             for (int j = 0; j < N_IN; ++j)
                 input[i][j] = (uint8_t)(i == 0 ? 0 : i == 1 ? 255 : draw());
-            BIT_DStream_t *d = &a[i].bd;
+            DhcBitReader *d = &a[i].bd;
             d->start = (const char *)input[i];
             d->limitPtr = d->start + 8;
             d->ptr = d->start + 8 * rounds + (draw() & 7u);

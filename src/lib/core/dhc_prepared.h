@@ -26,7 +26,7 @@ struct DhcDTable {
     size_t span;
     int B;
     uint16_t levels[256];
-    const struct DhcDecCell *cells;
+    const uint64_t *cells;
     const uint64_t *original;
 };
 

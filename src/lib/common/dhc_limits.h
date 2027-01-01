@@ -10,20 +10,15 @@
 #ifndef DHC_LIMITS_H
 #define DHC_LIMITS_H
 
+#include <limits.h>
 #include <stdint.h>
 #include <stddef.h>
 #include "dhc.h"
 
-#if UINTPTR_MAX != UINT64_MAX || SIZE_MAX != UINT64_MAX
-#  error "DHC requires a 64-bit target"
-#endif
-#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__)
-#  if __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
-#    error "DHC requires a little-endian target"
-#  endif
-#elif !defined(_WIN32)
-#  error "DHC needs a compiler with a known little-endian byte order"
-#endif
+_Static_assert(CHAR_BIT == 8 && INT_MAX == INT32_MAX, "DHC requires octets and 32-bit int");
+_Static_assert((SIZE_MAX == UINT32_MAX || SIZE_MAX == UINT64_MAX) &&
+               UINTPTR_MAX == SIZE_MAX && PTRDIFF_MAX == SIZE_MAX / 2,
+               "DHC requires a 32-bit or 64-bit address space");
 
 /** v0 支持的最小 ANS 状态位宽。 */
 #define DHC_B_MIN 4

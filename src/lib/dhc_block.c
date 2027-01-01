@@ -186,7 +186,8 @@ size_t dhc_payload_compress_bound(unsigned bits, size_t n)
     if (bits < DHC_B_MIN || bits > DHC_B_MAX || !n || n > DHC_BLOCK_MAX_SIZE) return 0;
     /* At most B bits per symbol. Each stream adds a B-bit final state,
      * one stop bit and at most seven bits of byte padding. */
-    return (n * bits + DHC_NB_STREAMS * (bits + 8u)) / 8 + DHC_STREAM_SIZES_MAX_BYTES;
+    const uint64_t total = (uint64_t)n * bits + DHC_NB_STREAMS * (bits + 8u);
+    return (size_t)(total / 8) + DHC_STREAM_SIZES_MAX_BYTES;
 }
 
 static size_t compress_prepared(const DhcCTable *ct, void *dst, size_t cap,

@@ -51,7 +51,7 @@ _Static_assert(DHC_DEFAULT_MAX_BLOCKS <= UINT32_MAX, "block count must fit the h
 #  if DHC_MEMORY_LIMIT_MIB < 1 || DHC_MEMORY_LIMIT_MIB > (1ULL << 20)
 #    error "DHC_MEMORY_LIMIT_MIB exceeds the supported range"
 #  endif
-#  define DHC_MEMORY_BUDGET ((size_t)DHC_MEMORY_LIMIT_MIB << 20)
+#  define DHC_MEMORY_BUDGET ((uint64_t)DHC_MEMORY_LIMIT_MIB << 20)
 #else
 #  define DHC_MEMORY_BUDGET DHC_DEFAULT_MEMORY_BUDGET
 #endif

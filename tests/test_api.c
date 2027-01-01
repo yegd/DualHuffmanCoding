@@ -46,7 +46,7 @@ static void expect(const char *path, const unsigned char *data, size_t size)
     CHECK(fclose(f) == 0);
 }
 
-static int exceeds_limit(size_t n, uint32_t blocks, uint64_t archive_bytes)
+static int exceeds_limit(uint64_t n, uint32_t blocks, uint64_t archive_bytes)
 {
 #if DHC_DECODE_MAX_RATIO > 0
     if (n && (n - 1) / DHC_DECODE_MAX_RATIO >= archive_bytes) return 1;

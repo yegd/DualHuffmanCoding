@@ -15,18 +15,18 @@ static inline size_t dhc_codec_workspace(int B, size_t scratch)
 }
 
 /* 文件层只需知道编解码器所需的总字节数。先扣除索引、编解码区和一对
- * 必需的缓冲，再决定是否预读。两个 uint32_t 容量及填充在 64 位上可直接相加。 */
+ * 必需的缓冲，再决定是否预读。索引和 Arena 分别分配，单个对象不得超过 PTRDIFF_MAX。 */
 static inline size_t dhc_pipeline_capacity(size_t codec, uint32_t src, uint32_t dst,
-                                          size_t index, size_t budget, int *sync)
+                                          size_t index, uint64_t budget, int *sync)
 {
-    const size_t pair = DHC_ALIGNED_BYTES(src, DHC_BUFFER_ALIGNMENT) +
-                        DHC_ALIGNED_BYTES(dst, DHC_BUFFER_ALIGNMENT);
-    if (!codec || !src || !dst || index > budget) return 0;
+    const uint64_t pair = (uint64_t)src + dst + 2 * (DHC_BUFFER_ALIGNMENT - 1);
+    if (!codec || !src || !dst || index > PTRDIFF_MAX || index > budget) return 0;
     budget -= index;
+    if (budget > PTRDIFF_MAX) budget = PTRDIFF_MAX;
     if (codec > budget || pair > budget - codec) return 0;
-    size_t capacity = codec + pair;
+    const uint64_t capacity = codec + pair;
     if (pair > budget - capacity) *sync = 1;
-    return *sync ? capacity : capacity + pair;
+    return (size_t)(*sync ? capacity : capacity + pair);
 }
 
 /* 块级往返测试在同一个上下文中先编码再解码，输入和输出由调用方持有。 */

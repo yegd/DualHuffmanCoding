@@ -12,12 +12,6 @@ foreach(part MAJOR MINOR PATCH)
 endforeach()
 project(dhc VERSION "${dhc_MAJOR}.${dhc_MINOR}.${dhc_PATCH}" LANGUAGES C)
 
-include(TestBigEndian)
-test_big_endian(DHC_BIG_ENDIAN)
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR DHC_BIG_ENDIAN)
-    message(FATAL_ERROR "DHC requires a 64-bit little-endian target")
-endif()
-
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(DHC_TOP_LEVEL ON)
 else()
@@ -61,6 +55,8 @@ include(GNUInstallDirs)
 
 function(dhc_configure_target target)
     target_compile_features(${target} PRIVATE c_std_11)
+    # Byte buffers may start at any address. Use zstd's memcpy accessors.
+    target_compile_definitions(${target} PRIVATE MEM_FORCE_MEMORY_ACCESS=0)
     set_target_properties(${target} PROPERTIES C_EXTENSIONS OFF)
     if(MSVC)
         target_compile_options(${target} PRIVATE /utf-8 /W4)

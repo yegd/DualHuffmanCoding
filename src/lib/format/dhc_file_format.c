@@ -128,9 +128,9 @@ void dhc_hdr_init_defaults(DhcFileHeader *h) {
 
 /* ==================== 计算头部大小 ====================
  * 布局: 固定段(21) + Σ(id + value_size) + ⌈n_blocks * bits / 8⌉ */
-size_t dhc_hdr_calc_size(const DhcFileHeader *h)
+uint64_t dhc_hdr_calc_size(const DhcFileHeader *h)
 {
-    size_t size = DHC_HDR_FIXED_SIZE;
+    uint64_t size = DHC_HDR_FIXED_SIZE;
     if (!h) return 0;
 
     /* para[] + para_v[] */
@@ -142,8 +142,8 @@ size_t dhc_hdr_calc_size(const DhcFileHeader *h)
     }
 
     /* 即使有 UINT32_MAX 项，按 32 位打包也不足 16 GiB。 */
-    size_t bs_bits  = (size_t)h->n_blocks * h->block_sizes_bits;
-    size_t bs_bytes = (bs_bits + 7) / 8;
+    uint64_t bs_bits  = (uint64_t)h->n_blocks * h->block_sizes_bits;
+    uint64_t bs_bytes = (bs_bits + 7) / 8;
     size += bs_bytes;
 
     return size;
@@ -276,7 +276,7 @@ static int pack_validate(const DhcFileHeader *h, const uint32_t *block_sizes)
 
     /* 单块长度不能超过位宽表达上限 (防御性冗余) */
     if (h->n_blocks > 0) {
-        if (!block_sizes) return -1;
+        if (!block_sizes || (uint64_t)h->n_blocks * sizeof(*block_sizes) > PTRDIFF_MAX) return -1;
         int nbits = h->block_sizes_bits;
         uint32_t bmask = (nbits >= 32) ? UINT32_MAX
                                        : ((1u << nbits) - 1u);
@@ -313,8 +313,8 @@ size_t dhc_hdr_pack(const DhcFileHeader *h,
                     uint8_t *buf, size_t buf_cap)
 {
     if (!h || !buf) return 0;
-    size_t need = dhc_hdr_calc_size(h);
-    if (!need || need > buf_cap) return 0;
+    uint64_t need = dhc_hdr_calc_size(h);
+    if (!need || need > buf_cap || need > PTRDIFF_MAX) return 0;
     if (pack_validate(h, block_sizes) < 0) return 0;
 
     uint8_t *p = pack_meta(buf, h);
@@ -437,7 +437,8 @@ int dhc_hdr_read_block_sizes(FILE *fin, const DhcFileHeader *h,
     if (!fin || !h) return DHC_ERR_NULL_BUFFER;
     if (h->n_blocks == 0) return DHC_OK;
     if (!block_sizes_buf) return DHC_ERR_NULL_BUFFER;
-    if (cap < h->n_blocks) return DHC_ERR_BUF_TOO_SMALL;
+    if (cap < h->n_blocks || (uint64_t)h->n_blocks * sizeof(*block_sizes_buf) > PTRDIFF_MAX)
+        return DHC_ERR_BUF_TOO_SMALL;
 
     int nbits = h->block_sizes_bits;
     if (nbits < DHC_BLK_SIZES_BITS_MIN || nbits > DHC_BLK_SIZES_BITS_MAX)

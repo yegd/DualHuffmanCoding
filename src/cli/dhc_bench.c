@@ -126,9 +126,9 @@ static unsigned prob_rand(unsigned *seed) {
 }
 
 /* 生成 P-偏斜数据, p ∈ (0,1] */
-static int prob_gen(FILE *file, size_t size, double p, double *entropy) {
+static int prob_gen(FILE *file, uint64_t size, double p, double *entropy) {
     unsigned char table[PROBATABLESIZE], buf[65536];
-    size_t cnt[256] = {0};
+    uint64_t cnt[256] = {0};
     unsigned seed = 1;
     int remaining = PROBATABLESIZE, pos = 0, sym = 0;
 
@@ -142,8 +142,8 @@ static int prob_gen(FILE *file, size_t size, double p, double *entropy) {
     }
 
     /* 固定大小的生成缓冲，按原顺序推进同一随机数序列。 */
-    for (size_t left = size; left;) {
-        size_t n = left < sizeof(buf) ? left : sizeof(buf);
+    for (uint64_t left = size; left;) {
+        size_t n = left < sizeof(buf) ? (size_t)left : sizeof(buf);
         for (size_t i = 0; i < n; ++i)
             buf[i] = table[prob_rand(&seed) & (PROBATABLESIZE - 1)];
         for (size_t i = 0; i < n; ++i) cnt[buf[i]]++;
@@ -161,7 +161,7 @@ static int prob_gen(FILE *file, size_t size, double p, double *entropy) {
 }
 
 /* 只查询实际临时流所在卷。查询不可用时仍由写入和关闭操作报告错误。 */
-static int prob_space_available(FILE *file, size_t size)
+static int prob_space_available(FILE *file, uint64_t size)
 {
     /* 三个临时流同时存活。每个 RAW 块最多多 5 字节，索引每项最多 4 字节。
      * 另外预留一页给固定字段及参数。 */
@@ -185,11 +185,12 @@ static int prob_space_available(FILE *file, size_t size)
 }
 
 /* 合成样本必须能在此构建中完成往返。倍率待压缩后由解码器核实。 */
-static int prob_fits(size_t size)
+static int prob_fits(uint64_t size)
 {
-    const size_t blocks = 1 + ((size - 1) >> DHC_DEFAULT_BLOCK_LOG2);
-    if (size > DHC_DECODE_MAX_BYTES || blocks > DHC_DECODE_MAX_BLOCKS) return 0;
-    const size_t index = blocks > 1 ? blocks * sizeof(uint32_t) : 0;
+    if (!size || size > DHC_WRITER_LIMIT || size > DHC_DECODE_MAX_BYTES) return 0;
+    const uint64_t blocks = 1 + ((size - 1) >> DHC_DEFAULT_BLOCK_LOG2);
+    if (blocks > DHC_DECODE_MAX_BLOCKS) return 0;
+    const size_t index = blocks > 1 ? (size_t)blocks * sizeof(uint32_t) : 0;
     const uint32_t block = 1u << DHC_DEFAULT_BLOCK_LOG2;
     const uint32_t raw = size < block ? (uint32_t)size : block;
     int sync = 1;
@@ -198,20 +199,20 @@ static int prob_fits(size_t size)
                                  raw + DHC_BLK_HDR_MAX_SIZE, index, DHC_MEMORY_BUDGET, &sync) != 0;
 }
 
-int dhc_bench_prob(double p, size_t size) {
+int dhc_bench_prob(double p, uint64_t size) {
     if (!size) {
-        size = (size_t)PROB_DEFAULT_MB << 20;
-        if (size > ((size_t)DHC_PROB_LIMIT_MIB << 20)) size = (size_t)DHC_PROB_LIMIT_MIB << 20;
-        if (size > DHC_DECODE_MAX_BYTES) size = (size_t)DHC_DECODE_MAX_BYTES;
+        size = (uint64_t)PROB_DEFAULT_MB << 20;
+        if (size > ((uint64_t)DHC_PROB_LIMIT_MIB << 20)) size = (uint64_t)DHC_PROB_LIMIT_MIB << 20;
+        if (size > DHC_DECODE_MAX_BYTES) size = DHC_DECODE_MAX_BYTES;
         const uint64_t by_count = (uint64_t)DHC_DECODE_MAX_BLOCKS << DHC_DEFAULT_BLOCK_LOG2;
-        if (size > by_count) size = (size_t)by_count;
+        if (size > by_count) size = by_count;
         while (size && !prob_fits(size)) size >>= 1;
     }
     if (!size || !prob_fits(size)) {
         fprintf(stderr, "prob: sample exceeds local output, block count or workspace limit\n");
         return 1;
     }
-    if (size > ((size_t)DHC_PROB_LIMIT_MIB << 20) || !(p > 0.0 && p <= 1.0)) return 2;
+    if (size > ((uint64_t)DHC_PROB_LIMIT_MIB << 20) || !(p > 0.0 && p <= 1.0)) return 2;
     if (p < 0.005) p = 0.005;
     double h;
     FILE *file = dhc_temp_stream();

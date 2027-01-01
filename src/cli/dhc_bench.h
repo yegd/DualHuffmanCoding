@@ -48,6 +48,6 @@ int dhc_bench_silesia(const char *directory, int allow_partial);
 int dhc_bench_selftest(void);
 
 /** 按几何分布生成 size 字节，p 在 (0, 1]，size 为 0 时使用 16 MiB。 */
-int dhc_bench_prob(double p, size_t size);
+int dhc_bench_prob(double p, uint64_t size);
 
 #endif /* DHC_BENCH_H */
