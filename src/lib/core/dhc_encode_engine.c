@@ -68,8 +68,9 @@ size_t dhc_encode_scratch(int B, uint32_t src_size)
 /* ===================================================================
  * dhc_build_enc_tables
  * =================================================================== */
-MEM_STATIC int dhc_build_enc_tables(DhcEncCtx *ectx, const DhcCtx *ctx, int B)
+MEM_STATIC void dhc_build_enc_tables(DhcEncCtx *ectx, const DhcCtx *ctx)
 {
+    const int B = ctx->B;
     const int  n_subs   = ctx->n_subs;
     const Sub * restrict all_subs = ctx->all_subs;
     uint16_t  * restrict tab = ectx->stateTable_fse;
@@ -87,8 +88,6 @@ MEM_STATIC int dhc_build_enc_tables(DhcEncCtx *ectx, const DhcCtx *ctx, int B)
         for (uint32_t j = 0; j < n_uniq; j++)
             dst[j] = (uint16_t)(state + j);
     }
-
-    return 0;
 }
 
 /* ===================================================================
@@ -390,22 +389,22 @@ MEM_STATIC int dhc_encode_phase(DhcArena ar, DhcEncCtx *ectx,
 }
 
 /* ===================================================================
- * dhc_encode_ans_block — 对外唯一入口
+ * dhc_encode_ans_block — 块编码器使用的内部入口
  * -------------------------------------------------------------------
- * dhc_build_model → 建编码表 → 4 流编码, 流信息回填到 *r。
+ * dhc_build_model → 建编码表 → 4 流编码，流长写入 stream_sizes。
  * 返回写入 payload 的总字节数, < 0 表示失败。
  *
  * 内存: 本函数及下游全部从 ar (按值副本) bump 分配,
  *       返回后自动归还, 调用方无需任何清理。
  * =================================================================== */
-int dhc_encode_ans_block(DhcArena ar,
-                         const uint8_t *src, int src_size, DhcCtx* ctx,
-                         const uint16_t *enc_freq_bytes,
+int dhc_encode_ans_block(DhcCtx *ctx, const uint8_t *src, int src_size,
+                         const uint16_t levels[DHC_LEVEL_COUNT],
                          uint8_t *payload, int payload_cap,
-                         DhcCoreResult *r)
+                         uint32_t stream_sizes[DHC_NB_STREAMS])
 {
-    if (!ctx || !src || !enc_freq_bytes || !payload || !r) return -1;
-    int B = ctx->B;
+    if (!ctx || !src || !levels || !payload || !stream_sizes) return -1;
+    DhcArena ar = ctx->ar;
+    const int B = ctx->B;
     if (B < DHC_B_MIN || B > DHC_B_MAX) return -1;
 
     DHC_PROFILE_TIME(tB);
@@ -428,14 +427,16 @@ int dhc_encode_ans_block(DhcArena ar,
                 &model, sizeof(Sub) * dhc_sub_limit(B), alignof(Sub));
     if (!ctx->all_subs) return -1;
 
-    if (dhc_build_model(model, enc_freq_bytes, ctx, ectx->symbolTT_fse) < 0)
+    if (dhc_build_model(model, levels, ctx, ectx->symbolTT_fse) < 0) {
+        ctx->all_subs = NULL;
         return -1;
+    }
     DHC_PROFILE_TIME(tC);
     DHC_PROFILE_ADD(enc_build_dhc, tC - tB);
 
     /* --- 建表阶段 --- */
     DHC_PROFILE_TIME(t0);
-    if (dhc_build_enc_tables(ectx, ctx, B) < 0) return -1;
+    dhc_build_enc_tables(ectx, ctx);
     ctx->all_subs = NULL;
     DHC_PROFILE_TIME(t1);
     DHC_PROFILE_ADD(enc_table, t1 - t0);
@@ -443,7 +444,7 @@ int dhc_encode_ans_block(DhcArena ar,
     /* --- 编码阶段 --- */
     int total_written = dhc_encode_phase(ar, ectx, src, src_size, B,
                                          payload, payload_cap,
-                                         r->stream_sizes);
+                                         stream_sizes);
     if (total_written < 0) return -1;
 
     DHC_PROFILE_TIME(t2);

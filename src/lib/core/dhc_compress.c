@@ -71,15 +71,15 @@ static int dhc_blk_write_ans_head(uint8_t *dst, int dst_cap,
 }
 
 
-int dhc_compress_block(DhcCtx *ctx,
-                   const uint8_t *src, int src_size,
-                   uint8_t *dst, int dst_cap)
+int dhc_compress_block(DhcCtx *ctx, const uint8_t *src, int src_size,
+                       uint8_t *dst, int dst_cap)
 {
-    if (!ctx || !dst || dst_cap < 0 || src_size < 0 || src_size > INT_MAX - 5 ||
+    if (!ctx) return -1;
+    dhc_reset_block_model(ctx);
+    if (!dst || dst_cap < 0 || src_size < 0 || src_size > INT_MAX - 5 ||
         (src_size && (!src || !ctx->dhc_cache)) ||
         ctx->B < DHC_B_MIN || ctx->B > DHC_B_MAX) return -1;
-    DhcArena ar = ctx->ar;
-    int B = ctx->B;
+    const int B = ctx->B;
     if (src_size && !ctx->dhc_cache->n_levels_at_B[B]) return -1;
 
     /* 空块 → RAW */
@@ -87,42 +87,34 @@ int dhc_compress_block(DhcCtx *ctx,
 
     /* 1. Normalize + RLE 检测 */
     DHC_PROFILE_TIME(tA);
-    DhcCoreResult r = {0};
-    dhc_normalize_freq_quantized(src, ctx->dhc_cache, B, src_size, r.enc_freq_bytes);
+    uint16_t levels[DHC_LEVEL_COUNT];
+    dhc_normalize_freq_quantized(src, ctx->dhc_cache, B, src_size, levels);
 
     int n_present = 0;
-    for (int i = 0; i < 256; i++) {
-        if (r.enc_freq_bytes[i] > 0) {
-            if (++n_present > 1) break;
-        }
-    }
-    if (n_present == 1) {
-        DHC_PROFILE_ADD(enc_normalize, dhc_now_sec() - tA);
-        return dhc_blk_write_rle(dst, dst_cap, src[0], (uint32_t)src_size);
-    }
+    for (int i = 0; i < DHC_LEVEL_COUNT; ++i)
+        if (levels[i] && ++n_present > 1) break;
     DHC_PROFILE_ADD(enc_normalize, dhc_now_sec() - tA);
+    if (n_present == 1)
+        return dhc_blk_write_rle(dst, dst_cap, src[0], (uint32_t)src_size);
 
     /* 2. 先写块头 (prefix + freq), 确定流段起始偏移.
      *    prefix 只依赖 n_bytes, freq 已由 normalize 产出,
      *    因此编码前即可落盘, payload 得以直接写入最终位置. */
-    int hdr_len = dhc_blk_write_ans_head(dst, dst_cap,
-                                          (uint32_t)src_size,
-                                          r.enc_freq_bytes);
+    int hdr_len = dhc_blk_write_ans_head(dst, dst_cap, (uint32_t)src_size, levels);
     if (hdr_len < 0) goto raw_fallback;
 
     /* 3. ANS 编码直接写入 dst + hdr_len, 尾部预留 trailer 空间 */
     int stream_cap = dst_cap - hdr_len - DHC_STREAM_SIZES_MAX_BYTES;
     if (stream_cap < 0) goto raw_fallback;
 
-    int total_written = dhc_encode_ans_block(ar, src, src_size, ctx,
-                                             r.enc_freq_bytes,
-                                             dst + hdr_len, stream_cap,
-                                             &r);
+    uint32_t stream_sizes[DHC_NB_STREAMS];
+    int total_written = dhc_encode_ans_block(ctx, src, src_size, levels,
+                                             dst + hdr_len, stream_cap, stream_sizes);
     if (total_written < 0) goto raw_fallback;
 
     /* 4. 原地追加 sizes trailer */
     int ss_bytes = dhc_blk_encode_stream_sizes(
-            r.stream_sizes,
+            stream_sizes,
             dst + hdr_len + total_written,
             dst_cap - hdr_len - total_written);
     if (ss_bytes < 0) goto raw_fallback;
@@ -135,10 +127,14 @@ int dhc_compress_block(DhcCtx *ctx,
         uint8_t tmp_prefix[8];
         int raw_prefix = dhc_blk_write_prefix(tmp_prefix, sizeof(tmp_prefix),
                                             DHC_BTYPE_RAW, (uint32_t)src_size);
-        if (raw_prefix < 0 || raw_prefix > 5) return -1;
+        if (raw_prefix < 0 || raw_prefix > 5) {
+            dhc_reset_block_model(ctx);
+            return -1;
+        }
         if (ans_total < src_size + raw_prefix) return ans_total;
     }
 
 raw_fallback:
+    dhc_reset_block_model(ctx);
     return dhc_blk_write_raw(dst, dst_cap, src, src_size);
 }

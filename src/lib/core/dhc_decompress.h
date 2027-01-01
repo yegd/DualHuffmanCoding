@@ -12,7 +12,8 @@
 #include "dhc_common.h"
 
 /**
- * @param[in,out] ctx 根据文件头初始化的表、精度和临时工作区。
+ * @param[in,out] ctx 根据文件头初始化的模板、精度和临时工作区。
+ *            仅 MULTI 成功时保留 n_subs。返回后 all_subs 为空。
  * @param[in] src 含前缀的单个压缩块，与 dst 不重叠。
  * @param[in] src_size 文件头中记录的该块字节数。
  * @param[out] dst 还原数据。

@@ -71,6 +71,7 @@ static void check_threshold(DhcCtx *ctx, const uint8_t *src, int n,
             ok = (packed[0] >> 6) == DHC_BTYPE_MULTI;
             CHECK(ok ? count == size : (packed[0] >> 6) == DHC_BTYPE_RAW);
         }
+        CHECK(!ctx->all_subs && (ok ? ctx->n_subs > 0 : ctx->n_subs == 0));
         for (int i = 0; i < 32; ++i) CHECK(ctx->ar.base[limit + i] == 0xa5);
         if (last) { CHECK(!ok); break; }
         if (ok) hi = limit;
@@ -205,6 +206,72 @@ static void check_pipeline(void)
     CHECK(!dhc_pipeline_capacity(14, 0, 1, 1, 0, SIZE_MAX, &sync));
 }
 
+/* A reusable context keeps templates and its cursor across calls. The leaf
+ * array is temporary even when the block finishes successfully. */
+static void check_block_lifetime(void)
+{
+    enum { N = 4096, CAP = N + DHC_BLK_HDR_MAX_SIZE };
+    uint8_t input[N], out[N], packed[CAP], other[CAP];
+    for (int i = 0; i < N; ++i) input[i] = (uint8_t)(i % 4 == 3);
+    for (int B = DHC_B_MIN; B <= DHC_B_MAX; ++B) {
+        DhcCtx ctx = {0};
+        ctx.B = B;
+        CHECK(!dhc_arena_init(&ctx.ar, dhc_roundtrip_workspace(B, N)));
+        const DhcTables *tables = dhc_tables_create(&ctx.ar, B);
+        CHECK(tables);
+        ctx.dhc_cache = tables;
+        DhcArena saved = ctx.ar;
+        int len = dhc_compress_block(&ctx, input, N, packed, CAP);
+        CHECK(len > 0 && (packed[0] >> 6) == DHC_BTYPE_MULTI);
+        const int subs = ctx.n_subs;
+        CHECK(!ctx.all_subs && subs > 0);
+        CHECK(dhc_decompress_block(&ctx, packed, len, out, N) == N);
+        CHECK(!ctx.all_subs && ctx.n_subs == subs && !memcmp(input, out, N));
+
+        memset(out, 'Z', N);
+        int run = dhc_compress_block(&ctx, out, N, other, CAP);
+        CHECK(run > 0 && (other[0] >> 6) == DHC_BTYPE_RLE);
+        CHECK(!ctx.all_subs && !ctx.n_subs);
+        CHECK(dhc_decompress_block(&ctx, packed, len, out, N) == N);
+        CHECK(dhc_decompress_block(&ctx, other, run, out, N) == N);
+        CHECK(!ctx.all_subs && !ctx.n_subs && out[0] == 'Z');
+
+        for (int i = 0; i < 32; ++i) out[i] = (uint8_t)i;
+        int raw = dhc_compress_block(&ctx, out, 32, other, CAP);
+        CHECK(raw == 33 && (other[0] >> 6) == DHC_BTYPE_RAW);
+        CHECK(!ctx.all_subs && !ctx.n_subs);
+        CHECK(dhc_decompress_block(&ctx, packed, len, out, N) == N);
+        CHECK(dhc_decompress_block(&ctx, other, raw, out, N) == 32);
+        CHECK(!ctx.all_subs && !ctx.n_subs);
+        for (int i = 0; i < 32; ++i) CHECK(out[i] == i);
+
+        /* Early exits before modeling must drop the preceding MULTI count. */
+        CHECK(dhc_decompress_block(&ctx, packed, len, out, N) == N);
+        CHECK(dhc_decompress_block(&ctx, packed, len, out, N - 1) < 0);
+        CHECK(!ctx.all_subs && !ctx.n_subs);
+        CHECK(dhc_decompress_block(&ctx, packed, len, out, N) == N);
+        int empty = dhc_compress_block(&ctx, NULL, 0, other, CAP);
+        CHECK(empty > 0 && !ctx.all_subs && !ctx.n_subs);
+        CHECK(dhc_decompress_block(&ctx, other, empty, out, N) == 0);
+        CHECK(!ctx.all_subs && !ctx.n_subs);
+
+        /* Force a failure after the leaf allocation. Then reuse the arena. */
+        ctx.ar.capacity = saved.top + sizeof(Sub) * dhc_sub_limit(B) + sizeof(Sub);
+        CHECK(dhc_decompress_block(&ctx, packed, len, out, N) < 0);
+        CHECK(!ctx.all_subs && !ctx.n_subs);
+        ctx.ar.capacity = saved.capacity;
+        CHECK(dhc_decompress_block(&ctx, packed, len, out, N) == N);
+        CHECK(!ctx.all_subs && ctx.n_subs == subs && !memcmp(input, out, N));
+        CHECK(dhc_compress_block(&ctx, input, N, other, 0) < 0);
+        CHECK(!ctx.all_subs && !ctx.n_subs);
+        CHECK(dhc_compress_block(&ctx, input, N, other, CAP) == len);
+        CHECK(!ctx.all_subs && ctx.n_subs == subs && !memcmp(packed, other, len));
+        CHECK(ctx.ar.base == saved.base && ctx.ar.top == saved.top);
+        CHECK(ctx.ar.capacity == saved.capacity && ctx.dhc_cache == tables && ctx.B == B);
+        dhc_arena_free(&ctx.ar);
+    }
+}
+
 static void check_reader(void)
 {
     uint8_t first[4] = {0}, second[4] = {0};
@@ -232,6 +299,7 @@ int main(void)
     check_arena();
     check_tables();
     check_scratch();
+    check_block_lifetime();
     check_pipeline();
     check_reader();
     return 0;

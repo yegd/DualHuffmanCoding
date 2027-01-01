@@ -12,11 +12,13 @@
 #include "dhc_common.h"
 
 /**
- * @param[in,out] ctx 已初始化的表、精度和临时工作区，调用后可复用。
+ * @param[in,out] ctx 已初始化模板、精度和临时工作区。返回时 all_subs 为空，
+ *            仅 MULTI 成功时保留 n_subs。
  * @param[in] src 原始块，与 dst 不重叠。
  * @param[in] src_size 原始长度，单位为字节。
  * @param[out] dst 完整块，含前缀及可能的频率表和流尾部。
- * @param[in] dst_cap 输出容量，单位为字节。
+ * @param[in] dst_cap 输出容量。与文件编码器一致时预留 src_size + DHC_BLK_HDR_MAX_SIZE。
+ *            较小的缓冲区可能导致试编码提前回退到 RAW。
  * @return 写入字节数，失败返回 -1。
  */
 int dhc_compress_block(DhcCtx *ctx, const uint8_t *src, int src_size,

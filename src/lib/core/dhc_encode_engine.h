@@ -17,7 +17,7 @@
 
 #include <stdint.h>
 #include "dhc_common.h"
-#include "dhc_block_format.h"     /* DhcCoreResult */
+#include "dhc_block_format.h"     /* DHC_LEVEL_COUNT, DHC_NB_STREAMS */
 
 /* 文件层按 src_size + DHC_BLK_HDR_MAX_SIZE 提供输出。这里返回该条件下
  * 的临时空间上界，含最坏对齐填充，不含文件级量化表及 I/O 缓冲。 */
@@ -25,20 +25,18 @@ size_t dhc_encode_scratch(int B, uint32_t src_size);
 
 /**
  * @brief 在同一棵状态树上建立编码表，逆向编码四个连续的输入段。
- * @param[in] ar 临时工作区副本。返回时不改变外层分配游标。
+ * @param[in,out] ctx 借用模板，在工作区副本中建模，保留外层游标。
  * @param[in] src 原始块，与输出缓冲区不重叠。
  * @param[in] src_size 输入长度，单位为字节。
- * @param[in,out] ctx 已设置 B 和量化表，all_subs 只在这次调用内有效。
- * @param[in] enc_freq_bytes 由归一化生成的 256 个频率档位。
+ * @param[in] levels 已经写入当前块头的 256 个频率档位。
  * @param[out] payload 顺序拼接的码流，不含块头、频率表或流长尾部。
  * @param[in] payload_cap 可写容量，单位为字节。
- * @param[out] r 成功时填入各段的 stream_sizes。
+ * @param[out] stream_sizes 成功时写入四条流各自的字节数。
  * @return 写入 payload 的总字节数，建表、编码或空间检查失败返回 -1。
  */
-int dhc_encode_ans_block(DhcArena ar,
-                         const uint8_t *src, int src_size, DhcCtx* ctx,
-                         const uint16_t *enc_freq_bytes,
+int dhc_encode_ans_block(DhcCtx *ctx, const uint8_t *src, int src_size,
+                         const uint16_t levels[DHC_LEVEL_COUNT],
                          uint8_t *payload, int payload_cap,
-                         DhcCoreResult *r);
+                         uint32_t stream_sizes[DHC_NB_STREAMS]);
 
 #endif /* DHC_ENCODE_ENGINE_H */

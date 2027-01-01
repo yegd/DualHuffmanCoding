@@ -66,12 +66,14 @@ static int decompress_ans_block(DhcCtx *ctx, const uint8_t *src, int src_size,
     if (!ctx->all_subs || dhc_build_model(ar, header.enc_freq_bytes, ctx, NULL) < 0)
         return -1;
     DHC_PROFILE_ADD(dec_build_dhc, dhc_now_sec() - start);
-    return dhc_decode_ans_block(&header, ctx, ctx->B, dst, &ar);
+    /* ar 已越过子信道，后续表可以复用构树空间，但不能覆盖子信道。 */
+    return dhc_decode_ans_block(&header, ctx, dst, &ar);
 }
 
 int dhc_decompress_block(DhcCtx *ctx, const uint8_t *src, uint32_t src_size,
                          uint8_t *dst, uint32_t dst_cap)
 {
+    if (ctx) dhc_reset_block_model(ctx);
     int type;
     uint32_t size;
     int prefix = dhc_blk_read_prefix(src, src_size, &type, &size);
@@ -82,10 +84,14 @@ int dhc_decompress_block(DhcCtx *ctx, const uint8_t *src, uint32_t src_size,
             return dhc_blk_read_raw(src, src_size, dst, size, (uint32_t)prefix);
         case DHC_BTYPE_RLE:
             return dhc_blk_read_rle(src, src_size, dst, size, (uint32_t)prefix);
-        case DHC_BTYPE_MULTI:
+        case DHC_BTYPE_MULTI: {
             if (!ctx || !ctx->dhc_cache || ctx->B < DHC_B_MIN || ctx->B > DHC_B_MAX ||
                 !size || size > INT_MAX - 3 || src_size > INT_MAX) return -1;
-            return decompress_ans_block(ctx, src, (int)src_size, dst, size, prefix);
+            int written = decompress_ans_block(ctx, src, (int)src_size, dst, size, prefix);
+            ctx->all_subs = NULL;
+            if (written < 0) ctx->n_subs = 0;
+            return written;
+        }
         default: /* 拒绝保留的块类型。 */
             return -1;
     }

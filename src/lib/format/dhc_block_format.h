@@ -97,12 +97,6 @@ typedef struct {
     uint32_t       stream_sizes[DHC_NB_STREAMS];
 } DhcAnsBlkHeader;
 
-/* 由块压缩器填充频率表，编码引擎回填四条流各自的字节数。 */
-typedef struct {
-    uint16_t enc_freq_bytes[DHC_LEVEL_COUNT];
-    uint32_t stream_sizes[DHC_NB_STREAMS];
-} DhcCoreResult;
-
 /* ==========================================================================
  * 块前缀编解码
  * ========================================================================== */

@@ -78,13 +78,19 @@ typedef struct {
     Sub      *sub_cache;                          /* 紧凑 Sub 池 */
 } DhcTables;
 
-/* 单次操作私有。ar 按值借给每个块，all_subs 仅在处理当前块期间有效。 */
+/* 同一上下文可以顺序编解码。并发调用可共享只读模板，各用独立的可写工作区。 */
 typedef struct {
-    int        B;          /* 当前文件的状态位宽 */
-    int        n_subs;     /* 当前块的有效子信道数 */
-    DhcArena   ar;         /* 持有整个文件的工作区 */
-    DhcTables *dhc_cache;  /* 文件内各块共享的量化表 */
-    Sub       *all_subs;   /* 仅在当前块建表和编码或解码时使用 */
+    int              B;          /* 实际精度，不超过模板建表上限 */
+    int              n_subs;     /* 块返回后仅成功的 MULTI 保留计数 */
+    DhcArena         ar;         /* 按值借出游标，底层临时区可被下一阶段覆盖 */
+    const DhcTables *dhc_cache;  /* 跨块复用的档位和子信道模板 */
+    Sub             *all_subs;   /* 仅供当前块建模和建表，块返回时为空 */
 } DhcCtx;
+
+static inline void dhc_reset_block_model(DhcCtx *ctx)
+{
+    ctx->all_subs = NULL;
+    ctx->n_subs = 0;
+}
 
 #endif

@@ -986,10 +986,10 @@ static void build_page_table(uint64_t *cells, const DhcCtx *ctx, int B)
  * =================================================================== */
 int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
                          const DhcCtx          *ctx,
-                         int                    B,
                          uint8_t               *dst,
                          DhcArena              *ar)
 {
+    const int B = ctx->B;
     const int main_bits = B < DHC_MAIN_BITS ? B : DHC_MAIN_BITS;
 
     const int page = dhc_use_page_table(h, B, ctx->n_subs);

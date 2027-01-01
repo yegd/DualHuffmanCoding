@@ -42,14 +42,12 @@ static inline int dhc_use_page_table(const DhcAnsBlkHeader *h, int B, int n_subs
  * @brief 解压一个 MULTI 块。同一条流的一次查表可输出 0 至 4 个字节。
  * @param[in] h 已解析的块头，包含各段码流地址和长度信息。
  * @param[in] ctx 由 dhc_build_model 重建的子信道及状态前缀。
- * @param[in] B 与 ctx->B 一致的状态位宽。
  * @param[out] dst 输出缓冲区，容量至少为 h->n_bytes，与码流不重叠。
- * @param[in,out] ar 用于主表、二级表和临时副本的工作区，调用后可回收。
+ * @param[in,out] ar 已跳过当前子信道数组，供主表、二级表和临时副本使用。
  * @return 成功返回 h->n_bytes，建表或解码失败返回 -1。
  */
 int dhc_decode_ans_block(const DhcAnsBlkHeader *h,
                          const DhcCtx          *ctx,
-                         int                    B,
                          uint8_t               *dst,
                          DhcArena              *ar);
 
