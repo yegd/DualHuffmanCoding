@@ -11,6 +11,9 @@ int main(void)
     uint32_t start = dhc_crc32c_init();
     CHECK(dhc_crc32c_final(dhc_crc32c_update(start, "123456789", 9)) == 0xe3069283u);
     CHECK(dhc_crc32c_final(s_crc32c_sw(start, "123456789", 9)) == 0xe3069283u);
+#if DHC_HAS_SSE42_INTRIN
+    CHECK(s_crc32c_update_impl == (s_detect_sse42() ? s_crc32c_hw : s_crc32c_sw));
+#endif
 #ifdef DHC_HAS_ARM_CRC
     CHECK((s_crc32c_update_impl == s_crc32c_arm) == !!(getauxval(AT_HWCAP) & HWCAP_CRC32));
 #endif

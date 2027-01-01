@@ -32,7 +32,8 @@ jobs:
           CC: ${{ matrix.cc }}
           CXX: ${{ matrix.cxx }}
           CONFIG: ${{ matrix.config }}
-          CFLAGS: -Werror=missing-prototypes -Werror=strict-prototypes
+          # Only the runtime-dispatched x86 function may require CRC32.
+          CFLAGS: -Werror=missing-prototypes -Werror=strict-prototypes -mno-crc32
         run: bash scripts/ci.sh
       - name: Check the public API reference
         if: matrix.cc == 'gcc'

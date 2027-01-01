@@ -118,8 +118,11 @@ static uint32_t s_crc32c_sw(uint32_t crc, const void *data, size_t len) {
 
 /* --- 硬件 SSE4.2 实现 --- */
 #if DHC_HAS_SSE42_INTRIN
-#if defined(__GNUC__) || defined(__clang__)
+/* 新版 Clang 和 GCC 可单独关闭 CRC32 指令。仅在 CPUID 检查后的函数内启用。 */
+#if defined(__clang__) && __clang_major__ < 14
 __attribute__((target("sse4.2")))
+#elif defined(__GNUC__) || defined(__clang__)
+__attribute__((target("sse4.2,crc32")))
 #endif
 static uint32_t s_crc32c_hw(uint32_t crc, const void *data, size_t len) {
     const uint8_t *p = (const uint8_t*)data;
