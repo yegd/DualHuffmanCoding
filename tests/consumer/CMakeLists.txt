@@ -8,7 +8,9 @@ project(dhc_consumer LANGUAGES C CXX)
 if(DHC_SOURCE_DIR)
     add_subdirectory("${DHC_SOURCE_DIR}" vendor/dhc)
 else()
-    find_package(dhc 0.0.0 EXACT CONFIG REQUIRED)
+    include(../../cmake/dhcVersion.cmake)
+    dhc_read_version("${CMAKE_CURRENT_SOURCE_DIR}/../../include/dhc.h" expected_version)
+    find_package(dhc "${expected_version}" EXACT CONFIG REQUIRED)
 endif()
 
 # Each public header must work as the first and only include in either language.

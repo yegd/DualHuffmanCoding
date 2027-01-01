@@ -3,14 +3,9 @@
 # SPDX-License-Identifier: MIT
 
 cmake_minimum_required(VERSION 3.16)
-# Keep the public header usable without a CMake-generated include directory.
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS include/dhc.h)
-foreach(part MAJOR MINOR PATCH)
-    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/include/dhc.h" version_line
-         REGEX "^#define DHC_VERSION_${part} [0-9]+$")
-    string(REGEX MATCH "[0-9]+$" dhc_${part} "${version_line}")
-endforeach()
-project(dhc VERSION "${dhc_MAJOR}.${dhc_MINOR}.${dhc_PATCH}" LANGUAGES C)
+include(cmake/dhcVersion.cmake)
+dhc_read_version("${CMAKE_CURRENT_SOURCE_DIR}/include/dhc.h" dhc_version)
+project(dhc VERSION "${dhc_version}" LANGUAGES C)
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(DHC_TOP_LEVEL ON)
