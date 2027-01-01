@@ -9,7 +9,7 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("dhc-docs-" + [guid]::NewGuid().T
 $null = New-Item -ItemType Directory -Path $stage
 try {
     $null = New-Item -ItemType Directory -Path "$stage/include", "$stage/build/docs"
-    Copy-Item -LiteralPath "$root/include/dhc.h" -Destination "$stage/include"
+    Copy-Item -Path "$root/include/*.h" -Destination "$stage/include"
     Copy-Item -LiteralPath "$root/docs/Doxyfile" -Destination $stage
     Push-Location -LiteralPath $stage
     try {
@@ -20,7 +20,7 @@ try {
     }
     $null = New-Item -ItemType Directory -Path "$root/build/docs" -Force
     Copy-Item -LiteralPath "$stage/build/docs/html" -Destination "$root/build/docs" -Recurse -Force
-    Write-Output "$root/build/docs/html/dhc_8h.html"
+    Write-Output "$root/build/docs/html/files.html"
 } finally {
     $resolved = (Resolve-Path -LiteralPath $stage).Path
     if ($resolved -eq [IO.Path]::GetFullPath($stage) -and (Split-Path -Leaf $resolved) -match '^dhc-docs-[0-9a-f]{32}$') {

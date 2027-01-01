@@ -4,7 +4,8 @@
 
 PROJECT_NAME           = DHC
 OUTPUT_DIRECTORY       = build/docs
-INPUT                  = include/dhc.h
+INPUT                  = include
+FILE_PATTERNS          = *.h
 INPUT_ENCODING         = UTF-8
 OUTPUT_LANGUAGE        = English
 OPTIMIZE_OUTPUT_FOR_C  = YES

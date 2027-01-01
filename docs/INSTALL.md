@@ -30,7 +30,7 @@ The build helpers `.\scripts\build_main.bat` and `bash scripts/build.sh` honor `
 | --- | --- | --- |
 | `DHC_BUILD_CLI` | ON | Build target `dhc_cli` with output name `dhc` |
 | `DHC_BUILD_TESTS` | ON | Register CTest tests, including format vectors |
-| `DHC_BUILD_EXAMPLES` | OFF | Build `dhc_example` and `dhc_block_example` |
+| `DHC_BUILD_EXAMPLES` | OFF | Build the [file, block and shared-model examples](EXAMPLES.md) |
 | `DHC_ENABLE_MSVC_BMI2` | OFF | Build the optional four-stream decoder with MSVC x64 and MASM. CPUs without BMI2 use the C loop. |
 | `DHC_ENABLE_X86_OPT` | OFF | Target the local x86-64 CPU with GCC 13+, BMI2 and AVX2. Use AVX2 to pack four streams, build subchannels and pair tree nodes on short pages. Enable AVX-512 table merging when available at compile time. |
 | `DHC_ENABLE_PROFILING` | OFF | Record and print detailed timing for individual codec phases in benchmarks |
@@ -77,7 +77,7 @@ On Windows pass the two executable paths with their `.exe` extensions. The CMake
 
 ## Install and consume
 
-A stand-alone installation includes the C header, archive, CMake package, licenses and optional executable. Use a prefix writable by the current account.
+A stand-alone installation includes all three public C headers, archive, CMake package, licenses and optional executable. Use a prefix writable by the current account.
 
 **Windows PowerShell**
 
@@ -119,4 +119,4 @@ Put the source tree in `vendor/dhc`. Replace the `find_package` line with `add_s
 
 ## Public header reference
 
-With Doxygen installed, run `.\scripts\build_docs.ps1` on Windows. It stages the input in a temporary directory for Doxygen builds with limited Unicode support. On POSIX, create `build` and run `doxygen docs/Doxyfile`. Open `build/docs/html/dhc_8h.html`.
+With Doxygen installed, run `.\scripts\build_docs.ps1` on Windows. It stages the input in a temporary directory for Doxygen builds with limited Unicode support. On POSIX, create `build` and run `doxygen docs/Doxyfile`. Open `build/docs/html/files.html` for the file, block and model API references. The documentation build treats missing parameter and return descriptions as errors.

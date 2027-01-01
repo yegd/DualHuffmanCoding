@@ -58,6 +58,10 @@ const char *dhc_error_string(DhcStatus status);
 
 ## Status codes
 
+For block and model calls returning byte counts, decode the result with `dhc_block_status` first. A zero decoded length is valid. Allocation queries return zero for unsupported parameters. The path and destination rules below apply to file operations.
+
+For in-memory calls, `DHC_OK` means the operation succeeded, `DHC_INVALID_ARGUMENT` covers invalid pointers, overlapping buffers or invalid precision, and `DHC_SIZE_LIMIT` includes a block or count total above `DHC_BLOCK_MAX_SIZE`.
+
 | Return | Interpretation |
 | --- | --- |
 | `DHC_OK` | The destination has been committed |
@@ -67,7 +71,9 @@ const char *dhc_error_string(DhcStatus status);
 | `DHC_INVALID_FORMAT` | Invalid, truncated or unsupported input |
 | `DHC_CHECKSUM_MISMATCH` | Computed CRC32C differs from the stored one |
 | `DHC_SIZE_LIMIT` | The input exceeds the writer limit (32 GiB for 4 KiB pages, 1 TiB otherwise) or decoding exceeds a local output, block count or expansion limit |
-| `DHC_ENCODE_ERROR` | A valid block or file header could not be generated |
+| `DHC_ENCODE_ERROR` | A valid block, frequency segment or file header could not be generated |
+| `DHC_OUTPUT_TOO_SMALL` | Increase the destination capacity for block I/O, a frequency segment or payload encoding |
+| `DHC_MODEL_MISMATCH` | Check the count total, symbol coverage or the MULTI distribution against the prepared table |
 
 An input path of `NULL` or `""` returns `DHC_INVALID_ARGUMENT`. A nonempty input path naming a nonexistent file returns `DHC_IO_ERROR`. Compare the named constants rather than parsing messages.
 

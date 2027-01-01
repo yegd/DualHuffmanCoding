@@ -72,7 +72,7 @@ if (!need || bytes < need ||
 | --- | --- | --- |
 | `DHC_BUILD_CLI` | `ON` | 构建 `dhc_cli` 目标，输出名 `dhc` |
 | `DHC_BUILD_TESTS` | `ON` | 启用 CTest，关闭 CLI 时仍运行 API 测试 |
-| `DHC_BUILD_EXAMPLES` | `OFF` | 编译可运行示例 `dhc_example` |
+| `DHC_BUILD_EXAMPLES` | `OFF` | 编译文件、内存块与共享模型[示例](EXAMPLES.md) |
 | `DHC_ENABLE_MSVC_BMI2` | `OFF` | 用 MSVC x64 和 MASM 构建四流汇编解码循环。运行时检查 BMI2 支持，不支持时自动使用 C 实现 |
 | `DHC_ENABLE_X86_OPT` | `OFF` | 使用 GCC 13 及以上版本针对本机 x86-64 处理器优化，需要 BMI2 和 AVX2。详见[构建说明](INSTALL.md) |
 | `DHC_ENABLE_PROFILING` | `OFF` | 开启分阶段计时。关闭时仍保留块级耗时统计 |
@@ -96,7 +96,7 @@ cmake --install build --config Release --prefix build/install
 
 安装内容包含静态库、公共头、[MIT 许可证](../LICENSE)、第三方声明及许可文本和所选的 CLI。Windows 下可通过 `$env:BUILD_DIR = "build-debug"`、`$env:CONFIG = "Debug"` 切换脚本构建目录和配置。若已有目录缓存了其他生成器，请选择新目录。
 
-安装 Doxygen 后，在项目根目录运行 `.\scripts\build_docs.ps1` 生成 `build/docs/html/dhc_8h.html`。脚本使用临时目录，兼容部分 Windows 版本 Doxygen 无法直接写入中文路径的问题。其他系统在构建目录存在时可运行 `doxygen docs/Doxyfile`。
+安装 Doxygen 后，在项目根目录运行 `.\scripts\build_docs.ps1` 生成公共 API 参考手册。从 `build/docs/html/files.html` 进入文件、内存块和模型三个头文件的说明。脚本使用临时目录，兼容部分 Windows 版本 Doxygen 无法直接写入中文路径的问题。其他系统在构建目录存在时可运行 `doxygen docs/Doxyfile`。
 
 ## 本地资源限制
 
@@ -144,7 +144,7 @@ Linux ARM64 通过 HWCAP_CRC32 选择 CRC32C 指令，x86-64 通过 CPUID 选择
 
 ## 可选交叉测试
 
-在 Windows x64 上用 MinGW-w64 UCRT 和支持 BMI2、AVX2 的处理器执行。下列命令编译两份默认块长的测试 DLL。Python 脚本先核对 [Silesia 文件摘要](../tests/silesia.sha256)，再比较编码字节，交换解码器还原并检查目标缓冲区边界。实际库对外只提供文件接口。
+在 Windows x64 上用 MinGW-w64 UCRT 和支持 BMI2、AVX2 的处理器执行。下列命令编译两份默认块长的测试 DLL。Python 脚本先核对 [Silesia 文件摘要](../tests/silesia.sha256)，再比较编码字节，交换解码器还原并检查目标缓冲区边界。实际库提供公共文件、块和模型接口，测试 DLL 的辅助函数仅用于对照。
 
 ```powershell
 cmake -S . -B build/portable -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Release
