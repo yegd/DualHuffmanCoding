@@ -1,0 +1,26 @@
+name: Entropy coding experiment / 熵编码实验
+description: Suggest an idea or share a measurement, including a slowdown. / 提出实验思路或分享实测结果。
+labels: ["research"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A question is enough to start. For a first run on the built-in sample, you can also [reply to the beta thread](https://github.com/yegd/DualHuffmanCoding/issues/1).
+        可以只提一个问题。首次试跑内置样本时，也可以直接在试用帖中留言。
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to test or share? / 想验证或分享什么？
+      description: Which result would help decide whether the idea works? / 什么结果能帮助判断思路是否有效？
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: How could someone repeat it? / 如何复现？
+      description: If available, include the revision, build flags, CPU, commands, public input or generator, block size and baseline. / 可填写提交号、编译选项、处理器、命令、公开输入或生成方法、块大小及对照组。
+  - type: textarea
+    id: observations
+    attributes:
+      label: Results so far / 已有结果
+      description: Include units, timing scope, rounds, output bytes and how you checked the restored data. / 可记录单位、计时范围、轮次、压缩字节数及还原数据的校验方式。

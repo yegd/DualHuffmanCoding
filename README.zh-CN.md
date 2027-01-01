@@ -8,9 +8,14 @@ SPDX-License-Identifier: MIT
 
 [![Build and test](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml/badge.svg)](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-[English](README.md) · [熵编码优化](#熵编码优化) · [快速上手](#快速上手) · [算法原理](#算法原理) · [性能实测](#性能实测) · [C 接口](#接入项目) · [MIT](LICENSE)
+[English](README.md) · [参与开发](CONTRIBUTING.md#中文参与指南) · [熵编码优化](#熵编码优化) · [快速上手](#快速上手) · [算法原理](#算法原理) · [性能实测](#性能实测) · [C 接口](#接入项目) · [MIT](LICENSE)
 
 DHC（Dual Huffman Coding）是用于无损压缩的 C11 熵编码库。它用双侧前缀码构建表式非对称数字系统（tANS），**一次查表最多能从同一条码流中连续解出四个字节**。
+
+> **Beta 阶段，欢迎参与开发。** 接口和[文件格式 v0](docs/FORMAT.md) 仍可能变化，请[保留原始数据](#beta-兼容性)。
+>
+> 可以先[在自己的机器上跑一次基准测试](https://github.com/yegd/DualHuffmanCoding/issues/1)，用中文或英文留言。无需下载语料或提交代码。
+> 想提交第一个补丁，可以[用 Python 统计逐文件的解码收益](https://github.com/yegd/DualHuffmanCoding/issues/2)，或[用 C 测试解码器返回的统计信息](https://github.com/yegd/DualHuffmanCoding/issues/3)。
 
 用单线程解码 Silesia 全部 12 个文件，按 128 KiB 分块，DHC 的解码吞吐量在 **Intel 上是 FSE 0.9.0 的 2.13 倍，在鲲鹏上是 2.17 倍**。两者的块输出分别占输入的 61.931% 和 61.957%。[测试方法与原始数据](docs/benchmarks/6b4f9c9/README.md)
 
@@ -20,15 +25,12 @@ DHC（Dual Huffman Coding）是用于无损压缩的 C11 熵编码库。它用�
 
 - 通用 C 解码器支持多符号表项合并，可选 AVX2/BMI2 加速。
 - 对每个数据块独立建立字节频率模型。
+- 提供实验性的[内存块接口](docs/BLOCK_API.zh-CN.md)，支持[复用熵编码表](CONTRIBUTING.md#try-the-block-api)。
 - 提供 CMake 库目标与命令行压缩工具，采用 MIT 许可证。
 - 提供高偏斜数据和 Silesia 语料上的 FSE 对比实验。
 - 提供带 CRC32C 和解码资源限制的文件压缩接口。
 
 [**技术报告《对偶霍夫曼编码》**](docs/paper/DHC.zh-CN.md) · [中文 PDF](docs/paper/DHC.zh-CN.pdf) · [English report](docs/paper/DHC.md) · [报告配套实验](docs/paper/README.md)
-
-> **Beta 阶段 · 库版本 `0.0.0` · [文件格式 v0](docs/FORMAT.md)**
->
-> 任何版本更新都可能调整接口和文件格式，**不保证跨版本兼容**。请参阅[归档保留建议](#beta-兼容性)。
 
 下表给出 **128 KiB** 独立块下 DHC 的单线程解码速度中位数，括号内为其与随库 FSE 0.9.0 的速度比。prob80 是合成样本，其中约 80% 的字节取值相同。
 
@@ -38,6 +40,8 @@ DHC（Dual Huffman Coding）是用于无损压缩的 C11 熵编码库。它用�
 | prob80 · 16 MiB | 5,479.5 MiB/s（**7.47×**） | 2,607.2 MiB/s（**7.11×**） | 0.9081 / 0.9050 比特/字节 |
 
 ## 熵编码优化
+
+欢迎参与 [tANS 解码加速](https://github.com/yegd/DualHuffmanCoding/issues/4)和 [4 KiB 小块压缩率](https://github.com/yegd/DualHuffmanCoding/issues/5)实验。即使只找到一个反例或得到一组可复现的测量结果，也欢迎直接在议题里分享。
 
 **一次查表多解几个字节，什么时候值得？** 在 [Intel 上的 128 KiB 分块实验](docs/benchmarks/6b4f9c9/intel-fusion.json)中，开启表项合并后，`nci` 的解码吞吐量中位数**提高了 84.92%**，`x-ray` 却**降低了 2.18%**。每个文件都用两种 DHC 构建做了八轮配对测试，压缩大小保持一致。
 
@@ -236,7 +240,7 @@ int main(void)
 
 ## Beta 兼容性
 
-任何版本更新（包括修订版本）都可能调整公开接口和文件格式。文件格式不保证向后或向前兼容。需要长期保留的归档请同时保存对应版本的解码器，或在升级前解压并重新压缩。当前文件格式标识为 0。
+任何版本更新（包括修订版本）都可能调整公开接口和文件格式。文件格式不保证向后或向前兼容。需要长期保留的归档请同时保存对应版本的解码器，或在升级前解压并重新压缩。当前库版本为 `0.0.0`，文件格式标识为 0。
 
 ---
 

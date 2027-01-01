@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Try DHC and share feedback / 试跑并反馈
+    url: https://github.com/yegd/DualHuffmanCoding/issues/1
+    about: Run the built-in sample and reply with results or questions. / 试运行内置样本，直接留言。
+  - name: Sensitive reports / 敏感问题
+    url: https://github.com/yegd/DualHuffmanCoding/blob/main/SECURITY.md
+    about: Read the private reporting instructions before sharing details. / 请先阅读私下报告说明。

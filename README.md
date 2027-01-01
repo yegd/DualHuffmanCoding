@@ -8,9 +8,14 @@ SPDX-License-Identifier: MIT
 
 [![Build and test](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml/badge.svg)](https://github.com/yegd/DualHuffmanCoding/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-[简体中文](README.zh-CN.md) · [Entropy coding optimization](#entropy-coding-optimization) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Measurements](#measurements) · [C API](#use-the-library) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · [Contribute](CONTRIBUTING.md) · [Entropy coding optimization](#entropy-coding-optimization) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Measurements](#measurements) · [C API](#use-the-library) · [MIT](LICENSE)
 
 DHC is a C11 library for the entropy coding stage of lossless compression. It uses paired prefix codes to build a tabled asymmetric numeral system (tANS). **One table lookup can decode up to four consecutive bytes from the same stream.**
+
+> **Beta · Contributions welcome.** The API and [file format v0](docs/FORMAT.md) may change. [Keep your original data](#beta-compatibility).
+>
+> [Try a benchmark on your CPU](https://github.com/yegd/DualHuffmanCoding/issues/1) and share the result in English or Chinese. No dataset download or pull request needed.
+> For a first patch, [report per-file gains in Python](https://github.com/yegd/DualHuffmanCoding/issues/2) or [test decoder statistics in C](https://github.com/yegd/DualHuffmanCoding/issues/3).
 
 On the 12 files of the Silesia corpus, DHC reached **2.13× the decode throughput of FSE 0.9.0 on Intel and 2.17× on Kunpeng**. Both used one thread and 128 KiB blocks. Block output was 61.931% of the input for DHC and 61.957% for FSE. [Method and raw results](docs/benchmarks/6b4f9c9/README.md)
 
@@ -20,15 +25,12 @@ On the 12 files of the Silesia corpus, DHC reached **2.13× the decode throughpu
 
 - Portable C decoder with multi-symbol table fusion and optional AVX2/BMI2 acceleration.
 - Independent byte-frequency modeling for each block.
+- Experimental [in-memory block API](include/dhc_block.h) with optional [reusable entropy tables](CONTRIBUTING.md#try-the-block-api).
 - CMake library target and command-line compressor under the MIT license.
 - Reproducible comparisons with FSE on skewed data and the Silesia corpus.
 - File compression and decompression with CRC32C and decoder resource limits.
 
 [**Technical report**](docs/paper/DHC.md) · [PDF](docs/paper/DHC.pdf) · [中文报告](docs/paper/DHC.zh-CN.md) · [Report experiments](docs/paper/README.md)
-
-> **Beta · Library `0.0.0` · [Format v0](docs/FORMAT.md)**
->
-> The API and file format may change in any release. Cross-version compatibility is not guaranteed. [Retaining archives](#beta-compatibility)
 
 The table shows median single-thread DHC decode rates for **128 KiB** blocks, with the ratio to the bundled FSE 0.9.0 in parentheses. The synthetic prob80 sample has one symbol accounting for about 80% of the input.
 
@@ -38,6 +40,8 @@ The table shows median single-thread DHC decode rates for **128 KiB** blocks, wi
 | prob80 · 16 MiB | 5,479.5 MiB/s (**7.47×**) | 2,607.2 MiB/s (**7.11×**) | 0.9081 / 0.9050 bits per byte |
 
 ## Entropy coding optimization
+
+Join the experiments on [tANS decoding speed](https://github.com/yegd/DualHuffmanCoding/issues/4) or [compression ratio on 4 KiB pages](https://github.com/yegd/DualHuffmanCoding/issues/5). A counterexample or a reproducible measurement in a comment is useful on its own.
 
 **When does decoding more symbols per lookup pay off?** In an [Intel experiment with 128 KiB blocks](docs/benchmarks/6b4f9c9/intel-fusion.json), turning on table fusion increased median decode throughput by **84.92% on `nci`** and reduced it by **2.18% on `x-ray`**. Compressed sizes stayed equal. These are eight paired runs of two DHC builds on each file.
 
@@ -236,7 +240,7 @@ The [public header](include/dhc.h) exposes synchronous file operations. The stat
 
 ## Beta compatibility
 
-The API and file format may change in any release, including patch releases. Backward and forward file compatibility are not guaranteed. Keep the matching decoder with archives you need to retain, or decompress and re-encode before upgrading. The current format identifier is 0.
+The API and file format may change in any release, including patch releases. Backward and forward file compatibility are not guaranteed. Keep the matching decoder with archives you need to retain, or decompress and re-encode before upgrading. The current library version is `0.0.0` and the format identifier is 0.
 
 ---
 
