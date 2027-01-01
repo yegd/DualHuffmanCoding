@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: MIT */
+/* Check both self-containment and repeated inclusion. */
+#include <@header@.h>
+#include <@header@.h>
+
+#cmakedefine DHC_EXPECT_BLOCK_LOG2 @DHC_EXPECT_BLOCK_LOG2@
+#if defined(DHC_EXPECT_BLOCK_LOG2) && DHC_DEFAULT_BLOCK_LOG2 != DHC_EXPECT_BLOCK_LOG2
+#error "Header block size differs from the requested build"
+#endif

@@ -42,7 +42,7 @@ cmake --build build-dev --config Release --parallel
 ctest --test-dir build-dev -C Release --output-on-failure
 ```
 
-Repeat in a separate Debug build with `DHC_ENABLE_PROFILING=ON` when changing profiling or the inner loops. With Bash, Ninja, CMake 3.20+ and C and C++ compilers available, `bash scripts/ci.sh` also runs the downstream package and source tests. Set `CI_INSTALL_PREFIX` to an ASCII-only absolute path for MinGW if needed.
+Repeat in a separate Debug build with `DHC_ENABLE_PROFILING=ON` when changing profiling or the inner loops. With Bash, Ninja, CMake 3.20+ and C and C++ compilers available, `bash scripts/ci.sh` also runs the downstream package and source tests. It checks each public header in C and C++ and consumes both default and 4 KiB installations. Set `CI_BUILD_DIR` to an ASCII-only absolute path for MinGW if needed.
 
 ### Try the block API
 
