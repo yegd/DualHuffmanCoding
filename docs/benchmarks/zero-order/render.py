@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Recompute speed tables and standalone SVGs, using only the Python standard library."""
 from collections import defaultdict
 import csv

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 name: Entropy coding experiment / 熵编码实验
 description: Suggest an idea or share a measurement, including a slowdown. / 提出实验思路或分享实测结果。
 labels: ["research"]

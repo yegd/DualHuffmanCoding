@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 name: Bug or build problem / 错误或构建问题
 description: Report a reproducible problem, including a first build that failed. / 报告运行或编译问题。
 labels: ["bug"]

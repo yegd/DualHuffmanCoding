@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 # 作者：叶国栋
 # 单位：开源软件与实时系统教育部工程研究中心
 # SPDX-License-Identifier: MIT
