@@ -67,7 +67,7 @@ typedef struct {
     uint16_t F;           /* 当前档位对应的总频率 */
 } SubCache;
 
-typedef struct {
+typedef struct DhcBlockTables {
     uint32_t sub_cache_used;                      /* 已生成的模板项数 */
     uint16_t n_levels;                            /* 有效档位数 */
     uint16_t n_levels_at_B[DHC_B_MAX + 1];

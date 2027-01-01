@@ -2,6 +2,14 @@
 # 单位：开源软件与实时系统教育部工程研究中心
 # SPDX-License-Identifier: MIT
 
+add_executable(dhc_test_block test_block.c)
+dhc_configure_target(dhc_test_block)
+target_link_libraries(dhc_test_block PRIVATE dhc::dhc)
+add_test(NAME api.block COMMAND dhc_test_block)
+if(TARGET dhc_block_example)
+    add_test(NAME api.block_example COMMAND dhc_block_example)
+endif()
+
 add_executable(dhc_test_api test_api.c)
 dhc_configure_target(dhc_test_api)
 dhc_apply_limits(dhc_test_api)

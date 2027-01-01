@@ -56,3 +56,9 @@ if(DHC_COMPARE_TABLELOG12)
     target_include_directories(compare_blocks_12 PRIVATE ../src/lib/core ../src/lib/common ../src/lib/format)
     target_link_libraries(compare_blocks_12 PRIVATE dhc::dhc reference_fse)
 endif()
+
+# An opt-in container integration example, separate from timed benchmarks.
+add_executable(switch_codec EXCLUDE_FROM_ALL switch_codec.c
+    "${FSE_SOURCE_DIR}/lib/huf_compress.c" "${FSE_SOURCE_DIR}/lib/huf_decompress.c")
+target_compile_features(switch_codec PRIVATE c_std_11)
+target_link_libraries(switch_codec PRIVATE dhc::dhc reference_fse)

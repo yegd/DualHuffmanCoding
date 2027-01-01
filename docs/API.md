@@ -8,7 +8,15 @@ SPDX-License-Identifier: MIT
 
 [Public header](../include/dhc.h) · [Build and link](INSTALL.md) · [Examples](EXAMPLES.md)
 
-The public surface is one header, `<dhc.h>`, and the `dhc::dhc` CMake target. C++ callers can include the header directly. The API exposes synchronous file operations. Internal arenas, block functions and `FILE *` stream helpers are private.
+Link `dhc::dhc` from C or C++. Include `<dhc.h>` for file operations or [`<dhc_block.h>`](../include/dhc_block.h) for independent in-memory blocks. All calls are synchronous.
+
+## Independent blocks
+
+The experimental [block example](../examples/block_roundtrip.c) encodes and restores one byte buffer. Use `dhc_block_compress_bound(n)` for output allocation. Zero indicates an unsupported input size. Both `dhc_block_compress(dst, cap, src, n)` and `dhc_block_decompress(dst, cap, src, n)` return a byte count or an encoded error. Check `dhc_block_status(result) == DHC_OK` before using the length. A decoded length of zero is valid. On error discard the destination. `DHC_OUTPUT_TOO_SMALL` means the caller should provide more destination space.
+
+Store the exact compressed length and identify the codec and format in the container. The block contains its type and decoded size. MULTI carries enough frequency information to derive the precision. Each block is independent. For untrusted inputs, bound the output and verify integrity separately. `dhc_block_content_size` reads an untrusted size hint. The file-level ratio and CRC checks apply to archives only.
+
+The one-shot API allocates temporary storage as needed. For repeated calls, initialize read-only tables with `dhc_block_tables_init` once. Pass a `DhcBlockContext` containing that handle, a separate scratch pointer and its capacity to the two `_using` functions. Each simultaneous call needs distinct scratch. See [workspace sizing, lifecycle and integration (中文)](BLOCK_API.zh-CN.md) and the [DHC, FSE and Huff0 comparison](../benchmarks/switch_codec.c).
 
 ## File operations
 

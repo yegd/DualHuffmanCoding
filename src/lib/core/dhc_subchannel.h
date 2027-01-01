@@ -7,7 +7,7 @@
  * 开源软件与实时系统教育部工程研究中心
  *
  * 编解码双方必须使用相同的 DHC_QDENS_LOG2。每个 MULTI 块的还原频率
- * 之和为 2^B。DhcTables 由单次文件操作持有，建好后按只读方式复用。
+ * 之和为 2^B。DhcTables 由调用方持有，建好后按只读方式复用。
  */
 #ifndef DHC_SUBCHANNEL_H
 #define DHC_SUBCHANNEL_H
@@ -25,6 +25,10 @@ size_t dhc_table_workspace(int B);
 /** 在调用方提供的存储中预计算精度不超过 B 的模板。返回值借用该存储，
  * 建好后按只读方式复用。精度无效或空间不足时返回 NULL。 */
 const DhcTables *dhc_tables_create(DhcWorkspace storage, int B);
+/** 模板对象及其紧随的两张表实际占用的字节数，不含前置对齐。 */
+size_t dhc_tables_bytes(const DhcTables *T);
+/** 由独立 MULTI 块的档位恢复精度，模板不足时返回 DHC_RESOURCE_ERROR。 */
+DhcStatus dhc_precision_from_levels(const DhcTables *T, const uint16_t levels[256], int *B);
 
 /**
  * 统计 block 的 n_bytes 个字节并归一化到 B 位精度。

@@ -582,6 +582,13 @@ static size_t table_storage_size(TableLayout size)
     return sizeof(DhcTables) + size.levels * sizeof(SubCache) + size.subs * sizeof(Sub);
 }
 
+size_t dhc_tables_bytes(const DhcTables *T)
+{
+    /* 计入最后一项模板后的批读余量。 */
+    TableLayout size = {T->n_levels, T->sub_cache_used + DHC_MAX_SUBS_PER_SYM};
+    return table_storage_size(size);
+}
+
 size_t dhc_table_workspace(int B)
 {
     if (B < DHC_B_MIN || B > DHC_B_MAX) return 0;
@@ -667,6 +674,24 @@ const DhcTables *dhc_tables_create(DhcWorkspace storage, int B)
 /* ============================================================
  * 块级接口
  * ============================================================ */
+
+/* v0 的档位表随精度增大只追加新档。恢复代表频率后才能求和。
+ * 文件解码仍直接使用头部声明的 B，由 dhc_build_subs 核对总量。 */
+DhcStatus dhc_precision_from_levels(const DhcTables *T, const uint16_t levels[256], int *B)
+{
+    uint32_t sum = 0;
+    for (int i = 0; i < 256; ++i) {
+        if (levels[i] >= T->n_levels)
+            return T->n_levels_at_B[DHC_B_MAX] ? DHC_INVALID_FORMAT : DHC_RESOURCE_ERROR;
+        sum += T->level_freq[levels[i]];
+    }
+    if (sum < (1u << DHC_B_MIN) || sum > (1u << DHC_B_MAX) || (sum & (sum - 1)))
+        return DHC_INVALID_FORMAT;
+    int bits = (int)BIT_highbit32(sum);
+    if (!T->n_levels_at_B[bits]) return DHC_RESOURCE_ERROR;
+    *B = bits;
+    return DHC_OK;
+}
 
 void dhc_normalize_freq_quantized(
     const uint8_t *block, const DhcTables *T, int B, int n_bytes,

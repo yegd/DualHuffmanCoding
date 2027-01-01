@@ -8,6 +8,8 @@
  */
 
 #include <dhc.h>
+#include <dhc_block.h>
+#include <vector>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -15,6 +17,14 @@
 int main()
 {
     if (dhc_version_number() != DHC_VERSION_NUMBER) return 1;
+    const unsigned char source[] = { 7, 7, 7, 7 };
+    unsigned char decoded[sizeof(source)]{};
+    std::vector<unsigned char> packed(dhc_block_compress_bound(sizeof(source)));
+    auto len = dhc_block_compress(packed.data(), packed.size(), source, sizeof(source));
+    if (dhc_block_status(len) != DHC_OK ||
+        dhc_block_decompress(decoded, sizeof(decoded), packed.data(), len) != sizeof(source))
+        return 1;
+    for (auto value : decoded) if (value != 7) return 1;
     DhcStats stats{};
     if (dhc_decompress_file("sample.dhc", "cpp.txt", &stats) != DHC_OK) return 1;
     std::ifstream input("input.txt", std::ios::binary);
