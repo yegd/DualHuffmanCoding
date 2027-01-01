@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dual Huffman Coding (DHC) · Multi-symbol tANS entropy coding in C11</title>
+<meta name="description" content="Explore how a tANS decoder emits up to four bytes in one lookup. Compare DHC with FSE 0.9.0 on Silesia and synthetic data, then reproduce the benchmarks in C.">
+<meta name="theme-color" content="#faf8f2">
+<link rel="canonical" href="https://yegd.github.io/DualHuffmanCoding/">
+<link rel="alternate" hreflang="en" href="https://yegd.github.io/DualHuffmanCoding/">
+<link rel="alternate" hreflang="zh-CN" href="https://yegd.github.io/DualHuffmanCoding/zh/">
+<link rel="alternate" hreflang="x-default" href="https://yegd.github.io/DualHuffmanCoding/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yegd.github.io/DualHuffmanCoding/">
+<meta property="og:title" content="Dual Huffman Coding (DHC) · Multi-symbol tANS entropy coding in C11">
+<meta property="og:description" content="Explore how a tANS decoder emits up to four bytes in one lookup. Compare DHC with FSE 0.9.0 on Silesia and synthetic data, then reproduce the benchmarks in C.">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://yegd.github.io/DualHuffmanCoding/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Index 1280 emits AAAB and reads 101 to reach index 5.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Dual Huffman Coding","alternateName":"DHC","url":"https://yegd.github.io/DualHuffmanCoding/","description":"Explore how a tANS decoder emits up to four bytes in one lookup. Compare DHC with FSE 0.9.0 on Silesia and synthetic data, then reproduce the benchmarks in C.","codeRepository":"https://github.com/yegd/DualHuffmanCoding","license":"https://github.com/yegd/DualHuffmanCoding/blob/main/LICENSE","programmingLanguage":"C11","inLanguage":"en","author":{"@type":"Person","name":"叶国栋"},"citation":"https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.md"}</script>
+<script src="./measurements.js" defer></script>
+<script src="./demo.js" defer></script>
+</head>
+<body>
+<header class="wrap">
+<a class="mark" href="./"><svg width="35" height="35" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M0 0h11v11H0zM0 13h11v10H0zM0 25h11v11H0zM13 0h8c8 0 15 7 15 15v6c0 8-7 15-15 15h-8V25h7a5 5 0 0 0 5-5v-4a5 5 0 0 0-5-5h-7z"/><path fill="#f95629" d="M13 13h10v10H13z"/></svg>DHC</a>
+<nav>
+<a href="#bench">Benchmarks</a>
+<a class="extra" href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.md">Technical report</a>
+<a href="zh/" lang="zh-CN" hreflang="zh-CN">中文</a>
+<a href="https://github.com/yegd/DualHuffmanCoding">GitHub ↗</a>
+</nav>
+</header>
+<main>
+<section class="wrap hero">
+<div class="lead">
+<div class="kicker"><i></i>Dual Huffman Coding</div>
+<h1>One lookup.<br>Up to <em>four bytes.</em></h1>
+<p>DHC is a C11 entropy coding library for lossless compression. Its tANS decoder combines consecutive steps from a single stream into one table entry.</p>
+<div class="actions"><a class="primary" href="#start">Try DHC <span>↓</span></a>
+<a class="textlink" href="https://github.com/yegd/DualHuffmanCoding/blob/main/src/lib/core/dhc_decode_engine.c">Read the decoder ↗</a></div>
+<div class="note">MIT license · Beta · Portable C with optional AVX2 / BMI2</div>
+</div>
+<div class="example">
+<div class="panel">
+<div class="bar"><span><b>01</b> / Decoder trace</span><span class="dot">Single stream</span></div>
+<div class="path">
+<div class="startstate"><span>Table index</span>1280</div>
+<div class="down"></div>
+<div class="letters" aria-label="AAAB"><span>A</span><span>A</span><span>A</span><span>B</span></div>
+<div class="down"></div>
+<div class="below">
+<div><div class="cap">Toggle bits</div><div class="bits"><button type="button" class="bit" aria-label="Bit 1" aria-pressed="true">1</button><button type="button" class="bit" aria-label="Bit 2" aria-pressed="false">0</button><button type="button" class="bit" aria-label="Bit 3" aria-pressed="true">1</button></div></div>
+<span class="arrow">→</span>
+<div><div class="cap">Next index</div><output id="next" aria-live="polite">5</output></div>
+</div>
+</div>
+<p class="insight">All eight bit patterns emit <strong>AAAB</strong> at this index. The bits choose where the decoder goes next.</p>
+</div>
+<details><summary>Follow the four original steps</summary>
+<table><thead><tr><th>Index</th><th>Output</th><th>Bits read</th><th>Next</th></tr></thead>
+<tbody id="steps"><tr><td>1280</td><td>A</td><td>—</td><td>256</td></tr><tr><td>256</td><td>A</td><td>1</td><td>1537</td></tr><tr><td>1537</td><td>A</td><td>—</td><td>513</td></tr><tr><td>513</td><td>B</td><td>01</td><td>5</td></tr></tbody></table>
+<p>This example uses a 3∶1 frequency model. A dash means the step takes no new bits. Other indices may emit fewer bytes. <a href="https://github.com/yegd/DualHuffmanCoding/blob/main/tests/test_lookup.c">C test ↗</a></p>
+</details>
+</div>
+</section>
+<section id="bench" class="wrap line">
+<div class="kicker"><b>02</b> / Benchmarks</div>
+<h2>DHC vs. FSE 0.9.0</h2>
+<p class="intro">On the 12 files of the Silesia corpus, DHC decoded at 2.13× the throughput of FSE on Intel and 2.17× on Kunpeng with 128 KiB blocks. Change the input, CPU or block size to see how the trade-off shifts.</p>
+<div class="controls">
+<label>Data<select id="input"><option value="silesia">Silesia · 12 files</option><option value="prob80">prob80 · synthetic</option></select></label>
+<label>Processor<select id="cpu"><option value="intel">Intel Core Ultra 5 225H</option><option value="kunpeng">Kunpeng 920</option></select></label>
+<label>Block limit<select id="block"><option value="12">4 KiB</option><option selected value="17">128 KiB</option><option value="26">64 MiB</option></select></label>
+</div>
+<div class="results" aria-live="polite">
+<div class="score"><strong id="factor">2.13×</strong><span>Decode throughput ratio · DHC / FSE</span></div>
+<div class="bars">
+<div class="units">Single-thread decode · MiB/s</div>
+<div class="track"><b>DHC</b><div><div id="dhcBar"></div></div><strong id="dhcSpeed">1,816.3</strong></div>
+<div class="track"><b>FSE</b><div><div id="fseBar" style="width:46.94%"></div></div><strong id="fseSpeed">852.6</strong></div>
+</div>
+</div>
+<table class="numbers">
+<thead><tr><th id="n">211,938,580 input bytes</th><th>DHC</th><th>FSE</th></tr></thead>
+<tbody><tr><th>Encode (MiB/s)</th><td id="dhcEnc">793.1</td><td id="fseEnc">696.7</td></tr>
+<tr><th>Block output (bytes)</th><td id="dhcSize">131,255,321</td><td id="fseSize">131,310,093</td></tr>
+<tr><th>Bits per input byte</th><td id="dhcBpb">4.95447</td><td id="fseBpb">4.95653</td></tr></tbody></table>
+<p id="caveat">The two codecs differ by only 54,772 output bytes across the corpus. Individual files vary.</p>
+<p class="method">Project measurements at revision <a href="https://github.com/yegd/DualHuffmanCoding/tree/6b4f9c9d82896a71794b08471c35612c4761eb97">6b4f9c9</a>. Medians of 18 verified rounds after one warm-up, with one pinned thread. Timing includes table construction and excludes disk I/O, outer framing and CRC32C. Intel used MSVC, AVX2 and the DHC BMI2 loop. Kunpeng used GCC on Linux AArch64.</p>
+<div class="links"><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/README.md#reproduce-the-results">Reproduce the comparison ↗</a><a id="raw" href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-silesia-17.json">Raw timings ↗</a></div>
+</section>
+<section class="wrap line split">
+<div><div class="kicker"><b>03</b> / Under the hood</div>
+<h2>Why can steps merge?</h2></div>
+<div class="prose">
+<p>Dual Huffman Coding pairs two prefixes for each interval in a tabled asymmetric numeral system (tANS). The decoder replaces a global prefix with a symbol-specific one, keeps the suffix and reads the difference in prefix lengths.</p>
+<p>If every possible next index falls in the same aligned interval, the output and read width are already known. The successor bases advance at a fixed stride. The builder can pack these outputs together and defer reading the bits.</p>
+<p>Four bytes is the maximum. Across the ANS blocks of Silesia, DHC averaged <strong>1.403 bytes per lookup</strong>. In a separate Intel experiment, enabling fusion alone increased median decode throughput by 16.06%.</p>
+<div class="links"><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.md">Read the report ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.pdf">PDF ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/README.md#table-fusion">Fusion test ↗</a></div>
+</div></section>
+<section class="wrap line split" id="start">
+<div><div class="kicker"><b>04</b> / Quick start</div>
+<h2>Run it locally.</h2>
+<p>Use Git, CMake and a C11 compiler on a 64-bit little-endian system. The commands use a single-configuration build on Linux or macOS.</p>
+<div class="links"><a href="https://github.com/yegd/DualHuffmanCoding#quick-start">Windows & optimized builds ↗</a></div>
+</div>
+<div><div class="terminal"><div class="bar"><span>Shell</span><button type="button" id="copy">Copy commands</button></div>
+<pre><code id="commands">git clone https://github.com/yegd/DualHuffmanCoding.git
+cd DualHuffmanCoding
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/dhc bench README.md</code></pre></div>
+<p class="method">The public C API works with files. DHC is in beta and the format can change. Keep the matching decoder for retained archives.</p></div>
+</section></main>
+<footer class="wrap"><span>© 2026 叶国栋 · <a href="https://github.com/yegd/DualHuffmanCoding/blob/main/LICENSE">MIT</a></span><a href="https://github.com/yegd/DualHuffmanCoding">GitHub ↗</a><a href="https://atomgit.com/lzuorc/DualHuffmanCoding">AtomGit ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/CONTRIBUTING.md">Contribute ↗</a></footer>
+</body>
+</html>

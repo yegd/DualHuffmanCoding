@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>对偶霍夫曼编码（DHC）· C11 多符号 tANS 熵编码库</title>
+<meta name="description" content="动手切换输入比特，了解 DHC 如何在同一条码流上一次查表输出最多四个字节。比较 DHC 与 FSE 0.9.0 在 Silesia 和合成数据上的解码速度与压缩体积，查看复现步骤。">
+<meta name="theme-color" content="#faf8f2">
+<link rel="canonical" href="https://yegd.github.io/DualHuffmanCoding/zh/">
+<link rel="alternate" hreflang="en" href="https://yegd.github.io/DualHuffmanCoding/">
+<link rel="alternate" hreflang="zh-CN" href="https://yegd.github.io/DualHuffmanCoding/zh/">
+<link rel="alternate" hreflang="x-default" href="https://yegd.github.io/DualHuffmanCoding/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yegd.github.io/DualHuffmanCoding/zh/">
+<meta property="og:title" content="对偶霍夫曼编码（DHC）· C11 多符号 tANS 熵编码库">
+<meta property="og:description" content="动手切换输入比特，了解 DHC 如何在同一条码流上一次查表输出最多四个字节。比较 DHC 与 FSE 0.9.0 在 Silesia 和合成数据上的解码速度与压缩体积，查看复现步骤。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://yegd.github.io/DualHuffmanCoding/share-zh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="索引 1280 输出 AAAB，读入 101 后转到索引 5。">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Dual Huffman Coding","alternateName":"DHC","url":"https://yegd.github.io/DualHuffmanCoding/zh/","description":"动手切换输入比特，了解 DHC 如何在同一条码流上一次查表输出最多四个字节。比较 DHC 与 FSE 0.9.0 在 Silesia 和合成数据上的解码速度与压缩体积，查看复现步骤。","codeRepository":"https://github.com/yegd/DualHuffmanCoding","license":"https://github.com/yegd/DualHuffmanCoding/blob/main/LICENSE","programmingLanguage":"C11","inLanguage":"zh-CN","author":{"@type":"Person","name":"叶国栋"},"citation":"https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.zh-CN.md"}</script>
+<script src="../measurements.js" defer></script>
+<script src="../demo.js" defer></script>
+</head>
+<body>
+<header class="wrap">
+<a class="mark" href="./"><svg width="35" height="35" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M0 0h11v11H0zM0 13h11v10H0zM0 25h11v11H0zM13 0h8c8 0 15 7 15 15v6c0 8-7 15-15 15h-8V25h7a5 5 0 0 0 5-5v-4a5 5 0 0 0-5-5h-7z"/><path fill="#f95629" d="M13 13h10v10H13z"/></svg>DHC</a>
+<nav>
+<a href="#bench">基准测试</a>
+<a class="extra" href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.zh-CN.md">技术报告</a>
+<a href="../" lang="en" hreflang="en">English</a>
+<a href="https://github.com/yegd/DualHuffmanCoding">GitHub ↗</a>
+</nav>
+</header>
+<main>
+<section class="wrap hero">
+<div class="lead">
+<div class="kicker"><i></i>对偶霍夫曼编码 · DHC</div>
+<h1>一次查表，<br>最多<em>四个字节。</em></h1>
+<p>DHC 是用 C11 编写的无损压缩熵编码库。它将同一条码流上连续的 tANS 解码步骤合并到一个表项里。</p>
+<div class="actions"><a class="primary" href="#start">快速上手 <span>↓</span></a>
+<a class="textlink" href="https://github.com/yegd/DualHuffmanCoding/blob/main/src/lib/core/dhc_decode_engine.c">阅读解码源码 ↗</a></div>
+<div class="note">MIT 许可 · Beta · 通用 C 实现 · 可选 AVX2 / BMI2</div>
+</div>
+<div class="example">
+<div class="panel">
+<div class="bar"><span><b>01</b> / 解码示例</span><span class="dot">单条码流</span></div>
+<div class="path">
+<div class="startstate"><span>查表索引</span>1280</div>
+<div class="down"></div>
+<div class="letters" aria-label="AAAB"><span>A</span><span>A</span><span>A</span><span>B</span></div>
+<div class="down"></div>
+<div class="below">
+<div><div class="cap">点击切换比特</div><div class="bits"><button type="button" class="bit" aria-label="第 1 位" aria-pressed="true">1</button><button type="button" class="bit" aria-label="第 2 位" aria-pressed="false">0</button><button type="button" class="bit" aria-label="第 3 位" aria-pressed="true">1</button></div></div>
+<span class="arrow">→</span>
+<div><div class="cap">下一索引</div><output id="next" aria-live="polite">5</output></div>
+</div>
+</div>
+<p class="insight">从这个索引出发，八种比特组合都输出 <strong>AAAB</strong>。读入的比特决定下一索引。</p>
+</div>
+<details><summary>展开查看合并前的四步</summary>
+<table><thead><tr><th>索引</th><th>输出</th><th>读入比特</th><th>下一索引</th></tr></thead>
+<tbody id="steps"><tr><td>1280</td><td>A</td><td>—</td><td>256</td></tr><tr><td>256</td><td>A</td><td>1</td><td>1537</td></tr><tr><td>1537</td><td>A</td><td>—</td><td>513</td></tr><tr><td>513</td><td>B</td><td>01</td><td>5</td></tr></tbody></table>
+<p>示例使用频数比为 3∶1 的模型。横线表示这一步无需补读比特。其他索引可能输出更少字节。 <a href="https://github.com/yegd/DualHuffmanCoding/blob/main/tests/test_lookup.c">C 测试 ↗</a></p>
+</details>
+</div>
+</section>
+<section id="bench" class="wrap line">
+<div class="kicker"><b>02</b> / 基准测试</div>
+<h2>DHC 与 FSE 0.9.0</h2>
+<p class="intro">按 128 KiB 分块，DHC 解码 Silesia 全部 12 个文件的吞吐量在 Intel 上是 FSE 的 2.13 倍，在鲲鹏上是 2.17 倍。切换数据、处理器或块大小，看看速度和体积如何变化。</p>
+<div class="controls">
+<label>数据<select id="input"><option value="silesia">Silesia · 12 个文件</option><option value="prob80">prob80 · 合成数据</option></select></label>
+<label>处理器<select id="cpu"><option value="intel">Intel Core Ultra 5 225H</option><option value="kunpeng">鲲鹏 920</option></select></label>
+<label>块大小上限<select id="block"><option value="12">4 KiB</option><option selected value="17">128 KiB</option><option value="26">64 MiB</option></select></label>
+</div>
+<div class="results" aria-live="polite">
+<div class="score"><strong id="factor">2.13×</strong><span>解码吞吐量之比 · DHC / FSE</span></div>
+<div class="bars">
+<div class="units">单线程解码 · MiB/s</div>
+<div class="track"><b>DHC</b><div><div id="dhcBar"></div></div><strong id="dhcSpeed">1,816.3</strong></div>
+<div class="track"><b>FSE</b><div><div id="fseBar" style="width:46.94%"></div></div><strong id="fseSpeed">852.6</strong></div>
+</div>
+</div>
+<table class="numbers">
+<thead><tr><th id="n">输入 211,938,580 字节</th><th>DHC</th><th>FSE</th></tr></thead>
+<tbody><tr><th>编码 (MiB/s)</th><td id="dhcEnc">793.1</td><td id="fseEnc">696.7</td></tr>
+<tr><th>块输出（字节）</th><td id="dhcSize">131,255,321</td><td id="fseSize">131,310,093</td></tr>
+<tr><th>每输入字节的比特数</th><td id="dhcBpb">4.95447</td><td id="fseBpb">4.95653</td></tr></tbody></table>
+<p id="caveat">两者在整个语料上的块输出仅相差 54,772 字节。单个文件的表现有差异。</p>
+<p class="method">项目测试版本为 <a href="https://github.com/yegd/DualHuffmanCoding/tree/6b4f9c9d82896a71794b08471c35612c4761eb97">6b4f9c9</a>。单线程绑核，预热一次，取 18 轮逐字节验证后的中位数。计时包含建表，排除文件读写、外层封装和 CRC32C。Intel 使用 MSVC、AVX2 和 DHC 的 BMI2 解码循环。鲲鹏使用 Linux AArch64 和 GCC。</p>
+<div class="links"><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/README.md#reproduce-the-results">复现实验 ↗</a><a id="raw" href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/intel-silesia-17.json">原始计时数据 ↗</a></div>
+</section>
+<section class="wrap line split">
+<div><div class="kicker"><b>03</b> / 算法原理</div>
+<h2>为什么可以合并？</h2></div>
+<div class="prose">
+<p>对偶霍夫曼编码为表式非对称数字系统（tANS）的每个状态区间分配一对前缀。解码器将全局前缀替换为符号的局部前缀，保留后缀，再按两个前缀的长度差补读比特。</p>
+<p>如果所有可能的下一索引都落在同一个对齐的子信道区间里，下一步输出的符号和补读位数就已确定，后继基址也按固定步长递增。建表时便可合并这些输出，最后一次性补读比特。</p>
+<p>四字节是单次查表的上限。Silesia 的 ANS 块平均每次查表输出 <strong>1.403 字节</strong>。在单独的 Intel 对照实验里，只开启表项合并就使解码吞吐量中位数提高了 16.06%。</p>
+<div class="links"><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.zh-CN.md">阅读技术报告 ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/paper/DHC.zh-CN.pdf">PDF ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/docs/benchmarks/6b4f9c9/README.md#table-fusion">合并对照实验 ↗</a></div>
+</div></section>
+<section class="wrap line split" id="start">
+<div><div class="kicker"><b>04</b> / 快速上手</div>
+<h2>在本机试用</h2>
+<p>准备 Git、CMake 和 C11 编译器，使用 64 位小端系统。这组命令适用于 Linux 或 macOS 的单配置构建。</p>
+<div class="links"><a href="https://github.com/yegd/DualHuffmanCoding#quick-start">Windows 与优化构建 ↗</a></div>
+</div>
+<div><div class="terminal"><div class="bar"><span>Shell</span><button type="button" id="copy">复制命令</button></div>
+<pre><code id="commands">git clone https://github.com/yegd/DualHuffmanCoding.git
+cd DualHuffmanCoding
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/dhc bench README.md</code></pre></div>
+<p class="method">公开 C 接口以文件为单位。DHC 处于 Beta 阶段，格式可能变化。长期保存归档时请保留对应的解码器。</p></div>
+</section></main>
+<footer class="wrap"><span>© 2026 叶国栋 · <a href="https://github.com/yegd/DualHuffmanCoding/blob/main/LICENSE">MIT</a></span><a href="https://github.com/yegd/DualHuffmanCoding">GitHub ↗</a><a href="https://atomgit.com/lzuorc/DualHuffmanCoding">AtomGit ↗</a><a href="https://github.com/yegd/DualHuffmanCoding/blob/main/CONTRIBUTING.md">参与项目 ↗</a></footer>
+</body>
+</html>
