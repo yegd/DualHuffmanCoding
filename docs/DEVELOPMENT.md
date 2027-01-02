@@ -142,6 +142,10 @@ Linux ARM64 通过 HWCAP_CRC32 选择 CRC32C 指令，x86-64 通过 CPUID 选择
 
 ## 集成验证
 
+发布包的构建、校验和人工发布步骤见[发布检查](RELEASING.md#中文发布检查)。`tests/check_interop.py` 可以直接交换两套 CLI 生成的归档。两个构建的块长相同时还会逐字节比较编码结果。不同块长使用 `--left-log` 和 `--right-log` 指定，例如 `python3 tests/check_interop.py build/dhc build4k/dhc --right-log 12`。
+
+下游工程用 `DHC_TEST_PREFIX` 限定测试所使用的安装目录。`consumer.parallel` 释放建表上下文后，在四个线程间共享只读编码表和解码表，每个线程独立分配临时区和输出缓冲区，同时验证完整块与无帧载荷。
+
 在具备 Bash、CMake 3.20 以上、Ninja、C 与 C++ 编译器的环境运行 `bash scripts/ci.sh`。库和安装接入测试都从 `include/dhc.h` 中读取版本，测试要求安装包版本与源码完全相同。脚本分别安装默认版和 4 KiB 页版，再用独立的 C 和 C++ 工程检查这两种安装包和源码接入。每个公共头单独编译，并重复包含一次。安装包检查直接读取头文件中的块长默认值，避免 CMake 目标的编译定义掩盖错误。单独运行 `consumer.cpp` 时，CTest 会先运行 `consumer.c` 生成测试归档。
 
 `CI_BUILD_DIR` 可以是相对路径或绝对路径。默认的两个安装目录是其下的 `sdk` 和 `pages-sdk`。`CI_INSTALL_PREFIX` 可以单独指定默认版安装路径。MinGW 链接器无法识别库路径时，建议把整个 `CI_BUILD_DIR` 设为纯英文绝对路径。

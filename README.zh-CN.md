@@ -81,7 +81,7 @@ DHC 适合存储格式、列式数据、遥测数据块、二进制资源流水�
 
 ## 快速上手
 
-首次构建可以直接使用平台默认的 C 编译器和 CMake。下面的命令使用通用实现并运行测试。
+下面的命令用 C11 编译器和 CMake 3.20 以上版本构建通用实现并运行测试。使用 CMake 3.16–3.19 请参阅[安装说明](docs/INSTALL.md)，使用预编译包请参阅 [SDK 接入说明](docs/SDK.md#中文说明)。
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -111,7 +111,7 @@ cmake -E compare_files README.md build-msvc\restored.md
 .\build-msvc\dhc.exe silesia data\silesia
 ```
 
-依次执行自检、单文件基准、高偏斜样本测试和完整语料测试。最后一条命令需要先准备 [12 个 Silesia 文件](tests/silesia.sha256)。若 Windows 上的 `tmpfile()` 创建失败，请在允许写入临时文件的盘符上运行。
+依次执行自检、单文件基准、高偏斜样本测试和完整语料测试。最后一条命令需要先准备 [12 个 Silesia 文件](tests/silesia.sha256)。在 Windows 上运行基准测试需要可写的临时目录。
 
 ### 块长与内存
 
@@ -240,7 +240,7 @@ int main(void)
 
 ## Beta 兼容性
 
-任何版本更新（包括修订版本）都可能调整公开接口和文件格式。文件格式不保证向后或向前兼容。需要长期保留的归档请同时保存对应版本的解码器，或在升级前解压并重新压缩。当前库版本为 `0.0.0`，文件格式标识为 0。
+任何版本更新（包括修订版本）都可能调整公开接口和文件格式。文件格式不保证向后或向前兼容。需要长期保留的归档请同时保存对应版本的解码器，或在升级前解压并重新压缩。运行 `dhc --version` 可以分别查看库版本和文件格式标识。[变更记录](CHANGELOG.md) · [发布前验证](docs/RELEASING.md#中文发布检查)
 
 ---
 

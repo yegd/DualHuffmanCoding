@@ -30,6 +30,8 @@ For a stable distribution, the [prepared table example](../examples/block_model.
 
 For diagnostic errors use `dhc_ctable_build` and `dhc_dtable_build`. They return a status and publish the table pointer only on success. The pointer-returning `_init` variants are still available.
 
+Build tables before sharing them with other threads. Keep the table storage fixed and read-only until all users have finished. Each encoder needs its own scratch and each operation needs a separate destination. Copying a `DhcBlockContext` copies the scratch pointer. The [concurrent C++ example](../tests/consumer/parallel.cpp) releases the build context before sharing both tables across four workers.
+
 ### Shared-model payloads
 
 Containers that already identify a common distribution can opt into `dhc_payload_compress` and `dhc_payload_decompress`. These operate on nonempty inputs and store only the four streams and their size trailer. Use `dhc_payload_compress_bound(bits, n)` because there is no RAW fallback. Pass the exact original size as the decoder's destination size after checking it fits. Store both exact lengths, the model identity and any required integrity check. A wrong model can decode silently. The [C-Blosc2 example](../examples/blosc2/) shows a separate container integration using complete blocks.

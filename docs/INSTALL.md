@@ -77,14 +77,14 @@ On Windows pass the two executable paths with their `.exe` extensions. The CMake
 
 ## Install and consume
 
-A stand-alone installation includes all three public C headers, archive, CMake package, licenses and optional executable. Use a prefix writable by the current account.
+A stand-alone installation includes all three public C headers, a static library, the CMake package, licenses and optional executable. With `DHC_BUILD_EXAMPLES=ON` the three example sources and their CMake project are installed under the documentation directory. See the [SDK quick start](SDK.md) for the layout of [verified packages](RELEASING.md). Use a prefix writable by the current account.
 
 **Windows PowerShell**
 
 ```powershell
 $prefix = Join-Path $env:LOCALAPPDATA "DHC-SDK"
 cmake --install build --config Release --prefix "$prefix"
-cmake -S tests/consumer -B build/consumer -G Ninja "-DCMAKE_PREFIX_PATH=$prefix" -DCMAKE_BUILD_TYPE=Release
+cmake -S tests/consumer -B build/consumer -G Ninja "-DDHC_TEST_PREFIX=$prefix" -DCMAKE_BUILD_TYPE=Release
 cmake --build build/consumer --parallel
 ctest --test-dir build/consumer --output-on-failure
 ```
@@ -96,7 +96,7 @@ Some MinGW linkers cannot open libraries whose absolute paths contain non-ASCII 
 ```sh
 prefix="$PWD/build/sdk"
 cmake --install build --prefix "$prefix"
-cmake -S tests/consumer -B build/consumer -G Ninja -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_BUILD_TYPE=Release
+cmake -S tests/consumer -B build/consumer -G Ninja -DDHC_TEST_PREFIX="$prefix" -DCMAKE_BUILD_TYPE=Release
 cmake --build build/consumer --parallel
 ctest --test-dir build/consumer --output-on-failure
 ```
@@ -111,7 +111,7 @@ add_executable(my_app main.c)
 target_link_libraries(my_app PRIVATE dhc::dhc)
 ```
 
-The package accepts compatible patch releases in the same major/minor line. Supply `CMAKE_PREFIX_PATH` when configuring your application.
+Supply `CMAKE_PREFIX_PATH` when configuring your application. The test-only `DHC_TEST_PREFIX` restricts package discovery to the installation under test. CMake's version search accepts newer patches in the same major/minor line. During beta, pin the exact version you tested with `find_package(dhc ${tested_version} EXACT CONFIG REQUIRED)` and keep its decoder with your archives.
 
 ## Use a source checkout
 

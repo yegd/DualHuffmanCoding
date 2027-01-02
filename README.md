@@ -81,7 +81,7 @@ DHC is a practical candidate for storage formats, columnar or telemetry blocks, 
 
 ## Quick start
 
-For a first build, use CMake with your platform's default C compiler. This runs the portable implementation and the test suite.
+Use a C11 compiler and CMake 3.20+ for these commands. They build the portable implementation and run the test suite. See [installation](docs/INSTALL.md) for CMake 3.16–3.19 and [SDK instructions](docs/SDK.md) for prebuilt packages.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -111,7 +111,7 @@ The last command compares the restored file with the original byte for byte and 
 .\build-msvc\dhc.exe silesia data\silesia
 ```
 
-These commands run the self-test, benchmark one file, generate a skewed sample and test a full corpus. Supply the [12 unpacked Silesia files](tests/silesia.sha256) for the last command. If `tmpfile()` fails on Windows, use a drive where the C runtime can create temporary files.
+These commands run the self-test, benchmark one file, generate a skewed sample and test a full corpus. Supply the [12 unpacked Silesia files](tests/silesia.sha256) for the last command. On Windows, the benchmark needs a writable temporary directory.
 
 ### Block size and memory
 
@@ -240,7 +240,7 @@ The [public header](include/dhc.h) exposes synchronous file operations. The stat
 
 ## Beta compatibility
 
-The API and file format may change in any release, including patch releases. Backward and forward file compatibility are not guaranteed. Keep the matching decoder with archives you need to retain, or decompress and re-encode before upgrading. The current library version is `0.0.0` and the format identifier is 0.
+The API and file format may change in any release, including patch releases. Backward and forward file compatibility are not guaranteed. Keep the matching decoder with archives you need to retain, or decompress and re-encode before upgrading. Run `dhc --version` to check the library version and the separate format identifier. [Changelog](CHANGELOG.md) · [Package verification](docs/RELEASING.md)
 
 ---
 
