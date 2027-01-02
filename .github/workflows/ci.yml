@@ -47,6 +47,16 @@ jobs:
           cmake -S . -B build/optimized -G Ninja -DCMAKE_BUILD_TYPE=Release -DDHC_ENABLE_X86_OPT=ON
           cmake --build build/optimized --parallel
           ctest --test-dir build/optimized --no-tests=error --output-on-failure --timeout 90
+          python3 tests/check_interop.py build/ci/library/dhc build/optimized/dhc
+          python3 tests/check_interop.py build/ci/library/dhc build/ci/pages/dhc --right-log 12
+
+      - name: Exchange real 64 MiB blocks and check long stream trailers
+        if: matrix.cc == 'gcc'
+        run: |
+          cmake -S . -B build/large -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DDHC_DEFAULT_BLOCK_LOG2=26 -DDHC_BUILD_TESTS=OFF
+          cmake --build build/large --parallel
+          python3 tests/check_large_blocks.py build/ci/library/dhc build/large/dhc
 
       - name: Check decoder budgets
         if: matrix.cc == 'gcc'
@@ -56,6 +66,38 @@ jobs:
             -DDHC_DECODE_MAX_RATIO=1024 -DDHC_MEMORY_LIMIT_MIB=64
           cmake --build build/limited --parallel
           ctest --test-dir build/limited --no-tests=error --output-on-failure --timeout 90
+
+  packages:
+    name: Verify SDK / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, python: python3}
+          - {os: windows-latest, python: python}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build from the source archive and test the extracted SDK
+        shell: bash
+        run: |
+          args=()
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            args+=(--tag "$GITHUB_REF_NAME")
+          fi
+          ${{ matrix.python }} scripts/release.py --out dist/packages "${args[@]}"
+      - name: Save verified packages for manual review
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dhc-${{ matrix.os }}-${{ github.sha }}
+          path: dist/packages/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
 
   cross:
     name: Linux / QEMU / ${{ matrix.arch }}

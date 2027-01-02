@@ -4,7 +4,6 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import platform
 import re
@@ -26,8 +25,8 @@ def git(*args):
 
 
 def build(source, dest, *options):
-    generator = ["-A", "x64"] if WINDOWS else ["-G", "Ninja"]
-    run("cmake", "-S", source, "-B", dest, *generator, "-DCMAKE_BUILD_TYPE=Release", *options)
+    generator = ["-A", "x64"] if WINDOWS else ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]
+    run("cmake", "-S", source, "-B", dest, *generator, *options)
     run("cmake", "--build", dest, "--config", "Release", "--parallel")
     run("ctest", "--test-dir", dest, "-C", "Release", "--no-tests=error",
         "--output-on-failure", "--timeout", "120")
@@ -42,6 +41,10 @@ def unpack(archive, parent):
 
 def verify_sdk(src, sdk, work, version):
     docs = sdk / "share/doc/dhc"
+    # The absolute object names in an MSVC archive can contain a user name.
+    for path in sdk.rglob("*"):
+        if path.is_file() and work.name.encode("ascii") in path.read_bytes():
+            raise ValueError(f"Build path leaked into SDK: {path.relative_to(sdk)}")
     for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "third_party/zstd/LICENSE",
                  "third_party/zstd/LICENSE.FSE"):
         if (docs / name).read_bytes() != (src / name).read_bytes():
@@ -77,7 +80,11 @@ def package(work, out, revision, tag):
     query = lib / ".cmake/api/v1/query"
     query.mkdir(parents=True)
     (query / "toolchains-v1").touch()
-    build(src, lib, "-DDHC_BUILD_EXAMPLES=ON", "-DCMAKE_INSTALL_LIBDIR=lib",
+    flags = []
+    if WINDOWS:
+        flags.append('-DCMAKE_C_FLAGS_RELEASE:STRING=/O2 /Ob2 /DNDEBUG '
+                     f'/experimental:deterministic "/pathmap:{work}=dhc"')
+    build(src, lib, *flags, "-DDHC_BUILD_EXAMPLES=ON", "-DCMAKE_INSTALL_LIBDIR=lib",
           "-DCMAKE_INSTALL_DOCDIR=share/doc/dhc", "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
           "-DDHC_ENABLE_X86_OPT=OFF", "-DDHC_ENABLE_MSVC_BMI2=OFF")
     cache = (lib / "CMakeCache.txt").read_text(encoding="utf-8")
@@ -88,7 +95,7 @@ def package(work, out, revision, tag):
     tools = json.loads(reply.read_text(encoding="utf-8"))["toolchains"]
     compiler = next(t["compiler"] for t in tools if t["language"] == "C")
     machine = "x64" if WINDOWS else platform.machine()
-    system = f"{sys.platform.replace('win32', 'windows')}-{machine}-{compiler['id'].lower()}"
+    system = f"{platform.system().lower()}-{machine}-{compiler['id'].lower()}"
     sdk_name = f"{name}-{system}"
     stage = work / "install" / sdk_name
     run("cmake", "--install", lib, "--config", "Release", "--prefix", stage)
