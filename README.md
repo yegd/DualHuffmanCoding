@@ -236,7 +236,7 @@ int main(void)
 
 The [public header](include/dhc.h) exposes synchronous file operations. The statistics argument may be `NULL`. Failure preserves the previous destination.
 
-[API](docs/API.md) · [C example](examples/roundtrip.c) · [CLI](docs/EXAMPLES.md) · [Test vectors](tests/vectors/README.md) · [Development](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[API](docs/API.md) · [Block format](docs/BLOCK_FORMAT.md) · [C example](examples/roundtrip.c) · [CLI](docs/EXAMPLES.md) · [Test vectors](tests/vectors/README.md) · [Development](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Beta compatibility
 

@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # How one lookup can decode four symbols
 
-[中文推导](DUALITY.zh-CN.md) · [中文首页](../README.zh-CN.md) · [File layout (中文)](FORMAT.md) · [Fixed examples](../tests/vectors/README.md)
+[中文推导](DUALITY.zh-CN.md) · [中文首页](../README.zh-CN.md) · [Block format](BLOCK_FORMAT.md) · [File layout (中文)](FORMAT.md) · [Fixed examples](../tests/vectors/README.md)
 
 Start with a tANS table of `2^B` slots. Each address is a path of `B` bits in a complete binary tree. This is a view of the state address space. A transition can consume a different number of input bits at each step.
 

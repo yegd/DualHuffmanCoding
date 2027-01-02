@@ -236,7 +236,7 @@ int main(void)
 
 公共头文件为 [dhc.h](include/dhc.h)。两个文件接口均同步执行，统计参数可传 `NULL`。操作失败时保留原目标。
 
-[接口约定](docs/API.md) · [完整示例](examples/roundtrip.c) · [命令行](docs/EXAMPLES.md) · [固定样本](tests/vectors/README.md) · [开发指南](docs/DEVELOPMENT.md) · [参与贡献](CONTRIBUTING.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
+[接口约定](docs/API.md) · [块格式](docs/BLOCK_FORMAT.zh-CN.md) · [完整示例](examples/roundtrip.c) · [命令行](docs/EXAMPLES.md) · [固定样本](tests/vectors/README.md) · [开发指南](docs/DEVELOPMENT.md) · [参与贡献](CONTRIBUTING.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
 ## Beta 兼容性
 
