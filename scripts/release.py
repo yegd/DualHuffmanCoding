@@ -53,6 +53,23 @@ def verify_sdk(src, sdk, work, version):
                  "third_party/zstd/LICENSE.FSE"):
         if (docs / name).read_bytes() != (src / name).read_bytes():
             raise ValueError(f"Incorrect license or notice in SDK: {name}")
+    if (src / "third_party/FiniteStateEntropy/LICENSE").read_bytes() != (
+            docs / "third_party/zstd/LICENSE.FSE").read_bytes():
+        raise ValueError("The SDK and the bundled FSE sources have different license texts")
+    runtime = (src / "third_party/mingw/COPYING.winpthreads").read_text(encoding="utf-8")
+    if "Lockless Inc." not in runtime or "by Lucent Technologies" not in runtime:
+        raise ValueError("Missing winpthreads or MinGW-w64 CRT notices")
+    notices = (docs / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+    for name in ("bits.h", "mem.h", "bitstream.h"):
+        header = (src / "third_party/zstd" / name).read_bytes()
+        credits = [line.strip(" *") for line in header.decode().splitlines()
+                   if "Copyright (c)" in line]
+        if (not credits or any(credit not in notices for credit in credits)
+                or hashlib.sha256(header).hexdigest() not in notices):
+            raise ValueError(f"Missing copyright or stale checksum for {name}")
+    for link in re.findall(r"\]\(([^)]+)\)", notices):
+        if not link.startswith("https://") and not (docs / link).is_file():
+            raise ValueError(f"Broken local license link in SDK: {link}")
     for name in ("dhc.h", "dhc_block.h", "dhc_block_model.h"):
         if (sdk / "include" / name).read_bytes() != (src / "include" / name).read_bytes():
             raise ValueError(f"Incorrect public header in SDK: {name}")

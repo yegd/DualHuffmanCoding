@@ -212,6 +212,7 @@ if(DHC_TOP_LEVEL)
                 DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples)
     endif()
     if(MINGW)
+        # COPYING.winpthreads also carries the MinGW-w64 CRT notices (including gdtoa).
         install(FILES third_party/mingw/COPYING.winpthreads third_party/mingw/COPYING.RUNTIME
                       third_party/mingw/COPYING3 DESTINATION "${CMAKE_INSTALL_DOCDIR}/third_party/mingw")
     endif()

@@ -63,6 +63,20 @@ if(MSVC)
 endif()
 
 enable_testing()
+if(DHC_TEST_PREFIX AND NOT DHC_SOURCE_DIR)
+    # Check the installed SDK even when the CLI was disabled.
+    set(notices LICENSE THIRD_PARTY_NOTICES.md third_party/zstd/LICENSE third_party/zstd/LICENSE.FSE)
+    if(MINGW)
+        list(APPEND notices third_party/mingw/COPYING.winpthreads
+             third_party/mingw/COPYING3 third_party/mingw/COPYING.RUNTIME)
+    endif()
+    foreach(notice IN LISTS notices)
+        string(REPLACE "/" "." label "${notice}")
+        add_test(NAME "license.${label}" COMMAND "${CMAKE_COMMAND}" -E compare_files
+            "${CMAKE_CURRENT_SOURCE_DIR}/../../${notice}"
+            "${DHC_TEST_PREFIX}/share/doc/dhc/${notice}")
+    endforeach()
+endif()
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/input.txt" "DHC downstream integration\n")
 add_test(NAME consumer.c COMMAND consumer_c input.txt sample.dhc restored.txt)
 add_test(NAME consumer.cpp COMMAND consumer_cpp)
