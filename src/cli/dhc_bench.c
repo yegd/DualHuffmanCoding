@@ -114,49 +114,46 @@ int dhc_bench_one(const char *path)
     return bench_path(path, &bs, 1);
 }
 
-#define PROBATABLESIZE   2048
-#define PROB_DEFAULT_MB  16
+#define PROB_DEFAULT_MB 16
 
-/* FSE 同款乘法 PRNG */
-static unsigned prob_rand(unsigned *seed) {
-    static const unsigned prime1 = 2654435761U;
-    static const unsigned prime2 = 2246822519U;
-    *seed = (*seed) * prime1 + prime2;
-    return (*seed) >> 11;
-}
+/* 旧样本只取递推状态的第 11..21 位。按模 2^22 计算即可精确复现，
+ * 初值和系数见 docs/EXAMPLES.md。生成过程不计入编解码耗时。 */
+static int write_prob_sample(FILE *file, uint64_t size, double p, double *entropy)
+{
+    enum { slots = 1 << 11 };
+    uint8_t symbol_at[slots], chunk[65536];
+    uint64_t counts[256] = {0};
 
-/* 生成 P-偏斜数据, p ∈ (0,1] */
-static int prob_gen(FILE *file, uint64_t size, double p, double *entropy) {
-    unsigned char table[PROBATABLESIZE], buf[65536];
-    uint64_t cnt[256] = {0};
-    unsigned seed = 1;
-    int remaining = PROBATABLESIZE, pos = 0, sym = 0;
-
-    /* 建概率表: 每个符号依次拿走剩余空间的 p 份额 (几何级数) */
-    while (remaining) {
-        int n = (int)(remaining * p);
-        if (!n) n = 1;
-        remaining -= n;
-        while (n--) table[pos++] = (unsigned char)sym;
-        sym++;
+    /* 每一档至少占一个位置。档号超出字节范围时按 256 取模。 */
+    size_t first = 0;
+    for (unsigned level = 0; first < slots; ++level) {
+        const size_t share = (size_t)((slots - first) * p);
+        const size_t width = share ? share : 1;
+        memset(symbol_at + first, (uint8_t)level, width);
+        first += width;
     }
 
-    /* 固定大小的生成缓冲，按原顺序推进同一随机数序列。 */
-    for (uint64_t left = size; left;) {
-        size_t n = left < sizeof(buf) ? (size_t)left : sizeof(buf);
-        for (size_t i = 0; i < n; ++i)
-            buf[i] = table[prob_rand(&seed) & (PROBATABLESIZE - 1)];
-        for (size_t i = 0; i < n; ++i) cnt[buf[i]]++;
-        if (fwrite(buf, 1, n, file) != n) return -1;
-        left -= n;
+    uint32_t state = 1;
+    uint64_t written = 0;
+    while (written < size) {
+        const uint64_t bytes = size - written;
+        const size_t length = bytes > sizeof(chunk) ? sizeof(chunk) : (size_t)bytes;
+        for (size_t i = 0; i < length; ++i) {
+            state = (3635633u * state + 2869879u) & ((1u << 22) - 1);
+            chunk[i] = symbol_at[state >> 11];
+            ++counts[chunk[i]];
+        }
+        if (fwrite(chunk, 1, length, file) != length) return -1;
+        written += length;
     }
-    double h = 0.0;
-    for (int i = 0; i < 256; i++) {
-        if (!cnt[i]) continue;
-        double f = (double)cnt[i] / (double)size;
-        h -= f * log2(f);
+
+    *entropy = 0.0;
+    for (size_t i = 0; i < 256; ++i) {
+        if (counts[i]) {
+            const double fraction = (double)counts[i] / (double)size;
+            *entropy -= fraction * log2(fraction);
+        }
     }
-    *entropy = h;
     return 0;
 }
 
@@ -221,7 +218,7 @@ int dhc_bench_prob(double p, uint64_t size) {
         fclose(file);
         return 1;
     }
-    if (!file || prob_gen(file, size, p, &h)) {
+    if (!file || write_prob_sample(file, size, p, &h)) {
         fprintf(stderr, "prob: cannot write temporary input\n");
         if (file) fclose(file);
         return 1;

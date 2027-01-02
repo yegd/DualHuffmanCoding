@@ -17,20 +17,19 @@ from compare_blocks import block_size, measure, pin
 
 
 def prob80(size):
-    # Match prob_gen() and its unsigned 32-bit generator in src/cli/dhc_bench.c.
-    table = bytearray()
-    remaining, symbol = 2048, 0
-    while remaining:
-        n = max(1, int(remaining * 0.8))
-        table.extend([symbol & 255] * n)
-        remaining -= n
-        symbol += 1
-    seed = 1
-    data = bytearray(size)
-    for i in range(size):
-        seed = (seed * 2654435761 + 2246822519) & 0xffffffff
-        data[i] = table[(seed >> 11) & 2047]
-    return bytes(data)
+    """Reproduce the six quantized bins specified in docs/EXAMPLES.md."""
+    bins = bytes(i for i, width in enumerate((1638, 328, 65, 13, 3, 1))
+                 for _ in range(width))
+    # The increment is odd and the multiplier is 1 modulo 4, so this
+    # recurrence visits all 2**22 states before the first repeat.
+    period = 1 << 22
+    cycle = bytearray(min(size, period))
+    state = 1
+    for i in range(len(cycle)):
+        state = (3635633 * state + 2869879) % period
+        cycle[i] = bins[state // 2048]
+    whole, tail = divmod(size, period)
+    return bytes(cycle) * whole + bytes(cycle[:tail])
 
 
 def main():
