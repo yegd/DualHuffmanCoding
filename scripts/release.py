@@ -143,12 +143,15 @@ def main():
         if args.tag not in git("tag", "--points-at", revision).splitlines():
             parser.error("The requested tag is missing or does not point to HEAD")
     with tempfile.TemporaryDirectory(prefix="dhc-") as tmp:
+        # Windows runners can set TEMP using an 8.3 alias. MSVC records the
+        # expanded object paths, so use that spelling for both CMake and /pathmap.
+        work = Path(tmp).resolve()
         if WINDOWS:
             # Give MSBuild scratch files their own directory, separate from outputs.
-            scratch = Path(tmp) / "temp"
+            scratch = work / "temp"
             scratch.mkdir()
             os.environ.update(TEMP=str(scratch), TMP=str(scratch))
-        package(Path(tmp), args.out.resolve(), revision, args.tag)
+        package(work, args.out.resolve(), revision, args.tag)
 
 
 if __name__ == "__main__":
