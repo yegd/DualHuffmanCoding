@@ -2,11 +2,17 @@
 # SPDX-License-Identifier: MIT
 """Opt-in v0 large-block tests. Pass a stock CLI and a 64 MiB CLI."""
 import argparse
+from hashlib import sha256
 import random
 import struct
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks"))
+from compare_prob80 import prob80
 
 
 MIB = 1 << 20
@@ -26,6 +32,23 @@ def equal(lhs, rhs):
                 return False
             if not data:
                 return True
+
+
+def check_prob(work, cli):
+    # Keep the published 16 MiB benchmark input and compare the CLI on a
+    # partial period, where resetting the state between writes changes entropy.
+    sample = prob80(16 * MIB)
+    check(sha256(sample).hexdigest() ==
+          "739d431a815635ea1b8ab3c4d4eccc4c622058a456b8f4c4add90b2795a9b149",
+          "prob80 benchmark input changed")
+    source, packed = work / "in", work / "packed"
+    source.write_bytes(sample[:MIB])
+    subprocess.run([cli, "compress", source, packed], check=True)
+    for args in (["prob80", "1"], ["prob", "80", "1"]):
+        log = subprocess.check_output([cli, *args], text=True)
+        check("entropy 0.9071 bit/byte" in log and
+              f"{MIB} B -> {packed.stat().st_size} B" in log and
+              "OK (byte comparison)" in log, log)
 
 
 def cross(work, writer, reader, log):
@@ -62,6 +85,7 @@ def main():
     rng = random.Random(20261229)
     with TemporaryDirectory(prefix="dhc-large-") as folder:
         work = Path(folder)
+        check_prob(work, stock)
         src = work / "in"
         with src.open("wb") as out:
             for _ in range(64):
