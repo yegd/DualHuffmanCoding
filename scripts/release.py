@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -42,9 +43,12 @@ def unpack(archive, parent):
 def verify_sdk(src, sdk, work, version):
     docs = sdk / "share/doc/dhc"
     # The absolute object names in an MSVC archive can contain a user name.
+    markers = (work.name.encode("ascii"), work.name.encode("utf-16-le"))
     for path in sdk.rglob("*"):
-        if path.is_file() and work.name.encode("ascii") in path.read_bytes():
-            raise ValueError(f"Build path leaked into SDK: {path.relative_to(sdk)}")
+        if path.is_file():
+            data = path.read_bytes().lower()
+            if any(marker in data for marker in markers):
+                raise ValueError(f"Build path leaked into SDK: {path.relative_to(sdk)}")
     for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "third_party/zstd/LICENSE",
                  "third_party/zstd/LICENSE.FSE"):
         if (docs / name).read_bytes() != (src / name).read_bytes():
@@ -103,6 +107,10 @@ def package(work, out, revision, tag):
     info = (f"DHC {version} ({label})\nCommit {revision}\nTarget {system}\n"
             f"Compiler {compiler['id']} {compiler['version']}\n"
             f"Format v0, default 128 KiB blocks\n")
+    if not WINDOWS:
+        libc, libc_version = platform.libc_ver()
+        if libc:
+            info += f"Build host {libc} {libc_version}\n"
     (stage / "BUILD.txt").write_bytes(info.encode("utf-8"))
     archive = Path(shutil.make_archive(str(assets / sdk_name), "zip" if WINDOWS else "gztar",
                                        root_dir=stage.parent, base_dir=stage.name))
@@ -132,9 +140,14 @@ def main():
     if args.tag is not None:
         if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", args.tag) or args.tag == "v0.0.0":
             parser.error("Expected a release tag other than the development version v0.0.0")
-        if git("rev-parse", "--verify", f"refs/tags/{args.tag}^{{commit}}") != revision:
-            parser.error("The requested tag does not point to HEAD")
+        if args.tag not in git("tag", "--points-at", revision).splitlines():
+            parser.error("The requested tag is missing or does not point to HEAD")
     with tempfile.TemporaryDirectory(prefix="dhc-") as tmp:
+        if WINDOWS:
+            # Give MSBuild scratch files their own directory, separate from outputs.
+            scratch = Path(tmp) / "temp"
+            scratch.mkdir()
+            os.environ.update(TEMP=str(scratch), TMP=str(scratch))
         package(Path(tmp), args.out.resolve(), revision, args.tag)
 
 

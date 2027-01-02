@@ -2,6 +2,8 @@
 # 单位：开源软件与实时系统教育部工程研究中心
 # SPDX-License-Identifier: MIT
 
+add_test(NAME build.version COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/test_version.cmake")
+
 add_executable(dhc_test_mutations fuzz/block.c)
 dhc_configure_target(dhc_test_mutations)
 target_compile_definitions(dhc_test_mutations PRIVATE DHC_MUTATION_TEST)
