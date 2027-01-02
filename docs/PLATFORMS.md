@@ -37,6 +37,12 @@ Each test used all 12 Silesia files, one warm-up and five timed rounds. Rates ar
 
 Raw results · [AArch64 128 KiB](benchmarks/kunpeng-block17.json) · [AArch64 4 KiB](benchmarks/kunpeng-block12.json) · [MSVC 128 KiB](benchmarks/msvc-block17.json)
 
+Regenerate this page's five Kunpeng charts from the archived data. Add `--out build/charts` to include the English size chart in a separate export.
+
+```sh
+python3 benchmarks/plot_results.py --input docs/benchmarks/kunpeng-block17.json --prefix kunpeng
+```
+
 ## Reproduce on AArch64
 
 From the repository root, supply the 12 Silesia files in `data/silesia`. The server used GCC directly. The following commands build and run the same block comparison.

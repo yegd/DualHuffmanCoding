@@ -11,7 +11,14 @@ from pathlib import Path
 from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
+IMAGES = ROOT / "docs/images"
 COLORS = ("#087f8c", "#65758b")
+METRICS = ("size", "encode", "decode")
+PUBLISHED = {
+    (IMAGES, "silesia"): {"en": METRICS},
+    (IMAGES, "kunpeng"): {"en": ("encode", "decode"), "zh": METRICS},
+    (IMAGES / "cdf4c2e", "silesia"): {"en": ("decode",), "zh": ("decode",)},
+}
 
 
 def render(data, metric, lang):
@@ -86,14 +93,17 @@ def render(data, metric, lang):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=ROOT / "docs/benchmarks/block17.json")
-    parser.add_argument("--out", type=Path, default=ROOT / "docs/images")
+    parser.add_argument("--out", type=Path, default=IMAGES,
+                        help="Use a separate output directory to export all bilingual charts")
     parser.add_argument("--prefix", default="silesia", help="Output filename prefix")
     args = parser.parse_args()
     data = json.loads(args.input.read_text(encoding="utf8"))
     args.out.mkdir(parents=True, exist_ok=True)
-    for lang in ("en", "zh"):
-        for metric in ("size", "encode", "decode"):
-            (args.out / f"{args.prefix}-{metric}-{lang}.svg").write_text(render(data, metric, lang), encoding="utf8")
+    charts = PUBLISHED.get((args.out.resolve(), args.prefix), {"en": METRICS, "zh": METRICS})
+    for lang, metrics in charts.items():
+        for metric in metrics:
+            path = args.out / f"{args.prefix}-{metric}-{lang}.svg"
+            path.write_bytes(render(data, metric, lang).encode("utf-8"))
 
 
 if __name__ == "__main__":

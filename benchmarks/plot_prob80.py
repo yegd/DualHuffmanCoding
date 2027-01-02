@@ -9,6 +9,7 @@ from pathlib import Path
 from html import escape
 
 ROOT = Path(__file__).resolve().parents[1]
+IMAGES = ROOT / "docs/images"
 PLATFORMS = [
     ("Intel 225H · GCC", "prob80-gcc.json"),
     ("Intel 225H · MSVC", "prob80-msvc.json"),
@@ -53,9 +54,12 @@ def render(metric, lang, intel_dir):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--intel-dir", type=Path, default=ROOT / "docs/benchmarks")
-    parser.add_argument("--out", type=Path, default=ROOT / "docs/images")
+    parser.add_argument("--out", type=Path, default=IMAGES,
+                        help="Use a separate output directory to export all bilingual charts")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    for metric in ("encode", "decode"):
+    metrics = ("decode",) if args.out.resolve() == IMAGES / "cdf4c2e" else ("encode", "decode")
+    for metric in metrics:
         for lang in ("en", "zh"):
-            (args.out / f"prob80-{metric}-{lang}.svg").write_text(render(metric, lang, args.intel_dir), encoding="utf8")
+            path = args.out / f"prob80-{metric}-{lang}.svg"
+            path.write_bytes(render(metric, lang, args.intel_dir).encode("utf-8"))

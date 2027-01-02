@@ -54,7 +54,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", required=True, help="Path to Chrome, Chromium or Edge")
     parser.add_argument("--out", type=Path, default=HERE)
+    parser.add_argument("--compact", action="store_true",
+                        help="Compress PDF object streams with pikepdf (PDF 1.5 or later)")
     args = parser.parse_args()
+    if args.compact:
+        try:
+            import pikepdf
+        except ImportError:
+            parser.error("--compact requires pikepdf. Install it with 'python -m pip install pikepdf'.")
     args.out.mkdir(parents=True, exist_ok=True)
     for name in ("DHC", "DHC.zh-CN"):
         with tempfile.TemporaryDirectory() as work:
@@ -66,6 +73,11 @@ def main():
                             "--disable-background-networking", "--no-pdf-header-footer",
                             f"--user-data-dir={folder / 'profile'}", f"--print-to-pdf={pdf}",
                             page.as_uri()], check=True, timeout=90)
+            if args.compact:
+                with pikepdf.Pdf.open(pdf) as report:
+                    pdf = folder / "compact.pdf"
+                    report.save(pdf, object_stream_mode=pikepdf.ObjectStreamMode.generate,
+                                recompress_flate=True, compress_streams=True)
             data = pdf.read_bytes()
             if not data.startswith(b"%PDF-"):
                 raise RuntimeError(f"Browser failed to print {name}")

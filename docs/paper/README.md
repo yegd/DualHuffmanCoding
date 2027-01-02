@@ -59,20 +59,20 @@ python3 benchmarks/plot_results.py \
   --input docs/benchmarks/cdf4c2e/block17.json --out docs/images/cdf4c2e
 ```
 
-The second command regenerates the Silesia charts. The first command keeps the archived Kunpeng row from `docs/benchmarks/prob80-kunpeng.json` and reads the Intel rows from `--intel-dir`.
+These commands regenerate the English and Chinese decode charts for Figures 3 and 4. The first command keeps the archived Kunpeng row from `docs/benchmarks/prob80-kunpeng.json` and reads the Intel rows from `--intel-dir`. Change `--out` to `build/charts/cdf4c2e` to export all metrics in both languages.
 
 ## Render the PDFs
 
-A recent Python environment needs `markdown-it-py` and `latex2mathml`. `pypandoc` is not required. `render.py` converts the Markdown and TeX-style math directly to MathML, embeds the checked-in SVG figures and prints through Edge, Chrome or Chromium.
+`render.py` converts the Markdown and TeX-style math directly to MathML, embeds the checked-in SVG figures and prints through Edge, Chrome or Chromium. Use `--compact` for the published PDFs. This compresses object streams with `pikepdf` and requires a PDF 1.5 or newer reader. For the browser's original output, omit both `--compact` and the `pikepdf` dependency.
 
 ```sh
-python3 -m pip install markdown-it-py latex2mathml
+python3 -m pip install markdown-it-py latex2mathml pikepdf
 python3 docs/paper/render.py \
   --browser /path/to/chromium \
-  --out docs/paper
+  --out docs/paper --compact
 ```
 
-On Windows, use the Edge executable path shown in the repository history or pass the path to Chrome. The generated PDFs are deterministic only up to browser and font versions.
+On Windows, pass the path to `msedge.exe` or `chrome.exe`. Browser and font versions can affect layout. PDF metadata can vary between runs.
 
 ## Interpretation and scope
 
@@ -94,7 +94,8 @@ The file format is in beta. Keep the matching decoder with archives that need to
 - `verify_example.py` 会枚举 32,768 次逆映射，并复算 `23/28` 的稳态平均值。
 - `verify_trees.c` 调用当前构树实现，检查 1,728 个全局模型和 10,092 棵局部树。
 - `verify_results.py` 从随附 JSON 复算报告中的速率、压缩大小、逐文件领先次数和合并收益。
-- `render.py` 使用浏览器将 Markdown 和 MathML 打印为 PDF。
+- 上面的绘图命令只生成报告中图 3 和图 4 的中英文版本。把输出目录改为 `--out build/charts/cdf4c2e` 可导出全部指标。
+- `render.py` 使用浏览器将 Markdown 和 MathML 打印为 PDF。发布时加上 `--compact`，通过 `pikepdf` 无损压缩对象流，需用支持 PDF 1.5 或更高版本的阅读器打开。省略该选项时无需安装 `pikepdf`。
 
 报告把数学证明、有限程序检查、实验观察和开放问题分开。鲲鹏 920 数字来自先前的 Linux AArch64/QEMU 存档，本轮没有重新登录服务器复测。Silesia 原始文件不随仓库发布，请按 `tests/silesia.sha256` 准备。
 

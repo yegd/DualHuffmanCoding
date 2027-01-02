@@ -26,7 +26,9 @@ At 128 KiB, DHC decoded at **1,326.2 MiB/s** versus **778.5 MiB/s** for FSE, abo
 
 ![Decoding throughput by file](images/silesia-decode-en.svg)
 
-The charts use the five measured rounds in [block17.json](benchmarks/block17.json). Per-file throughput is the median of each file's rates. Corpus throughput uses total bytes divided by total time. Regenerate with `python3 benchmarks/plot_results.py`.
+The charts use the five measured rounds in [block17.json](benchmarks/block17.json). Per-file throughput is the median of each file's rates. Corpus throughput uses total bytes divided by total time.
+
+Run `python3 benchmarks/plot_results.py` to regenerate the three English charts above. Add `--out build/charts` to export both English and Chinese versions separately.
 
 ## In-memory block comparison
 
