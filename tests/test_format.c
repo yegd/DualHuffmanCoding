@@ -247,7 +247,24 @@ static void check_blocks(void)
         CHECK(written > 0 && written <= 5);
         CHECK(dhc_blk_read_prefix(bytes, written, &type, &n) == written);
         CHECK(type == DHC_BTYPE_RAW && n == counts[i]);
+        CHECK(dhc_blk_write_prefix(bytes, (uint32_t)written, DHC_BTYPE_RAW, n) == written);
+        bytes[0] = 0xa5;
+        CHECK(dhc_blk_write_prefix(bytes, (uint32_t)written - 1, DHC_BTYPE_RAW, n) < 0);
+        CHECK(bytes[0] == 0xa5);
     }
+    /* Only RAW can be empty. Type 2 is reserved at every length. */
+    const uint8_t invalid[] = {0x60, 0xe0, 0x80, 0xa0};
+    for (size_t i = 0; i < sizeof(invalid); ++i) {
+        int type;
+        uint32_t n;
+        CHECK(dhc_blk_read_prefix(invalid + i, 1, &type, &n) < 0);
+    }
+    const uint8_t empty_rle[] = {0x60, 'X'};
+    CHECK(dhc_blk_write_prefix(bytes, sizeof(bytes), DHC_BTYPE_RESERVED, 1) < 0);
+    CHECK(dhc_blk_write_prefix(bytes, sizeof(bytes), DHC_BTYPE_MULTI, 0) < 0);
+    CHECK(dhc_blk_write_rle(bytes, sizeof(bytes), 'X', 0) < 0);
+    CHECK(dhc_blk_read_rle(empty_rle, sizeof(empty_rle), bytes, 0, 1) < 0);
+    CHECK(bytes[0] == 0xa5);
     memcpy(bytes, "example", 7);
     CHECK(dhc_blk_write_raw(bytes, 9, bytes, 7) == 9);
     CHECK(dhc_blk_read_raw(bytes, 9, bytes, 7, 2) == 7);

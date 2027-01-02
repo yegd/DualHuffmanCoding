@@ -176,7 +176,7 @@ static DhcStatus transfer_blocks(FileJob *job, FILE *input, FILE *output,
                 int type;
                 uint32_t actual;
                 if (dhc_blk_read_prefix(src, (uint32_t)got, &type, &actual) < 0 ||
-                    !actual || actual > cap || type == DHC_BTYPE_RESERVED)
+                    !actual || actual > cap)
                     return DHC_INVALID_FORMAT;
                 if (actual > job->output_cap) return DHC_RESOURCE_ERROR;
                 cap = job->output_cap;

@@ -84,7 +84,8 @@ typedef struct {
 
 /** @brief Size one buffer for serial encoding, decoding and prepared table work.
  * @param max_bits Highest precision to support, from 4 to 15 inclusive.
- * @param max_src_size Largest input to encode, possibly zero. Set decode limits separately.
+ * @param max_src_size Input length for scratch planning, possibly zero. The context
+ * stores no input length limit. Enforce application limits separately.
  * @return Bytes including templates, scratch and alignment padding, or zero
  * for invalid parameters. Allocate final prepared tables separately.
  */

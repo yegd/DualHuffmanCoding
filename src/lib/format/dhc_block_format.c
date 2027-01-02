@@ -37,7 +37,8 @@
 int dhc_blk_write_prefix(uint8_t *dst, uint32_t dst_cap,
                          uint8_t btype, uint32_t n_bytes)
 {
-    if (!dst || dst_cap < 1 || btype > 3) return -1;
+    if (!dst || !dst_cap || btype == DHC_BTYPE_RESERVED || btype > DHC_BTYPE_MULTI ||
+        (!n_bytes && btype != DHC_BTYPE_RAW)) return -1;
     uint8_t tag = (uint8_t)(btype << 6);
 
     /* 空块: has_extra=1, extra=0 */
@@ -70,7 +71,8 @@ int dhc_blk_read_prefix(const uint8_t *src, uint32_t src_size,
 
     uint8_t b0    = src[0];
     uint8_t btype = b0 >> 6;
-    *out_btype    = btype;
+    if (btype == DHC_BTYPE_RESERVED) return -1;
+    *out_btype = btype;
 
     if (!(b0 & 32)) {
         /* has_extra=0: n = 2^sizelog, 5 bit 字段天然合法 */
@@ -81,7 +83,8 @@ int dhc_blk_read_prefix(const uint8_t *src, uint32_t src_size,
     uint32_t extra = b0 & 0x1F;
     if (extra > 4) return -1;
 
-    if (extra == 0) {                        /* 空块 */
+    if (extra == 0) {                        /* 只有 RAW 可以为空 */
+        if (btype != DHC_BTYPE_RAW) return -1;
         *out_n_bytes = 0;
         return 1;
     }
@@ -128,19 +131,19 @@ int dhc_blk_write_raw(uint8_t *dst, int dst_cap,
 
 /* dhc_blk_read_raw: 读 RAW 块, 前缀已由调用方解出
  *
- * 要求 src_size == prefix_size + dst_size, 严格校验防止长度不一致.
+ * 要求 src_size == prefix_size + decoded_size, 严格校验防止长度不一致.
  *
- * 返回: 输出字节数 dst_size, 失败返回 -1 */
+ * 返回: 输出字节数 decoded_size, 失败返回 -1 */
 int dhc_blk_read_raw(const uint8_t *src, uint32_t src_size,
-                      uint8_t *dst, uint32_t dst_size,
+                      uint8_t *dst, uint32_t decoded_size,
                       uint32_t prefix_size)
 {
-    if (!src || !dst || dst_size > INT_MAX || prefix_size > src_size ||
-        src_size - prefix_size != dst_size) {
+    if (!src || !dst || decoded_size > INT_MAX || prefix_size > src_size ||
+        src_size - prefix_size != decoded_size) {
         return -1;
     }
-    if (dst_size > 0) memmove(dst, src + prefix_size, dst_size);
-    return (int)dst_size;
+    if (decoded_size > 0) memmove(dst, src + prefix_size, decoded_size);
+    return (int)decoded_size;
 }
 
 /* ============================================================
@@ -169,16 +172,16 @@ int dhc_blk_write_rle(uint8_t *dst, int dst_cap,
  *
  * 严格要求 src_size == prefix_size + 1 (只允许 1 字节 payload).
  *
- * 返回: 输出字节数 dst_size, 失败返回 -1 */
+ * 返回: 输出字节数 decoded_size, 失败返回 -1 */
 int dhc_blk_read_rle(const uint8_t *src, uint32_t src_size,
-                      uint8_t *dst, uint32_t dst_size,
+                      uint8_t *dst, uint32_t decoded_size,
                       uint32_t prefix_size)
 {
-    if (!src || !dst || dst_size > INT_MAX || prefix_size >= src_size ||
+    if (!src || !dst || !decoded_size || decoded_size > INT_MAX || prefix_size >= src_size ||
         src_size - prefix_size != 1) {
         return -1;
     }
     uint8_t sym = src[prefix_size];
-    if (dst_size > 0) memset(dst, sym, dst_size);
-    return (int)dst_size;
+    memset(dst, sym, decoded_size);
+    return (int)decoded_size;
 }

@@ -7,7 +7,7 @@
  * 开源软件与实时系统教育部工程研究中心
  *
  * 内部块编码入口 dhc_encode_ans_block 使用与解码器一致的状态树。
- *   输入量化频率表 + 原始数据, 输出编码后的 payload 码流。
+ *   输入量化档位或复用表及原文，输出四条码流。dhc_encode_payload 另加流长尾部。
  * 显式复用时，建表和码流写入分两次完成。
  */
 
@@ -19,8 +19,8 @@
 #include "dhc_prepared.h"
 #include "dhc_block_format.h"     /* DHC_LEVEL_COUNT, DHC_NB_STREAMS */
 
-/* 文件层按 src_size + DHC_BLK_HDR_MAX_SIZE 提供输出。这里返回该条件下
- * 的临时空间上界，含最坏对齐填充，不含文件级量化表及 I/O 缓冲。 */
+/* 文件层按 src_size + DHC_BLK_HDR_MAX_SIZE 提供输出。返回的临时区上界
+ * 含对齐余量，不含模板及 I/O。较短的输出缓冲可改走逐路编码。 */
 size_t dhc_encode_scratch(int B, uint32_t src_size);
 
 /**
@@ -28,8 +28,8 @@ size_t dhc_encode_scratch(int B, uint32_t src_size);
  * @param[in,out] ctx 借用只读模板和可写临时区，返回后临时区可复用。
  * @param[in] src 原始块，与输出缓冲区不重叠。
  * @param[in] src_size 输入长度，单位为字节。
- * @param[in] levels 已经写入当前块头的 256 个频率档位。
- * @param[in] prepared 复用表非空时，忽略 levels 并跳过建表。
+ * @param[in] levels 本块的 256 个频率档位。复用编码表时传 NULL。
+ * @param[in] prepared 与 ctx 精度一致的复用表。与 levels 必须且只能传一项。
  * @param[out] payload 顺序拼接的码流，不含块头、频率表或流长尾部。
  * @param[in] payload_cap 可写容量，单位为字节。
  * @param[out] stream_sizes 成功时写入四条流各自的字节数。

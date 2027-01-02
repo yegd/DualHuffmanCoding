@@ -53,12 +53,16 @@ static void simple(void)
     STATUS(dhc_block_decompress(NULL, 0, packed, n), DHC_OUTPUT_TOO_SMALL);
     STATUS(dhc_block_decompress(NULL, N, packed, n), DHC_INVALID_ARGUMENT);
     STATUS(dhc_block_decompress(packed, N, packed, n), DHC_INVALID_ARGUMENT);
-    CHECK(dhc_block_decompress(decoded, N, packed, n) == N && !memcmp(input, decoded, N));
+    decoded[N] = 0xa5;
+    CHECK(dhc_block_decompress(decoded, sizeof(decoded), packed, n) == N);
+    CHECK(!memcmp(input, decoded, N) && decoded[N] == 0xa5);
     for (int i = 0; i < 32; ++i) input[i] = (uint8_t)i;
     STATUS(dhc_block_compress(packed, 32, input, 32), DHC_OUTPUT_TOO_SMALL);
     n = dhc_block_compress(packed, 33, input, 32);
     CHECK(n == 33 && packed[0] >> 6 == 0);
-    CHECK(dhc_block_decompress(decoded, N, packed, n) == 32 && !memcmp(input, decoded, 32));
+    decoded[32] = 0xa5;
+    CHECK(dhc_block_decompress(decoded, N, packed, n) == 32);
+    CHECK(!memcmp(input, decoded, 32) && decoded[32] == 0xa5);
     STATUS(dhc_block_decompress(decoded, N, packed, n + 1), DHC_INVALID_FORMAT);
     STATUS(dhc_block_decompress(decoded, N, packed, n - 1), DHC_INVALID_FORMAT);
 }

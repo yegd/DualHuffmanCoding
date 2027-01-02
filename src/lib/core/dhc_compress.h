@@ -25,12 +25,14 @@
 int dhc_compress_block(DhcCtx *ctx, const uint8_t *src, int src_size,
                        uint8_t *dst, int dst_cap);
 
-/* 仅写四条码流和实际长度的尾部，省略前缀与频率段。 */
+/* 仅写四条码流和实际长度的尾部，省略前缀与频率段。
+ * levels 和 prepared 必须且只能传一项。复用表的精度须与 ctx 一致。 */
 int dhc_encode_payload(DhcCtx *ctx, const uint8_t *src, int src_size,
                        const uint16_t levels[256], const DhcCTable *prepared,
                        uint8_t *dst, int capacity);
 
-/* 外部统计和复用编码表二选一，入口已检查直方图及符号覆盖。 */
+/* counts 和 prepared 至多传一项。两者均为 NULL 时在块内统计。
+ * 复用表的精度须与 ctx 一致。上层检查计数总量和符号覆盖。 */
 int dhc_compress_with_model(DhcCtx *ctx, const uint8_t *src, int src_size,
                             uint8_t *dst, int dst_cap, const uint32_t counts[256],
                             const DhcCTable *prepared);

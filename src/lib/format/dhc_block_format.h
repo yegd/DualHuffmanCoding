@@ -84,7 +84,7 @@
  *
  * 字段语义:
  *   n_bytes             : 原始 (未压缩) 字节数, 用于解码输出缓冲边界校验
- *   payload             : ANS 编码数据起点 (指向 src 内部, 不拥有所有权)
+ *   payload             : 指向输入中的首条流。四路总长不含流长尾部
  *   stream_sizes[]      : 4 条流各自的字节数
  */
 typedef struct {
@@ -100,10 +100,10 @@ typedef struct {
 /* 编码前缀 (btype + n_bytes) 到 dst
  *
  * 参数:
- *   dst     : 输出缓冲, 至少需保证 5 字节可写空间
+ *   dst     : 输出缓冲。按实际前缀长度写入 1 至 5 字节，预留 5 字节可覆盖全部原长
  *   dst_cap : dst 剩余容量, 不足则返回 -1
  *   btype   : 块类型 (DHC_BTYPE_RAW/RLE/MULTI)
- *   n_bytes : 原始字节数 (0 或任意 uint32)
+ *   n_bytes : 原始字节数，只有 RAW 允许 0
  *
  * 返回: 写入字节数 (1..5), 失败返回 -1 */
 int dhc_blk_write_prefix(uint8_t *dst, uint32_t dst_cap,
@@ -114,7 +114,7 @@ int dhc_blk_write_prefix(uint8_t *dst, uint32_t dst_cap,
  * 参数:
  *   src          : 前缀起点
  *   src_size     : src 可读字节数
- *   out_btype    : 输出块类型 (0..3)
+ *   out_btype    : 输出块类型 (RAW/RLE/MULTI)，保留类型和非 RAW 空块会被拒绝
  *   out_n_bytes  : 输出原始字节数
  *
  * 返回: 读取字节数 (1..5), 失败返回 -1 */
@@ -145,12 +145,12 @@ int dhc_blk_write_raw(uint8_t *dst, int dst_cap,
  *   src         : 块起点 (含 prefix)
  *   src_size    : 块总字节数
  *   dst         : 解压输出缓冲
- *   dst_size    : dst 容量 (应 >= n_bytes)
+ *   decoded_size: 前缀给出的精确原长。调用方须先确认 dst 容量足够
  *   prefix_size : 已解出的前缀长度, 用于跳过头部定位原文
  *
  * 返回: 写入 dst 的字节数, 失败返回 -1 */
 int dhc_blk_read_raw(const uint8_t *src, uint32_t src_size,
-                      uint8_t *dst, uint32_t dst_size,
+                      uint8_t *dst, uint32_t decoded_size,
                       uint32_t prefix_size);
 
 /* ==========================================================================
@@ -165,7 +165,7 @@ int dhc_blk_read_raw(const uint8_t *src, uint32_t src_size,
  *   dst     : 输出缓冲
  *   dst_cap : 输出容量, 至少需 prefix + 1
  *   rle_sym : 重复符号 (0..255)
- *   n_bytes : 重复次数 (写入前缀的 n_bytes 字段)
+ *   n_bytes : 重复次数，必须大于 0
  *
  * 返回: 块总字节数, 失败返回 -1 */
 int dhc_blk_write_rle(uint8_t *dst, int dst_cap,
@@ -177,12 +177,12 @@ int dhc_blk_write_rle(uint8_t *dst, int dst_cap,
  *   src         : 块起点 (含 prefix)
  *   src_size    : 块总字节数
  *   dst         : 输出缓冲, 将被填充 n_bytes 个 rle_sym
- *   dst_size    : dst 容量 (应 >= n_bytes)
+ *   decoded_size: 前缀给出的精确原长。调用方须先确认 dst 容量足够
  *   prefix_size : 已解出的前缀长度, 用于定位 rle_sym 字节
  *
  * 返回: 写入 dst 的字节数, 失败返回 -1 */
 int dhc_blk_read_rle(const uint8_t *src, uint32_t src_size,
-                      uint8_t *dst, uint32_t dst_size,
+                      uint8_t *dst, uint32_t decoded_size,
                       uint32_t prefix_size);
 
 /* ==========================================================================
@@ -217,11 +217,11 @@ int dhc_blk_encode_stream_sizes(const uint32_t stream_sizes[4],
 
 /* 解析字节流段
  *
- * 只填充 h 的流视图部分 (n_bytes / stream_sizes / payload),
+ * 解析尾部，填充 n_bytes、stream_sizes 和 payload。各路内容由解码引擎检查。
  *
  * 参数:
- *   src / src_size : 段边界, src_size 由外部容器传入
- *   n_bytes        : 原始字节数, 由外部容器传入
+ *   src / src_size : 四条码流及流长尾部的起点与精确总字节数
+ *   n_bytes        : 前缀或外层容器给出的精确原长
  *   h              : 输出流视图
  *
  * 返回: 0 成功, -1 失败 */

@@ -333,6 +333,40 @@ static void check_block_lifetime(void)
     }
 }
 
+static void check_model_inputs(void)
+{
+    enum { B = 4 };
+    const uint32_t counts[256] = {1};
+    const DhcFrequency freq = {B, {6, 6}};
+    DhcCtx ctx;
+    const size_t bytes = dhc_roundtrip_workspace(B + 1, 1);
+    DhcWorkspace storage = {malloc(bytes), bytes};
+    CHECK(!dhc_init_context(&ctx, B + 1, storage));
+    DhcBlockContext build = {ctx.dhc_cache, ctx.scratch.base, ctx.scratch.capacity};
+    size_t size = dhc_ctable_size(B);
+    void *mem = malloc(size);
+    const DhcCTable *ct = dhc_ctable_init(mem, size, &build, &freq);
+    CHECK(ct);
+    uint8_t input = 0, dst[32] = {0};
+
+    /* Reject ambiguous models before falling back to RAW or using a table. */
+    CHECK(dhc_compress_with_model(&ctx, &input, 1, dst, sizeof(dst), NULL, ct) < 0);
+    CHECK(dhc_encode_payload(&ctx, &input, 1, NULL, ct, dst, sizeof(dst)) < 0);
+    ctx.B = B;
+    CHECK(dhc_compress_with_model(&ctx, &input, 1, dst, sizeof(dst), counts, ct) < 0);
+    CHECK(dhc_encode_payload(&ctx, &input, 1, freq.levels, ct, dst, sizeof(dst)) < 0);
+    CHECK(dhc_encode_payload(&ctx, &input, 1, NULL, NULL, dst, sizeof(dst)) < 0);
+    CHECK(dhc_encode_payload(&ctx, &input, 1, NULL, ct, dst, sizeof(dst)) > 0);
+    free(mem);
+
+    /* A v0 archive supplies B and can carry this legacy singleton MULTI. */
+    const uint8_t single[] = {0xc0, 3, 0, 0x4d, 0, 0x10, 0x0a};
+    dst[0] = 0xa5;
+    CHECK(dhc_decompress_block(&ctx, single, sizeof(single), dst, sizeof(dst)) == 1);
+    CHECK(dst[0] == 0);
+    free(storage.base);
+}
+
 static void check_reader(void)
 {
     uint8_t first[4] = {0}, second[4] = {0};
@@ -362,6 +396,7 @@ int main(void)
     check_tables();
     check_scratch();
     check_block_lifetime();
+    check_model_inputs();
     check_pipeline();
     check_reader();
     return 0;

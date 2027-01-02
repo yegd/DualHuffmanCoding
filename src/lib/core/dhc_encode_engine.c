@@ -453,13 +453,15 @@ int dhc_encode_ans_block(DhcCtx *ctx, const uint8_t *src, int src_size,
                          uint8_t *payload, int payload_cap,
                          uint32_t stream_sizes[DHC_NB_STREAMS])
 {
-    if (!ctx || !src || (!levels && !prepared) || !payload || !stream_sizes) return -1;
+    if (!ctx || !src || !payload || !stream_sizes) return -1;
+    if ((levels == NULL) == (prepared == NULL)) return -1;
     DhcWorkspace scratch = ctx->scratch;
     const int B = ctx->B;
     if (B < DHC_B_MIN || B > DHC_B_MAX) return -1;
 
     const DhcEncCtx *enc;
     if (prepared) {
+        if (prepared->B != B) return -1;
         enc = &prepared->enc;
     } else {
         DhcEncCtx *tmp = dhc_workspace_split(scratch, sizeof(*tmp), alignof(DhcEncCtx), &scratch);

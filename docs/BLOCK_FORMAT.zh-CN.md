@@ -2,7 +2,7 @@
 
 # DHC v0 块格式
 
-[English](BLOCK_FORMAT.md) · [文件头与索引](FORMAT.md#从索引定位完整块) · [调用 C 接口](BLOCK_API.zh-CN.md) · [算法原理](ALGORITHM.md) · [测试向量](../tests/vectors/README.md)
+[English](BLOCK_FORMAT.md) · [文件头与索引](FORMAT.md#从索引定位完整块) · [调用 C 接口](BLOCK_API.zh-CN.md) · [流程图](BLOCK_API.zh-CN.md#预计算与模型复用) · [算法原理](ALGORITHM.md) · [测试向量](../tests/vectors/README.md)
 
 **解码一个完整块需要块首地址和准确的压缩字节数。** 原长在前缀中，压缩长度由文件索引或外层容器给出。MULTI 的最后一个字节参与确定四路边界，不能把输入缓冲区的容量当作块长。
 
@@ -257,8 +257,10 @@ pad_to_byte_with_zeros()
 | 偏移 5 改为 `E1` | 拒绝，频率段填充位非零 |
 | 偏移 6 改为 `08` | 拒绝，标记下面只有 3 位，初态不完整 |
 | 偏移 6 改为 `24` | 拒绝，标记下面多于 B 位，但物理起点的最低位为 0 |
-| 偏移 6 改为 `13` | 拒绝，第 0 路的终态为 4 |
+| 偏移 6 改为 `13` | 原长查询返回 5，频率读取成功。完整解码拒绝，第 0 路的终态为 4 |
 | 偏移 9 改为 `02` | 拒绝，推导出的流长为 0、0、0、3，与输出分段不符 |
+
+保持原块不变，将解码表中符号 `00 01` 的两个非零档位移到 `02 03`。`dhc_block_decompress_dtable` 会返回 `DHC_MODEL_MISMATCH`。若直接用这张表解码裸载荷 `12 14 14 AA`，则会成功返回 5，内容却是 `02 03 03 02 03`。容器须在解码前核对模型标识和两种长度。参见[用表示例](../examples/block_model.c)和[回归测试](../tests/test_block_model.c)。
 
 ## 用固定向量核对
 

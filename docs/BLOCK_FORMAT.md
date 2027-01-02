@@ -2,7 +2,7 @@
 
 # DHC v0 block format
 
-[简体中文](BLOCK_FORMAT.zh-CN.md) · [File header and index (中文)](FORMAT.md#从索引定位完整块) · [C API](API.md#independent-blocks) · [Algorithm](ALGORITHM.md) · [Test vectors](../tests/vectors/README.md)
+[简体中文](BLOCK_FORMAT.zh-CN.md) · [File header and index (中文)](FORMAT.md#从索引定位完整块) · [C API](API.md#independent-blocks) · [Flow diagrams](API.md#model-preparation) · [Algorithm](ALGORITHM.md) · [Test vectors](../tests/vectors/README.md)
 
 **To decode a complete block, supply its starting address and exact compressed length in bytes.** The prefix gives the decoded length. The file index or enclosing container supplies the compressed length. The decoder uses the last byte of a MULTI block to locate the four streams, so passing the buffer capacity in place of the block length can change the result.
 
@@ -257,8 +257,10 @@ Apply each change below to the original example in isolation. Rejection means th
 | Set offset 5 to `E1` | Reject. The frequency segment has nonzero padding |
 | Set offset 6 to `08` | Reject. Only 3 bits remain below the marker, too few for the initial state |
 | Set offset 6 to `24` | Reject. More than B bits remain below the marker, but bit 0 of the first stream byte is zero |
-| Set offset 6 to `13` | Reject. Stream 0 ends in state 4 |
+| Set offset 6 to `13` | The size query returns 5 and frequency inspection succeeds. Full decoding rejects the block because stream 0 ends in state 4 |
 | Set offset 9 to `02` | Reject. The inferred stream sizes 0, 0, 0, 3 disagree with the output segments |
+
+Keep the original block and move the two nonzero levels in the decoder table from symbols `00 01` to `02 03`. `dhc_block_decompress_dtable` returns `DHC_MODEL_MISMATCH`. With the same table, decoding the payload `12 14 14 AA` succeeds and returns 5, producing `02 03 03 02 03`. The container must verify model identity and both lengths before decoding. See the [prepared table example](../examples/block_model.c) and [regression test](../tests/test_block_model.c).
 
 ## Checking the fixed vectors
 

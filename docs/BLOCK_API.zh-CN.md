@@ -2,7 +2,7 @@
 
 # 独立内存块的 C 接口
 
-[头文件](../include/dhc_block.h) · [一次性往返](../examples/block_roundtrip.c) · [三种编码器的容器示例](../benchmarks/switch_codec.c) · [块格式](BLOCK_FORMAT.zh-CN.md) · [文件格式](FORMAT.md) · [回归测试](../tests/test_block.c)
+[头文件](../include/dhc_block.h) · [一次性往返](../examples/block_roundtrip.c) · [三种编码器的容器示例](../benchmarks/switch_codec.c) · [块格式](BLOCK_FORMAT.zh-CN.md) · [流程图](#预计算与模型复用) · [English](API.md#independent-blocks) · [文件格式](FORMAT.md) · [回归测试](../tests/test_block.c)
 
 实验接口，支持 C11 和 C++。每次传入一个完整的 v0 块，压缩和解压均无文件 I/O。应用已经有页、记录或消息边界时，优先从这里接入。需要文件头、索引和 CRC32C 时使用 `<dhc.h>` 中的文件 API。
 
@@ -54,12 +54,13 @@ void *setup(DhcBlockContext *ctx, unsigned max_bits, size_t max_input)
 }
 ```
 
-在循环里把一次性入口换成下面两行。两次调用之间仍须检查 `n` 的状态，随后再检查 `m`。
+在循环里把一次性入口换成以下调用。先检查 `n` 的状态，再将它作为精确块长传给解码器。
 
 ```c
 size_t n = dhc_block_compress_using(&ctx, packed, cap, input, len, bits);
 if (dhc_block_status(n) != DHC_OK) return dhc_block_status(n);
 size_t m = dhc_block_decompress_using(&ctx, output, out_cap, packed, n);
+if (dhc_block_status(m) != DHC_OK) return dhc_block_status(m);
 ```
 
 `bits` 取 4 到 15。模板初始化参数是最大精度，压缩参数是本块实际精度。一次性压缩使用库的 `DHC_DEFAULT_B`。解压自动恢复精度。使用组合初始化时，传入 15 即可接受全部 v0 精度。`max_input` 用于规划编码工作区，可以为 0。较短的输入也能使用这段空间，解码长度由实际输出容量限制。应用若有硬性块长限制，请在调用前检查。初始化失败时保留原上下文。
@@ -80,19 +81,7 @@ size_t m = dhc_block_decompress_using(&ctx, output, out_cap, packed, n);
 
 ## 频率表如何连接两端
 
-```text
-只读模板 T(max_B) ─── 档位 → 代表频率、子信道模板和排序键
-                              ↓
-编码   原文 → 直方图 → 量化档位 → 构树 → 编码表 → 四路码流
-                         │                         │
-MULTI 块     前缀 | 频率段长度 | 频率段 | 四路码流 | 流长尾部
-                               │          │
-解码               解析出量化档位          码流视图
-                         ↓                 ↓
-                    恢复 B → 构树 → 解码表 → 原文
-```
-
-每个 MULTI 块都携带自己的量化分布。v0 扩大模板精度时只追加新档，已有档位的代表频率保持不变。解码器先逐项检查档位是否在表内，再计算 `S = Σ T.level_freq[levels[i]]`。S 必须是 16 到 32768 之间的二次幂。唯一的实际精度为 `B = log₂(S)`。这一步不能用档位编号直接相加。文件路径仍以文件头声明的 B 为准，并在建模时验证总和。RAW 和 RLE 不需要 B。
+每个 MULTI 块都携带自己的量化分布。v0 扩大模板精度时只追加新档，已有档位的代表频率保持不变。解码器先逐项检查档位是否在表内，再计算 `S = Σ T.level_freq[levels[i]]`。独立 MULTI 要求至少两个非零档位，S 必须是 16 到 32768 之间的二次幂。唯一的实际精度为 `B = log₂(S)`。这一步不能用档位编号直接相加。文件路径仍以文件头声明的 B 为准，并在建模时验证总和。RAW 和 RLE 不需要 B。
 
 | 原文均为 4096 字节，按 3 比 1 分布 | 档位 | 代表频率 | 和 | 实际 B | 块长 |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -100,6 +89,57 @@ MULTI 块     前缀 | 频率段长度 | 频率段 | 四路码流 | 流长尾部
 | [multi.dhc](../tests/vectors/multi.dhc) 去掉 35 字节文件头和索引 | 318、190 | 12288、4096 | 16384 | 14 | 395 |
 
 [格式层](../src/lib/format/dhc_frequency.c)负责档位的序列化和解析。[模型层](../src/lib/core/dhc_subchannel.c)负责档位语义和状态总量。[解码入口](../src/lib/core/dhc_decompress.c)把档位数组和码流视图分开交付。ANS 解码阶段只借用码流和建好的模型。普通入口根据每块数据决定分布。已有直方图或已知分布时，使用可选头文件 [dhc_block_model.h](../include/dhc_block_model.h)。
+
+### 预计算与模型复用
+
+精度模板覆盖到 `max_bits`，一个分布使用一个实际精度 `bits`。用 `_using` 可以复用模板和临时区。固定分布时可按方向分别建表。
+
+```mermaid
+flowchart TD
+    H["原始直方图"] -->|dhc_frequency_normalize| F["DhcFrequency"]
+    S["独立频率段"] -->|dhc_frequency_read| F
+    M["完整 MULTI 块"] -->|dhc_block_read_frequency| F
+    F -->|dhc_ctable_build| C["DhcCTable"]
+    F -->|dhc_dtable_build| D["DhcDTable"]
+    C --> X["每个并发编码调用独占临时区"]
+    D --> Y["解码无需额外临时区"]
+```
+
+### 编码与回退
+
+先检查参数和符号覆盖。模型缺少输入符号时返回 `DHC_MODEL_MISMATCH`。完整块试编码失败时可以回退到 RAW。裸载荷编码要求成品编码表和非空输入。
+
+```mermaid
+flowchart TD
+    A["完整块"] -->|空输入| R["RAW"]
+    A -->|非空| C{"使用预计算表？"}
+    C -->|否| Q["自行统计或取外部计数，再量化"]
+    Q -->|一个非零档位| L["RLE"]
+    Q -->|其他情况| T["试写 MULTI 头、四条流和尾部"]
+    C -->|是| T
+    T -->|失败、等长或更长| R
+    T -->|短于含前缀的 RAW| M["MULTI"]
+    P["裸载荷与编码表"] --> U["仅写四条流和尾部"]
+```
+
+### 解码与校验
+
+两种输入都要传准确的存储长度。完整块解压传 `dst_capacity`，裸载荷解压传精确原长 `dst_size`。解码裸载荷前，按[容器示例](../examples/block_model.c)核对模型标识和两个长度。
+
+```mermaid
+flowchart TD
+    B["检查前缀和输出容量"] -->|RAW / RLE| R["按精确原长复制或填充"]
+    B -->|MULTI| F["解析档位和流长尾部"]
+    F -->|普通解码| T["恢复 B 并建解码表"]
+    F -->|DTable| V["核对全部 256 个档位"]
+    P["已核对模型和长度的裸载荷"] --> H["读尾部并复用解码表"]
+    T --> D["解码四条流"]
+    V --> D
+    H --> D
+    D --> K["检查未用位与终态"]
+```
+
+[十字节示例](BLOCK_FORMAT.zh-CN.md#十字节示例)展示了原长和频率读取成功但码流无效的情况。解码成功并通过所需的完整性校验后才能使用输出。
 
 ## 已有统计或固定分布时如何选择
 
@@ -135,8 +175,8 @@ size_t encode_counted(const DhcBlockContext *ctx, void *dst, size_t cap,
 1. 调用 `dhc_block_context_init` 即可覆盖下面的建表和用表工作区。需要单独规划建表内存时，先用 `dhc_block_tables_init` 准备精度模板。把模板和至少 `dhc_model_scratch_size(B)` 字节的临时区填入 `DhcBlockContext`。这个查询针对实际 B。可能用多个精度时分别查询再取最大值。
 2. 编码端用 `dhc_frequency_normalize(&f, ctx.tables, counts, B)` 生成 `DhcFrequency`。合并样本的总计数可以和单块长度不同，上限为 `DHC_BLOCK_MAX_SIZE`。要求至少两个非零符号，且数量不超过 `2^B`。若 B=8 且 256 个符号都出现，所有状态都会被均分，完整块会回退为 RAW。
 3. 用 `dhc_block_read_frequency` 从完整块提取模型。它不解码各路码流，成功也不能保证载荷有效。RAW / RLE 时成功返回且 `f.bits == 0`，直接普通解压即可。外部已有[独立频率段](BLOCK_FORMAT.zh-CN.md#频率段和精度)时，使用 `dhc_frequency_read` 并传准确段长。`dhc_frequency_write` 写出最后一个非零档位的符号编号、k、档位码字和填充位，段长另存。容量上限为 `DHC_FREQUENCY_MAX_SIZE`。超出 v0 频率段预算时，写段返回 `DHC_ENCODE_ERROR`，编码表初始化失败。直接复制 C 结构体不能持久化模型。
-4. 用 `dhc_ctable_size(B)` 和 `dhc_dtable_size(B)` 分别规划长期存储，按需要调用 `dhc_ctable_init`、`dhc_dtable_init`。若只做一种操作，只需相应的表。两次建表可串行使用同一段临时区。初始化失败返回 NULL。需要诊断时调用 `dhc_ctable_build(&ct, ...)` 或 `dhc_dtable_build(&dt, ...)`，其余参数与 `_init` 相同。它们直接返回 `DhcStatus`，仅成功时设置表指针。请在空闲存储上建表，避免覆盖仍在使用的表。初始化后保持各自表的地址固定，原来的模板和建表临时区可以回收或另作他用。
-5. 每个并发编码调用另需 `dhc_ctable_scratch_size(B, max_input)` 字节和输出缓冲。复用编码表跳过 RLE 探测，空块仍写 RAW，其他块按 MULTI 与 RAW 的实际大小取舍。解码表使用通用多符号布局，不随单块长度或载荷重新选择。调用时无需额外的解码工作区。多个线程可以共享只读表，并分别提供可写空间。
+4. 用 `dhc_ctable_size(B)` 和 `dhc_dtable_size(B)` 分别规划长期存储，按需要调用 `dhc_ctable_init`、`dhc_dtable_init`。若只做一种操作，只需相应的表。两次建表可串行使用同一段临时区。初始化失败返回 NULL。需要诊断时调用 `dhc_ctable_build(&ct, ...)` 或 `dhc_dtable_build(&dt, ...)`，其余参数与 `_init` 相同。它们直接返回 `DhcStatus`，仅成功时设置表指针。请在空闲存储上建表，避免覆盖仍在使用的表。保持成品表的地址固定。最后一次建表后可以回收不再使用的模板和临时区。如果后续编码仍传入 `ctx.scratch`，须保留它所在的整段分配，直到编码结束。
+5. 每个并发编码调用另需 `dhc_ctable_scratch_size(B, max_input)` 字节和输出缓冲。复用编码表跳过 RLE 探测，空块仍写 RAW，其他块按 MULTI 与 RAW 的实际大小取舍。解码表使用通用多符号布局，不随单块长度或载荷重新选择。`dhc_block_decompress_dtable` 始终要求传入有效表，RAW 和 RLE 跳过档位比对。调用时无需额外的解码工作区。多个线程可以共享只读表，并分别提供可写空间。
 
 **模型不匹配时由上层决定是否重试。** 编码遇到表外符号，或解码发现 MULTI 的 256 个档位和表不一致时，返回 `DHC_MODEL_MISMATCH`。可以重新调用普通块接口。每个 MULTI 块仍携带频率段，原有解码器可以独立读取。比较档位只能确认分布相同，不能代替完整性校验。只要分布可能变化，就应同时关注压缩大小与时间。固定表可能增加输出大小，即使每个符号都在表中。
 
@@ -148,6 +188,7 @@ size_t encode_counted(const DhcBlockContext *ctx, void *dst, size_t cap,
 size_t p = dhc_payload_compress(ct, packed, cap, input, n,
                                 ctx.scratch, ctx.scratch_size);
 if (dhc_block_status(p) != DHC_OK) return dhc_block_status(p);
+if (record_model_id != decoder_model_id) return DHC_MODEL_MISMATCH;
 if (n > output_capacity) return DHC_OUTPUT_TOO_SMALL;
 size_t m = dhc_payload_decompress(dt, output, n, packed, p);
 return dhc_block_status(m);
@@ -167,7 +208,7 @@ return dhc_block_status(m);
 | 最终表 | `FSE_buildCTable` / `FSE_buildDTable` | 编码表和按布局选择的解码表 | `dhc_ctable_init` / `dhc_dtable_init` |
 | 用表处理 | `FSE_compress_usingCTable` / `FSE_decompress_usingDTable` | `HUF_compress4X_usingCTable` / `HUF_decompress4X_usingDTable` | `dhc_block_compress_ctable` / `dhc_block_decompress_dtable` |
 
-对应 FSE 用表压缩省略频率头的场景，可以选用 `dhc_payload_*`。`dhc_block_*` 始终处理完整 v0 块。迁移时保留各自的块边界、返回值约定和格式标识。
+对应 FSE 用表压缩省略频率头的场景，可以选用 `dhc_payload_*`。完整块编解码入口保留 v0 块前缀。迁移时保留各自的块边界、返回值约定和格式标识。
 
 ## 从其他编解码器迁移
 

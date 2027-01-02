@@ -248,12 +248,12 @@ size_t dhc_read_block_prefix(const void *src, size_t n, int *type, int *prefix)
     if (!n || n > INT_MAX) return (size_t)DHC_INVALID_FORMAT;
     uint32_t size;
     *prefix = dhc_blk_read_prefix(src, (uint32_t)n, type, &size);
-    if (*prefix < 0 || *type == DHC_BTYPE_RESERVED) return (size_t)DHC_INVALID_FORMAT;
+    if (*prefix < 0) return (size_t)DHC_INVALID_FORMAT;
     if (size > DHC_BLOCK_MAX_SIZE) return (size_t)DHC_SIZE_LIMIT;
     size_t body = n - (size_t)*prefix;
     if ((*type == DHC_BTYPE_RAW && body != size) ||
-        (*type == DHC_BTYPE_RLE && (!size || body != 1)) ||
-        (*type == DHC_BTYPE_MULTI && (!size || !body)))
+        (*type == DHC_BTYPE_RLE && body != 1) ||
+        (*type == DHC_BTYPE_MULTI && !body))
         return (size_t)DHC_INVALID_FORMAT;
     return size;
 }

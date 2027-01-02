@@ -99,6 +99,7 @@ int dhc_compress_with_model(DhcCtx *ctx, const uint8_t *src, int src_size,
 {
     if (!ctx) return -1;
     dhc_reset_block_model(ctx);
+    if (prepared && (counts || prepared->B != ctx->B)) return -1;
     if (!dst || dst_cap < 0 || src_size < 0 || src_size > INT_MAX - 5 ||
         (src_size && (!src || (!prepared && !ctx->dhc_cache))) ||
         ctx->B < DHC_B_MIN || ctx->B > DHC_B_MAX) return -1;

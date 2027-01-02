@@ -185,6 +185,50 @@ static void exercise(unsigned b, unsigned alphabet)
     release(dm, d);
 }
 
+/* The ten-byte MULTI example in docs/BLOCK_FORMAT.md. Inspection checks
+ * the size trailer, but only decoding checks stream 0's terminal state. */
+static void inspect_block(void)
+{
+    uint8_t block[] = {0xe1, 5, 3, 1, 0x3e, 0xe0, 0x12, 0x14, 0x14, 0xaa};
+    const uint8_t plain[] = {0, 1, 1, 0, 1};
+    DhcFrequency freq;
+    DhcBlockContext ctx;
+    size_t bytes = dhc_block_context_size(4, 0);
+    uint8_t *mem = buffer(bytes);
+    CHECK(dhc_block_context_init(&ctx, mem, bytes, 4, 0) == DHC_OK);
+
+    block[9] = 0;
+    CHECK(dhc_block_content_size(block, sizeof(block)) == sizeof(plain));
+    CHECK(dhc_block_read_frequency(&freq, ctx.tables, block, sizeof(block)) == DHC_INVALID_FORMAT);
+    block[9] = 0xaa;
+    block[6] = 0x13;
+    CHECK(dhc_block_content_size(block, sizeof(block)) == sizeof(plain));
+    CHECK(dhc_block_read_frequency(&freq, ctx.tables, block, sizeof(block)) == DHC_OK);
+    CHECK(freq.bits == 4 && freq.levels[0] == 6 && freq.levels[1] == 6);
+    STATUS(dhc_block_decompress_using(&ctx, output, N, block, sizeof(block)), DHC_INVALID_FORMAT);
+
+    block[6] = 0x12;
+    CHECK(dhc_block_decompress_using(&ctx, output, N, block, sizeof(block)) == sizeof(plain));
+    CHECK(!memcmp(output, plain, sizeof(plain)));
+
+    /* Same precision and weights, different alphabet. A full block carries
+     * enough information to reject the table before writing any output. */
+    const DhcFrequency other = {4, {0, 0, 6, 6}};
+    size_t size = dhc_dtable_size(4);
+    uint8_t *storage = buffer(size);
+    const DhcDTable *dt = dhc_dtable_init(storage, size, &ctx, &other);
+    CHECK(dt);
+    output[0] = 0xa5;
+    STATUS(dhc_block_decompress_dtable(dt, output, N, block, sizeof(block)), DHC_MODEL_MISMATCH);
+    CHECK(output[0] == 0xa5);
+    release(storage, size);
+
+    /* The standalone API requires two active symbols even at B = 4. */
+    const uint8_t single[] = {0xc0, 3, 0, 0x4d, 0, 0x10, 0x0a};
+    STATUS(dhc_block_decompress(output, N, single, sizeof(single)), DHC_INVALID_FORMAT);
+    release(mem, bytes);
+}
+
 static void edges(void)
 {
     uint32_t counts[256];
@@ -312,6 +356,7 @@ static void varied_models(unsigned b)
 
 int main(void)
 {
+    inspect_block();
     edges();
     for (unsigned b = DHC_BLOCK_MIN_BITS; b <= DHC_BLOCK_MAX_BITS; ++b) {
         varied_models(b);

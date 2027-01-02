@@ -89,6 +89,8 @@ DhcStatus dhc_frequency_read(DhcFrequency *out, const DhcBlockTables *tables,
                              const void *src, size_t src_size);
 
 /** @brief Inspect a complete block without decoding or verifying its payload.
+ * For MULTI this also checks the size trailer. Only a full decode checks stream
+ * contents and terminal states.
  * @param[out] out Distribution for MULTI, all zeros for RAW or RLE.
  * @param[in] tables Precision templates for model recovery.
  * @param[in] src Complete block.
@@ -192,7 +194,7 @@ size_t dhc_block_compress_ctable(const DhcCTable *table,
 
 /** @brief Decode a complete block without extra scratch.
  * RAW and RLE decode independently of the supplied distribution.
- * @param[in] table Prepared decoder table. All MULTI levels must match.
+ * @param[in] table Required even for RAW and RLE. All MULTI levels must match.
  * @param[out] dst Output buffer.
  * @param dst_capacity Maximum allowed decoded length that fits in dst.
  * @param[in] src Complete block.

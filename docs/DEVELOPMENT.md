@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 ## 从哪里开始
 
-调用库时看 [include/dhc.h](../include/dhc.h) 和 [examples/roundtrip.c](../examples/roundtrip.c)。修改文件行为时先看 [dhc_file.c](../src/lib/dhc_file.c)，修改文件头或块布局时先读 [FORMAT.md](FORMAT.md)。
+文件操作见 [include/dhc.h](../include/dhc.h) 和 [examples/roundtrip.c](../examples/roundtrip.c)。内存块操作见[接口与编解码流程图](BLOCK_API.zh-CN.md#预计算与模型复用)、[块接口](../include/dhc_block.h)和[模型接口](../include/dhc_block_model.h)。修改文件行为时先看 [dhc_file.c](../src/lib/dhc_file.c)，修改文件头或块布局时先读 [FORMAT.md](FORMAT.md)。
 
 | 目录 | 责任 | 依赖边界 |
 | --- | --- | --- |
@@ -40,6 +40,8 @@ SPDX-License-Identifier: MIT
 5. 全部块和后台读写完成后回填文件头。文件关闭成功后才替换输出路径。解压时按索引中最大块长分配输入缓冲。平均原始块长小于 4 KiB 时使用同步读写。提交前检查文件边界、还原长度及文件头声明的 CRC32C。
 
 ### 内部块接口的内存约定
+
+`dhc_block_decompress` 和内部 `dhc_decompress_block` 都接收目标容量。解析前缀并检查容量后，传给 `dhc_blk_read_raw` 和 `dhc_blk_read_rle` 的 `decoded_size` 是精确原长。裸载荷省去前缀，`dhc_payload_decompress` 由调用方传入精确原长。
 
 文件层的 `FileJob` 用 [`DhcArena`](../src/lib/common/dhc_arena.h) 持有存储，等读写线程退出后统一释放。算法层只接收 [`DhcWorkspace`](../src/lib/common/dhc_memory.h)，其中 `base` 是起始地址，`capacity` 是可写字节数。地址可以非对齐。调用方须保证范围真实可写，在使用期间保持地址稳定，并让输入、输出、模板和临时区互不重叠。
 

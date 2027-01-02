@@ -12,11 +12,13 @@ Link `dhc::dhc` from C or C++. Include `<dhc.h>` for file operations or [`<dhc_b
 
 ## Independent blocks
 
-The experimental [block example](../examples/block_roundtrip.c) encodes and restores one byte buffer. Use `dhc_block_compress_bound(n)` for output allocation. Zero indicates an unsupported input size. Both `dhc_block_compress(dst, cap, src, n)` and `dhc_block_decompress(dst, cap, src, n)` return a byte count or an encoded error. Check `dhc_block_status(result) == DHC_OK` before using the length. A decoded length of zero is valid. On error discard the destination. `DHC_OUTPUT_TOO_SMALL` means the caller should provide more destination space.
+[Model preparation](#model-preparation) · [Encoding](#encoding-and-fallback) · [Decoding](#decoding-and-validation) · [中文](BLOCK_API.zh-CN.md)
+
+The experimental [block example](../examples/block_roundtrip.c) encodes and restores one byte buffer. Use `dhc_block_compress_bound(n)` for output allocation. Zero indicates an unsupported input size. `dhc_block_compress(dst, cap, src, n)` takes the original length. Pass the exact compressed length to `dhc_block_decompress(dst, cap, src, compressed_size)`. In both calls `cap` is the writable capacity and the result is a byte count or an encoded error. Check `dhc_block_status(result) == DHC_OK` before using the length. A decoded length of zero is valid. On error discard the destination. `DHC_OUTPUT_TOO_SMALL` means the caller should provide more destination space.
 
 Store the exact compressed length and identify the codec and format in the container. See the [v0 block layout and worked examples](BLOCK_FORMAT.md). The block contains its type and decoded size. MULTI carries enough frequency information to derive the precision. Each block is independent. For untrusted inputs, bound the output and verify integrity separately. `dhc_block_content_size` reads an untrusted size hint. The file-level ratio and CRC checks apply to archives only.
 
-The one-shot API allocates temporary storage as needed. For repeated calls allocate `dhc_block_context_size(max_bits, max_input)` bytes once, then call `dhc_block_context_init(&ctx, storage, bytes, max_bits, max_input)`. Keep the storage at a fixed address. Use the two `_using` functions with that context. The size covers all precisions from 4 through `max_bits`. The input size controls workspace planning. Enforce your own decoded length limit separately. Short output buffers produce the same bytes when the result fits and can require a slower encoding path.
+The one-shot API allocates temporary storage as needed. For repeated calls allocate `dhc_block_context_size(max_bits, max_input)` bytes once, then call `dhc_block_context_init(&ctx, storage, bytes, max_bits, max_input)`. Keep the storage at a fixed address. Use the two `_using` functions with that context. The size covers all precisions from 4 through `max_bits`. The context uses `max_input` for sizing encoder scratch and stores no length limit. For decoding only, pass zero. Enforce application limits on each call. Short output buffers produce the same bytes when the result fits and can require a slower encoding path.
 
 For custom layouts, initialize read-only templates with `dhc_block_tables_init` and supply the scratch address and size separately. Each simultaneous call needs distinct scratch. See [workspace sizing, lifecycle and integration (中文)](BLOCK_API.zh-CN.md) and the [DHC, FSE and Huff0 comparison](../benchmarks/switch_codec.c).
 
@@ -24,13 +26,64 @@ For custom layouts, initialize read-only templates with `dhc_block_tables_init` 
 
 The optional [model API](../include/dhc_block_model.h) accepts an existing array of 256 byte counts via `dhc_block_compress_counted`. It checks the total and symbol coverage. Exact per-symbol counts reproduce the adaptive encoder at the same precision and full bound. Use `dhc_frequency_normalize`, `dhc_frequency_write` and `dhc_frequency_read` for standalone quantized distributions. Store the exact frequency segment length separately. Use `dhc_block_read_frequency` to extract a model from a complete block. It returns zero precision for RAW and RLE. For MULTI it parses the model and stream sizes without decoding the streams.
 
-For a stable distribution, the [prepared table example](../examples/block_model.c) builds read-only encoder and decoder tables. The precision templates and build scratch can be released after initialization. Encoding needs per-call scratch. Decoding needs no additional workspace. A missing symbol or another MULTI distribution returns `DHC_MODEL_MISMATCH`. Each encoded block stays self-contained. Reuse may increase compressed size when the distribution changes. See the [lifetime and migration guide (中文)](BLOCK_API.zh-CN.md).
+For a stable distribution, the [prepared table example](../examples/block_model.c) builds read-only encoder and decoder tables. After the last build, you can release the precision templates and build scratch if they have no other users. Encoding still needs per-call scratch. If you pass `ctx.scratch`, keep its backing allocation alive through the last encode. Decoding needs no additional workspace. A missing symbol or another MULTI distribution returns `DHC_MODEL_MISMATCH`. The prepared block decoder requires a valid table even for RAW and RLE, which skip the model comparison. Each encoded block stays self-contained. Reuse may increase compressed size when the distribution changes. See the [lifetime and migration guide (中文)](BLOCK_API.zh-CN.md).
 
 For diagnostic errors use `dhc_ctable_build` and `dhc_dtable_build`. They return a status and publish the table pointer only on success. The pointer-returning `_init` variants are still available.
 
 ### Shared-model payloads
 
 Containers that already identify a common distribution can opt into `dhc_payload_compress` and `dhc_payload_decompress`. These operate on nonempty inputs and store only the four streams and their size trailer. Use `dhc_payload_compress_bound(bits, n)` because there is no RAW fallback. Pass the exact original size as the decoder's destination size after checking it fits. Store both exact lengths, the model identity and any required integrity check. A wrong model can decode silently. The [C-Blosc2 example](../examples/blosc2/) shows a separate container integration using complete blocks.
+
+### Model preparation
+
+Precision templates cover all supported values through `max_bits`. A distribution selects one precision `bits`. Reuse the templates and scratch with `_using` or build one table per direction to reuse a fixed distribution.
+
+```mermaid
+flowchart TD
+    H["Histogram"] -->|dhc_frequency_normalize| F["DhcFrequency"]
+    S["Frequency segment"] -->|dhc_frequency_read| F
+    M["Complete MULTI block"] -->|dhc_block_read_frequency| F
+    F -->|dhc_ctable_build| C["DhcCTable"]
+    F -->|dhc_dtable_build| D["DhcDTable"]
+    C --> X["One scratch buffer per call"]
+    D --> Y["No extra decode scratch"]
+```
+
+### Encoding and fallback
+
+Check parameters and symbol coverage first. A missing symbol gives `DHC_MODEL_MISMATCH`. A full block may fall back to RAW if trial encoding fails. Payload encoding requires a prepared table and nonempty input.
+
+```mermaid
+flowchart TD
+    A["Complete block"] -->|Empty| R["RAW"]
+    A -->|Nonempty| C{"Prepared table?"}
+    C -->|No| Q["Count or use supplied counts, then quantize"]
+    Q -->|One active symbol| L["RLE"]
+    Q -->|Otherwise| T["Try MULTI with header, four streams and trailer"]
+    C -->|Yes| T
+    T -->|Failed or at least as large as RAW| R
+    T -->|Smaller than RAW including prefix| M["MULTI"]
+    P["Payload with CTable"] --> U["Four streams and trailer only"]
+```
+
+### Decoding and validation
+
+Supply the exact stored length for both inputs. Complete blocks take `dst_capacity`. Payloads take the exact original length `dst_size`. Check the model ID and both lengths before decoding a payload, as in the [container example](../examples/block_model.c).
+
+```mermaid
+flowchart TD
+    B["Check prefix and output capacity"] -->|RAW / RLE| R["Copy or fill the exact original length"]
+    B -->|MULTI| F["Parse levels and stream sizes"]
+    F -->|Adaptive| T["Recover B and build a table"]
+    F -->|DTable| V["Match all 256 levels"]
+    P["Payload with verified model and lengths"] --> H["Read trailer and use DTable"]
+    T --> D["Decode four streams"]
+    V --> D
+    H --> D
+    D --> K["Check unused bits and terminal states"]
+```
+
+The [ten-byte example](BLOCK_FORMAT.md#ten-byte-example) shows how a valid size and frequency segment can accompany an invalid stream. Only use the output after a successful decode and any required integrity check.
 
 ## File operations
 
