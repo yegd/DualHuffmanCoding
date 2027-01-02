@@ -25,7 +25,11 @@ static void usage(FILE *out)
           "  dhc silesia [directory] [--allow-partial]\n"
           "  dhc prob80 [sizeMiB]\n"
           "  dhc prob <percent> [sizeMiB]\n"
-          "  dhc --version\n", dhc_version_string(), DHC_FORMAT_VERSION);
+          "  dhc --version\n"
+          "  dhc --help | -h\n"
+          "Use different input and output files. Success replaces the output.\n"
+          "Exit codes: 0 success, 1 operation failed, 2 invalid arguments.\n",
+          dhc_version_string(), DHC_FORMAT_VERSION);
 }
 
 static int run(int argc, char **argv)

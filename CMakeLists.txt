@@ -206,6 +206,11 @@ if(DHC_TOP_LEVEL)
         install(TARGETS dhc_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     endif()
     install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+    if(DHC_BUILD_EXAMPLES)
+        install(FILES examples/CMakeLists.txt examples/roundtrip.c
+                      examples/block_roundtrip.c examples/block_model.c
+                DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples)
+    endif()
     if(MINGW)
         install(FILES third_party/mingw/COPYING.winpthreads third_party/mingw/COPYING.RUNTIME
                       third_party/mingw/COPYING3 DESTINATION "${CMAKE_INSTALL_DOCDIR}/third_party/mingw")

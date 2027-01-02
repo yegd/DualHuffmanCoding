@@ -23,8 +23,8 @@ build_and_test . "$root/library" -DDHC_BUILD_EXAMPLES=ON
 build_and_test . "$root/pages" -DDHC_DEFAULT_BLOCK_LOG2=12
 cmake --install "$root/library" --prefix "$prefix"
 build_and_test tests/consumer "$root/installed" -Udhc_DIR \
-    -DCMAKE_PREFIX_PATH="$prefix" -DDHC_EXPECT_BLOCK_LOG2=17
+    -DDHC_TEST_PREFIX="$prefix" -DDHC_EXPECT_BLOCK_LOG2=17
 cmake --install "$root/pages" --prefix "$root/pages-sdk"
 build_and_test tests/consumer "$root/installed-pages" -Udhc_DIR \
-    -DCMAKE_PREFIX_PATH="$root/pages-sdk" -DDHC_EXPECT_BLOCK_LOG2=12
+    -DDHC_TEST_PREFIX="$root/pages-sdk" -DDHC_EXPECT_BLOCK_LOG2=12
 build_and_test tests/consumer "$root/vendored" -DDHC_SOURCE_DIR="$PWD"

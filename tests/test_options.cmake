@@ -8,6 +8,15 @@ if(NOT result STREQUAL "0" OR NOT output STREQUAL "DHC ${VERSION} (format v0)")
     message(FATAL_ERROR "Unexpected version output ${output} (exit ${result})")
 endif()
 
+foreach(flag --help -h)
+    execute_process(COMMAND "${DHC}" "${flag}" RESULT_VARIABLE result
+                    OUTPUT_VARIABLE help ERROR_VARIABLE diagnostic)
+    if(NOT result STREQUAL "0" OR NOT help MATCHES "Usage" OR
+       NOT help MATCHES "replaces the output" OR NOT diagnostic STREQUAL "")
+        message(FATAL_ERROR "Unexpected help for ${flag} (exit ${result})")
+    endif()
+endforeach()
+
 function(expect_usage)
     execute_process(COMMAND "${DHC}" ${ARGN} RESULT_VARIABLE code ERROR_VARIABLE diagnostic)
     if(NOT code STREQUAL "2" OR NOT diagnostic MATCHES "Usage")
@@ -23,3 +32,5 @@ expect_usage(prob 80 0)
 expect_usage(prob80 " -1")
 expect_usage(silesia --unknown)
 expect_usage(compress only-one-path)
+expect_usage(--version extra)
+expect_usage(--help extra)
