@@ -1,4 +1,11 @@
-/* SPDX-License-Identifier: MIT */
+/* SPDX-License-Identifier: MIT AND BSD-2-Clause AND BSD-3-Clause
+ * DHC code is MIT. For the branch hints and 32-bit De Bruijn table see
+ * FSE lib/compiler.h (third_party/zstd/LICENSE.FSE) and Zstandard
+ * lib/common/bits.h (third_party/zstd/LICENSE), respectively.
+ * Copyright (c) 2016-2020, Yann Collet, Facebook, Inc.
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
+ * All rights reserved.
+ */
 /**
  * @file dhc_util.h
  * @brief 位操作和 CRC32C 的内部接口。CRC32C 实现在 dhc_util.c。

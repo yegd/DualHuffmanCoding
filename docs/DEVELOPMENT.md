@@ -98,6 +98,8 @@ cmake --install build --config Release --prefix build/install
 
 安装内容包含静态库、公共头、[MIT 许可证](../LICENSE)、第三方声明及许可文本和所选的 CLI。Windows 下可通过 `$env:BUILD_DIR = "build-debug"`、`$env:CONFIG = "Debug"` 切换脚本构建目录和配置。若已有目录缓存了其他生成器，请选择新目录。
 
+分发静态库、CLI 或静态链接 DHC 的应用时，请随附 MIT 许可、[第三方声明](../THIRD_PARTY_NOTICES.md)及适用的许可文本。独立安装默认将这些材料放入 `share/doc/dhc`。使用 `add_subdirectory` 时由上层项目打包。MinGW 构建还需核对实际链接的运行库和分发的 DLL，`third_party/mingw/COPYING.winpthreads` 同时包含 CRT 声明。
+
 安装 Doxygen 后，在项目根目录运行 `.\scripts\build_docs.ps1` 生成公共 API 参考手册。从 `build/docs/html/files.html` 进入文件、内存块和模型三个头文件的说明。脚本使用临时目录，兼容部分 Windows 版本 Doxygen 无法直接写入中文路径的问题。其他系统在构建目录存在时可运行 `doxygen docs/Doxyfile`。
 
 ## 本地资源限制

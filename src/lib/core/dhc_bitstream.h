@@ -1,4 +1,8 @@
-/* SPDX-License-Identifier: MIT */
+/* SPDX-License-Identifier: MIT AND BSD-2-Clause
+ * DHC code is MIT. Bit stream layout and operations adapted from FSE lib/bitstream.h.
+ * Copyright (c) 2013-2020, Yann Collet, Facebook, Inc.
+ * See third_party/zstd/LICENSE.FSE for the BSD terms.
+ */
 #ifndef DHC_BITSTREAM_H
 #define DHC_BITSTREAM_H
 

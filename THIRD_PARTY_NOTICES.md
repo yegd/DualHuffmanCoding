@@ -4,36 +4,41 @@
 SPDX-License-Identifier: MIT
 -->
 
-# 第三方代码与许可
+# Third-party notices · 第三方代码与许可
 
-DHC 核心库使用以下三个头文件，公共头 `dhc.h` 不引用第三方类型。应用无需额外安装或链接 Zstandard 或 FSE。
+DHC's own code and documentation use the [MIT license](LICENSE). DHC selects the BSD option wherever the bundled Zstandard and FiniteStateEntropy (FSE) code offers a choice. Preserve upstream notices in source distributions. For binaries, including applications statically linked with DHC, ship the MIT text, these notices, the [Zstandard BSD-3-Clause text](third_party/zstd/LICENSE) and the [FSE BSD-2-Clause text](third_party/zstd/LICENSE.FSE), including the disclaimers. Check the runtime notices below. Respect the restrictions on endorsement.
 
-| 本地文件 | 来源线索 | 在 DHC 中的用途 |
+DHC 自有代码与文档采用 [MIT 许可](LICENSE)。随附的 Zstandard 和 FSE 代码允许选择授权时，DHC 选择 BSD。分发源码时请保留上游声明。分发二进制文件（含静态链接 DHC 的应用）时请随附 MIT 全文、本声明、[Zstandard BSD 三条款](third_party/zstd/LICENSE)及 [FSE BSD 两条款](third_party/zstd/LICENSE.FSE)，包括免责声明。请同时核对下方运行库条款，并遵守禁止未经许可使用相关名称背书的规定。
+
+## Library and CLI · 核心库与命令行
+
+The three headers under `third_party/zstd/` are internal. No additional Zstandard or FSE library is required. The original import revisions were not recorded. The following pinned revisions are comparison baselines verified against the bundled files.
+
+这三个内部头文件无需应用另行链接 Zstandard 或 FSE。原始引入提交未记录。下表使用已逐项比对的固定上游版本，列出与本地文件的差异。
+
+| File / 文件 | Upstream / 比对版本 | Local changes / 本地差异 |
 | --- | --- | --- |
-| `third_party/zstd/bits.h` | [Zstandard · lib/common/bits.h](https://github.com/facebook/zstd/blob/dev/lib/common/bits.h)，Meta Platforms, Inc. and affiliates | 计算前导零和尾随零 |
-| `third_party/zstd/mem.h` | [Zstandard · lib/common/mem.h](https://github.com/facebook/zstd/blob/dev/lib/common/mem.h)，Yann Collet、Facebook, Inc. | 定宽整数、非对齐读写、大小端转换 |
-| `third_party/zstd/bitstream.h` | 文件头标明 [FiniteStateEntropy](https://github.com/Cyan4973/FiniteStateEntropy)，亦见 [Zstandard · lib/common/bitstream.h](https://github.com/facebook/zstd/blob/dev/lib/common/bitstream.h)，Yann Collet、Facebook, Inc. | 四流 ANS 的位流容器、读写及末尾标记 |
+| `bits.h` | [Zstandard 30281d8](https://github.com/facebook/zstd/blob/30281d889ff3217bd62d906d550f24c9303c651c/lib/common/bits.h) | Retains the zero-count helpers only. 仅保留前导零和尾随零相关函数。 |
+| `mem.h` | [FSE 9f30e09](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/lib/mem.h) | Adds `<assert.h>`. 增加断言头文件。 |
+| `bitstream.h` | [FSE 9f30e09](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/lib/bitstream.h) | Uses `<assert.h>` and `mem.h`, returns `(size_t)-1` for four errors and drops a branch hint. 简化依赖，统一四处错误返回并去掉分支提示。 |
 
-## 版本和本地差异
+The following copyrights also cover the indicated upstream portions in DHC source files. DHC's modifications are MIT-licensed. 下列声明同时适用于所列源码中的上游部分，DHC 自有修改采用 MIT 许可。
 
-三个头文件的上游提交号未记录。表中链接用于标明代码来源，随附文件的 SHA-256 见下表。
+- Zstandard `bits.h` and the 32-bit De Bruijn table in `src/lib/common/dhc_util.h` ([license](https://github.com/facebook/zstd/blob/30281d889ff3217bd62d906d550f24c9303c651c/LICENSE))
 
-- `bits.h`、`mem.h` 保留各自的版权和授权说明。
-- `bitstream.h` 保留位流接口和错误返回，去掉对 `dhc_util.h` 的引用和四处内部打印调用，并将依赖项目宏 `UNLIKELY` 的判断改为普通条件判断。这样第三方头可以独立包含。
-- 命令行的 `prob` 数据生成器使用 FSE 风格的伪随机序列。没有额外的 FSE 二进制依赖。
+      Copyright (c) Meta Platforms, Inc. and affiliates.
+      All rights reserved.
 
-## 授权与分发
+- FSE `mem.h` and branch hints corresponding to [compiler.h](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/lib/compiler.h) in `src/lib/common/dhc_util.h` ([license](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/LICENSE))
 
-三个头文件原版权声明均允许在 BSD 风格许可和 GPLv2 中选择。这里按 BSD 选项随附许可文本，并保留原文件的版权声明。二进制再分发时请在随附材料中一并保留版权、许可条件和免责声明。
+      Copyright (c) 2016-2020, Yann Collet, Facebook, Inc.
+      All rights reserved.
 
-- [Zstandard BSD 许可](third_party/zstd/LICENSE) 取自 [Zstandard v1.5.7 的 LICENSE](https://github.com/facebook/zstd/blob/v1.5.7/LICENSE)。该标签仅标识许可文本来源。
-- [FSE BSD 许可](third_party/zstd/LICENSE.FSE) 取自 [FiniteStateEntropy 的 LICENSE](https://github.com/Cyan4973/FiniteStateEntropy/blob/dev/LICENSE)。
+- FSE `bitstream.h`, the bit stream operations in `src/lib/core/dhc_bitstream.h` and `dhc_reloadDStream` in `src/lib/core/dhc_decode_engine.c` ([license](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/LICENSE))
 
-Win32、POSIX Threads、C 标准库及数学库由系统或工具链提供。CMake、Ninja 和 Doxygen 是开发工具。复现基准数据可使用 Python 标准库。Silesia 测试语料未随项目分发。DHC 自有代码和文档采用 [MIT 许可证](LICENSE)，第三方文件按各自的许可条款分发。
+      Copyright (c) 2013-2020, Yann Collet, Facebook, Inc.
 
-## 发布快照
-
-以下 SHA-256 对应此版本随附的头文件。原始上游提交号未知。
+### Bundled header checksums · 随附头文件校验值
 
 | 文件 | SHA-256 |
 | --- | --- |
@@ -41,10 +46,21 @@ Win32、POSIX Threads、C 标准库及数学库由系统或工具链提供。CMa
 | bitstream.h | cb060fa5b304b746dc9aa3011dcb032b07501bddef1d538243e3b0a264aa7d15 |
 | mem.h | 852ece98bcc2fefea678b1f752735f75409a655edbeba9df4ff54fbd5304b2a1 |
 
-## Windows 工具链
+## Benchmarks and examples · 基准测试与示例
 
-源码包不含预编译程序和运行库 DLL。使用 MinGW-w64 重新打包时请核对实际链接的运行库及其许可。随附的 `third_party/mingw/COPYING.winpthreads` 保留 winpthreads 许可和版权声明。GCC 运行库的许可及运行库例外见 `COPYING3` 和 `COPYING.RUNTIME`。此处的文本对应编译器运行库，DHC 自有代码依然使用 MIT。
+The source distribution includes FSE 0.9.0 at `9f30e0918f87bd835fa040d922a208d7b219e50b` under `third_party/FiniteStateEntropy/`. Its LICENSE matches the installed [FSE text](third_party/zstd/LICENSE.FSE). The standard DHC library and CLI do not link this reference library. 源码包随附该版本 FSE 的 `lib/` 和 LICENSE，仅独立基准工程链接该对比库。
 
-## DHC 与 FSE 基准测试
+- `compare_blocks`, `compare_blocks_12` and `switch_codec` link `fse_compress.c`, `fse_decompress.c`, `entropy_common.c` and `hist.c`. The optional `switch_codec` also builds Huff0's `huf_compress.c` and `huf_decompress.c`. For these binaries retain the FSE notices above and the following notices for `error_private.h` and `error_public.h`. 这三个程序均使用 FSE，`switch_codec` 还使用 Huff0。分发时请保留上述 FSE 声明和下列错误处理头文件声明。
 
-[FiniteStateEntropy 0.9.0](https://github.com/Cyan4973/FiniteStateEntropy/tree/9f30e0918f87bd835fa040d922a208d7b219e50b) 的来源为提交 `9f30e0918f87bd835fa040d922a208d7b219e50b`。本包提供 [lib 源码](third_party/FiniteStateEntropy/lib/)及 [BSD 许可证](third_party/FiniteStateEntropy/LICENSE)。两个独立对比程序 `compare_blocks.exe` 和 `compare_blocks_12.exe` 静态链接其中的 `fse_compress.c`、`fse_decompress.c`、`entropy_common.c` 和 `hist.c`。常规 DHC 库和 CLI 不链接此基准库。
+      Copyright (C) 2013-2016, Yann Collet
+      Copyright (C) 2016, Yann Collet
+
+- The upstream programs [fullbench.c](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/programs/fullbench.c), [probaGenerator.c](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/programs/probaGenerator.c) and [fuzzerHuff0.c](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/programs/fuzzerHuff0.c) are GPL-2.0-or-later. They are excluded from the source package and build. The DHC `prob` and `prob80` generators use the sample specification in `docs/EXAMPLES.md`. 上述三个上游程序采用 GPL 第 2 版或更新版本，未随包分发或参与构建。DHC 依据样本规则生成输入。
+- `examples/blosc2` uses an external [C-Blosc2](https://github.com/Blosc/c-blosc2/blob/v3.10.0/LICENSE.txt) installation. Check the actual version and bundled codecs before redistribution. 该示例由用户另行安装 C-Blosc2，打包时需核对所用版本及其编解码器。Silesia corpus files are excluded. 仓库不分发 Silesia 语料。
+
+## MinGW-w64 builds · Windows 工具链
+
+For MinGW builds the install includes the following materials in `third_party/mingw/`. Check the actual runtime versions, static objects and any DLLs you distribute. MinGW 安装包在该目录提供以下文本。请按实际工具链核对静态链接的组件和另行分发的 DLL。
+
+- `COPYING.winpthreads` contains the [winpthreads notices](https://github.com/mingw-w64/mingw-w64/blob/v14.0.0/mingw-w64-libraries/winpthreads/COPYING) followed by the [MinGW-w64 v14 CRT notices](https://github.com/mingw-w64/mingw-w64/blob/v14.0.0/COPYING.MinGW-w64-runtime/COPYING.MinGW-w64-runtime.txt), including gdtoa. 该文件合并线程库和 C 运行库声明，保留了 v13 的条款。
+- `COPYING3` and `COPYING.RUNTIME` cover GCC runtime components carrying the GCC Runtime Library Exception 3.1. GCC 运行库例外适用于带有相应声明且满足例外条件的组件。源码包不含预编译程序或运行库 DLL。

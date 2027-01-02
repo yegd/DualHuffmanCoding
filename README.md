@@ -26,7 +26,7 @@ On the 12 files of the Silesia corpus, DHC reached **2.13× the decode throughpu
 - Portable C decoder with multi-symbol table fusion and optional AVX2/BMI2 acceleration.
 - Independent byte-frequency modeling for each block.
 - Experimental [in-memory block API](include/dhc_block.h) with optional [reusable entropy tables](CONTRIBUTING.md#try-the-block-api).
-- CMake library target and command-line compressor under the MIT license.
+- CMake library target and command-line compressor. DHC code is [MIT](LICENSE) with [BSD-licensed components](THIRD_PARTY_NOTICES.md).
 - Reproducible comparisons with FSE on skewed data and the Silesia corpus.
 - File compression and decompression with CRC32C and decoder resource limits.
 

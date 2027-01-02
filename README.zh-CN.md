@@ -26,7 +26,7 @@ DHC（Dual Huffman Coding）是用于无损压缩的 C11 熵编码库。它用�
 - 通用 C 解码器支持多符号表项合并，可选 AVX2/BMI2 加速。
 - 对每个数据块独立建立字节频率模型。
 - 提供实验性的[内存块接口](docs/BLOCK_API.zh-CN.md)，支持[复用熵编码表](CONTRIBUTING.md#try-the-block-api)。
-- 提供 CMake 库目标与命令行压缩工具，采用 MIT 许可证。
+- 提供 CMake 库目标与命令行压缩工具。DHC 自有代码采用 [MIT 许可](LICENSE)，包含 [BSD 许可的第三方代码](THIRD_PARTY_NOTICES.md)。
 - 提供高偏斜数据和 Silesia 语料上的 FSE 对比实验。
 - 提供带 CRC32C 和解码资源限制的文件压缩接口。
 

@@ -79,6 +79,8 @@ On Windows pass the two executable paths with their `.exe` extensions. The CMake
 
 A stand-alone installation includes all three public C headers, a static library, the CMake package, licenses and optional executable. With `DHC_BUILD_EXAMPLES=ON` the three example sources and their CMake project are installed under the documentation directory. See the [SDK quick start](SDK.md) for the layout of [verified packages](RELEASING.md). Use a prefix writable by the current account.
 
+When redistributing a static library, CLI or application linked with DHC, include the MIT license, [third-party notices](../THIRD_PARTY_NOTICES.md) and applicable license texts. The default stand-alone install places them under `share/doc/dhc`. With `add_subdirectory`, package these materials yourself. For MinGW builds, `third_party/mingw/COPYING.winpthreads` also contains the CRT notices. Check the runtime components of your toolchain, including any DLLs you ship.
+
 **Windows PowerShell**
 
 ```powershell
