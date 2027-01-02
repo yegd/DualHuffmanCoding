@@ -10,13 +10,7 @@
 #include <stdint.h>
 
 #include "dhc_block_format.h"
-#include <zstd/mem.h>
-#include <zstd/bitstream.h>
-#include <zstd/bits.h>
-
-/* ============================================================
- * 底层位工具
- * ============================================================ */
+#include "dhc_util.h"
 
 /* ============================================================
  * 位流打包工具
@@ -26,7 +20,7 @@
  *   - nbits ∈ [1, 56]  (调用方保证, 单次不超过 56 便于批量 flush)
  *   - code 有效位在低 nbits 位
  *
- * 性能: flush 使用 MEM_writeBE64/32, 单指令批量写入
+ * 完整的 32 位或 64 位字按大端序批量写入。
  * ============================================================ */
 
 /* bitbuf_push: 向位流缓冲追加 nbits 位, 并按需 flush 到 out
@@ -57,7 +51,7 @@ static inline int bitbuf_push(uint64_t *pbitbuf, int *pn_buf,
      * 若 n_buf + nbits > 64, 先 flush 32 位腾出空间. */
     if (n_buf + nbits > 64) {
         if (pos + 4 > max) return -1;
-        MEM_writeBE32(out + pos, (uint32_t)(bitbuf >> 32));
+        dhc_write_be32(out + pos, (uint32_t)(bitbuf >> 32));
         pos    += 4;
         bitbuf <<= 32;
         n_buf  -= 32;
@@ -67,10 +61,10 @@ static inline int bitbuf_push(uint64_t *pbitbuf, int *pn_buf,
     bitbuf |= (code & (((uint64_t)1 << nbits) - 1)) << (64 - n_buf - nbits);
     n_buf  += nbits;
 
-    /* 快速路径: 一次 flush 8 字节 (MEM_writeBE64 → 单条 movbe) */
+    /* 快速路径: 一次 flush 8 字节 */
     if (n_buf >= 64) {
         if (pos + 8 > max) return -1;
-        MEM_writeBE64(out + pos, bitbuf);
+        dhc_write_be64(out + pos, bitbuf);
         pos    += 8;
         bitbuf  = 0;
         n_buf  -= 64;
@@ -79,7 +73,7 @@ static inline int bitbuf_push(uint64_t *pbitbuf, int *pn_buf,
     /* 慢速路径: 剩余 32 位再 flush 一次 (最多一次, 因为进入时 n_buf < 64) */
     if (n_buf >= 32) {
         if (pos + 4 > max) return -1;
-        MEM_writeBE32(out + pos, (uint32_t)(bitbuf >> 32));
+        dhc_write_be32(out + pos, (uint32_t)(bitbuf >> 32));
         pos    += 4;
         bitbuf <<= 32;
         n_buf  -= 32;
@@ -115,7 +109,7 @@ static inline int bitbuf_flush_tail(uint64_t bitbuf, int n_buf,
  *
  * 语义: 从 in[pos..] 读取字节填充 bitbuf 高位, 直到 n_buf 接近 64.
  *
- * 快速路径: n_buf == 0 且剩余 ≥ 8 字节时, 一次读 8 字节 (MEM_readBE64).
+ * 快速路径: n_buf == 0 且剩余 ≥ 8 字节时, 一次读 8 字节 (dhc_read_be64).
  * 慢速路径: 逐字节填充直到 n_buf > 56 或数据耗尽. */
 static inline void bitbuf_refill(uint64_t *pbitbuf, int *pn_buf,
                                   const uint8_t *in, int *ppos, int in_size)
@@ -126,7 +120,7 @@ static inline void bitbuf_refill(uint64_t *pbitbuf, int *pn_buf,
 
     /* 快速路径: 起始空缓冲 + 至少 8 字节可读, 一条指令读满 64 位 */
     if (n_buf == 0 && pos + 8 <= in_size) {
-        bitbuf = MEM_readBE64(in + pos);
+        bitbuf = dhc_read_be64(in + pos);
         pos   += 8;
         n_buf  = 64;
     } else {
@@ -162,7 +156,7 @@ static inline int eg_k_encode(uint64_t *pbitbuf, int *pn_buf,
                                uint32_t v, int k)
 {
     uint64_t x = (uint64_t)v + ((uint64_t)1 << k);
-    int l     = (int)BIT_highbit32((uint32_t)x);
+    int l     = (int)dhc_highbit32((uint32_t)x);
     int nbits = 2 * l - k + 1;
 
     if (nbits <= 0 || nbits > 56) return -1;
@@ -240,7 +234,7 @@ static int dhc_encode_levels_to_stream(const uint16_t level[DHC_LEVEL_COUNT],
     for (; k <= DHC_EG_K_MAX && n_syms * (k + 1) < best_bits; ++k) {
         int bits = 0;
         for (int i = 0; i < n_syms; ++i)
-            bits += 2 * (int)BIT_highbit32(level[i] + (1u << k)) - k + 1;
+            bits += 2 * (int)dhc_highbit32(level[i] + (1u << k)) - k + 1;
         if (bits < best_bits) {
             best_bits = bits;
             best_k = k;
@@ -310,14 +304,14 @@ static int dhc_decode_levels_from_stream(const uint8_t *in, int n_bytes,
     for (int i = 0; i < n_syms; ++i) {
         if (n_buf < 32) {
             if (n_bytes - pos >= 4) {
-                bitbuf |= (uint64_t)MEM_readBE32(in + pos) << (32 - n_buf);
+                bitbuf |= (uint64_t)dhc_read_be32(in + pos) << (32 - n_buf);
                 n_buf += 32;
                 pos += 4;
             } else {
                 bitbuf_refill(&bitbuf, &n_buf, in, &pos, n_bytes);
             }
         }
-        const int zeros = (int)ZSTD_countLeadingZeros64(bitbuf | 1ULL);
+        const int zeros = (int)dhc_clz64(bitbuf | 1ULL);
         const int bits = 2 * zeros + k + 1;
         if (bits > 23 || bits > n_buf) return -1;
         const uint32_t v = (uint32_t)(bitbuf >> (64 - bits)) - (1u << k);

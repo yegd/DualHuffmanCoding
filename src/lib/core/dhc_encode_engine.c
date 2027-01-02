@@ -61,7 +61,7 @@ size_t dhc_encode_scratch(int B, uint32_t src_size)
 /* ===================================================================
  * dhc_build_enc_tables
  * =================================================================== */
-MEM_STATIC void dhc_build_enc_tables(DhcEncCtx *ectx, const DhcCtx *ctx)
+static inline void dhc_build_enc_tables(DhcEncCtx *ectx, const DhcCtx *ctx)
 {
     const int B = ctx->B;
     const int  n_subs   = ctx->n_subs;
@@ -91,9 +91,9 @@ MEM_STATIC void dhc_build_enc_tables(DhcEncCtx *ectx, const DhcCtx *ctx)
  *   return 0 -> 撞到首个有效 1, 前导零阶段结束, 转入正常写入
  * 跳零流的 flush 由本函数内部负责 (else 分支的整字节 flush)。
  * =================================================================== */
-MEM_STATIC int dhc_skipzero(DhcBitWriter* bitC)
+static inline int dhc_skipzero(DhcBitWriter* bitC)
 {
-    unsigned const ctz = ctz_u64(bitC->bitContainer);   /* 全零安全, 返回 64 */
+    unsigned const ctz = dhc_ctz64(bitC->bitContainer);   /* 全零安全, 返回 64 */
     if (ctz >= bitC->bitPos) {
         /* 有效区间 [0, bitPos) 全为 0: 清零而非右移,
          * 否则 return 1 后下一批 bits |= (...)<<0 会与高位垃圾做或运算而污染 */
@@ -124,7 +124,7 @@ typedef struct {
     uint32_t count;
 } DhcEncBits;
 
-MEM_STATIC DhcEncBits dhc_take_bits(uint32_t *state, DhcSymbolTransform tr,
+static inline DhcEncBits dhc_take_bits(uint32_t *state, DhcSymbolTransform tr,
                                     const uint16_t *stab)
 {
     const uint32_t st = *state;
@@ -169,7 +169,7 @@ MEM_STATIC DhcEncBits dhc_take_bits(uint32_t *state, DhcSymbolTransform tr,
 
 /* 直接写入时，第 0 路已就位，第 1 路前移可能重叠。
  * 其余码流都在独立的临时缓冲区。 */
-MEM_STATIC void dhc_store_stream(uint8_t *dst, const char *src, size_t size,
+static inline void dhc_store_stream(uint8_t *dst, const char *src, size_t size,
                                  int stream, int direct)
 {
     if (direct && stream == 0) return;
@@ -213,7 +213,7 @@ static int encode_serial(DhcWorkspace scratch, size_t stride, const DhcEncCtx *e
 /* ===================================================================
  * 4 流并行编码
  * =================================================================== */
-MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
+static inline int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
                             const uint8_t *src, int src_size, int B,
                             uint8_t *payload, int payload_cap,
                             uint32_t *stream_sizes)
@@ -340,7 +340,7 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
             /* 和 dhc_flush_bits 一样，每路缓冲都已预留整字写入空间。 */
             const __m256i bytes = _mm256_srli_epi64(pos, 3);
             #define DHC_FLUSH_LANE(n) do {                                    \
-                MEM_writeLE64(bc##n.ptr, _mm256_extract_epi64(window, n));    \
+                dhc_write_le64(bc##n.ptr, _mm256_extract_epi64(window, n));   \
                 bc##n.ptr += _mm256_extract_epi64(bytes, n);                  \
             } while (0)
             DHC_FLUSH_LANE(0); DHC_FLUSH_LANE(1);
@@ -358,7 +358,7 @@ MEM_STATIC int dhc_encode_phase(DhcWorkspace scratch, const DhcEncCtx *ectx,
         #undef DHC_SAVE_LANE
 #else
         /* 小端读入后从高字节到低字节处理，与逆序访问相同。 */
-        #define DHC_WORD(n) MEM_readLE32(base##n + j - 3)
+        #define DHC_WORD(n) dhc_read_le32(base##n + j - 3)
         #define DHC_BYTE(n, shift) DHC_ENC_SYMBOL(n, (uint8_t)(bytes##n >> (shift)))
         for (int j = i; j > 0; j -= 4) {
             uint32_t bytes0 = DHC_WORD(0); DHC_BYTE(0, 24);

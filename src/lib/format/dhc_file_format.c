@@ -12,7 +12,7 @@
 
 #include "dhc_file_format.h"
 #include <string.h>
-#include <zstd/mem.h>
+#include "dhc_util.h"
 
 /* ==================== 文件级常量 ==================== */
 /* 完整批次的项数是 8 的倍数，所以任意位宽下都以整字节结束。
@@ -77,7 +77,7 @@ static const DhcParamSpec *dhc_param_lookup(uint8_t id) {
 /* ==================== 字段访问 (基于 layout 表) ====================
  * write_field / read_field 是 pack/unpack 的最小原语:
  *   - size == 1: 直接字节拷贝;
- *   - size == 4: 走 MEM_readLE32 / MEM_writeLE32 转小端序.
+ *   - size == 4: 走 dhc_read_le32 / dhc_write_le32 转小端序.
  * 未来若增加 8 字节参数, 需在此扩展 size == 8 分支. */
 static void write_field(uint8_t *dst, const DhcFileHeader *h,
                         const DhcParamLayout *lay) {
@@ -85,9 +85,9 @@ static void write_field(uint8_t *dst, const DhcFileHeader *h,
     if (lay->size == 1) {
         dst[0] = src[0];
     } else { /* size == 4 */
-        U32 v;
+        uint32_t v;
         memcpy(&v, src, sizeof(v));
-        MEM_writeLE32(dst, v);
+        dhc_write_le32(dst, v);
     }
 }
 
@@ -97,7 +97,7 @@ static void read_field(DhcFileHeader *h, const DhcParamLayout *lay,
     if (lay->size == 1) {
         dst[0] = src[0];
     } else { /* size == 4 */
-        U32 v = MEM_readLE32(src);
+        uint32_t v = dhc_read_le32(src);
         memcpy(dst, &v, sizeof(v));
     }
 }
@@ -118,7 +118,7 @@ void dhc_hdr_init_defaults(DhcFileHeader *h) {
         if (lay->size == 1) {
             tmp[0] = (uint8_t)defv;
         } else { /* size == 4 */
-            MEM_writeLE32(tmp, defv);
+            dhc_write_le32(tmp, defv);
         }
         read_field(h, lay, tmp);
     }
@@ -158,9 +158,9 @@ static uint8_t *pack_magic_meta(uint8_t *p, const DhcFileHeader *h,
                                 uint8_t para_num) {
 
     memcpy(p, DHC_MAGIC_STR, 4);        p += 4;
-    MEM_writeLE32(p, h->version);       p += 4;
-    MEM_writeLE64(p, h->total_size);    p += 8;
-    MEM_writeLE32(p, h->n_blocks);      p += 4;
+    dhc_write_le32(p, h->version);       p += 4;
+    dhc_write_le64(p, h->total_size);    p += 8;
+    dhc_write_le32(p, h->n_blocks);      p += 4;
     *p++ = para_num;
     return p;
 }
@@ -199,7 +199,7 @@ static uint8_t *pack_block_sizes(uint8_t *p, int nbits, uint32_t count,
         acc_bits += nbits;
 
         while (acc_bits >= 32) {
-            MEM_writeLE32(p, (U32)(acc & 0xFFFFFFFFu));
+            dhc_write_le32(p, (uint32_t)(acc & 0xFFFFFFFFu));
             p += 4;
             acc >>= 32;
             acc_bits -= 32;
@@ -371,9 +371,9 @@ int dhc_hdr_read_meta(FILE *fin, DhcFileHeader *h)
         return DHC_ERR_SHORT_READ_HEADER;
 
     if (memcmp(fixed, DHC_MAGIC_STR, 4) != 0) return DHC_ERR_BAD_MAGIC;
-    h->version    = MEM_readLE32(fixed + 4);
-    h->total_size = MEM_readLE64(fixed + 8);
-    h->n_blocks   = MEM_readLE32(fixed + 16);
+    h->version    = dhc_read_le32(fixed + 4);
+    h->total_size = dhc_read_le64(fixed + 8);
+    h->n_blocks   = dhc_read_le32(fixed + 16);
 
     /* version 校验 (提前判断, 后续字段解析可能依赖版本行为) */
     if (h->version != DHC_FORMAT_VERSION) {

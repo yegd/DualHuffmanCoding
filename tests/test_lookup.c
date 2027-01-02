@@ -85,13 +85,17 @@ static int check_windows(void)
         for (unsigned bit = 0; bit < 8; ++bit) {
             p[size - 1] = (uint8_t)((2u << bit) - 1);
             CHECK(!dhc_reader_init(&r, p, size));
+            if (bit) CHECK(dhc_reader_reload(&r) == DHC_READER_ACTIVE);
             for (unsigned left = (size - 1) * 8 + bit; left; --left) {
                 const unsigned i = left - 1;
                 CHECK(dhc_take_top(&r, 1) == ((p[i / 8] >> (i % 8)) & 1u));
-                dhc_reloadDStream(&r);
+                dhc_reader_reload(&r);
             }
-            CHECK(dhc_reloadDStream(&r) == BIT_DStream_completed);
+            CHECK(dhc_reader_reload(&r) == DHC_READER_ZERO_TAIL);
             CHECK(dhc_take_top(&r, 11) == 0);
+            CHECK(dhc_reader_reload(&r) == DHC_READER_ZERO_TAIL);
+            r.bitsConsumed = 65;
+            CHECK(dhc_reader_reload(&r) == DHC_READER_OVERFLOW);
         }
         free(p);
     }

@@ -8,7 +8,7 @@
  */
 /**
  * @file dhc_util.h
- * @brief 位操作和 CRC32C 的内部接口。CRC32C 实现在 dhc_util.c。
+ * @brief 内存读写、位操作和 CRC32C 的内部接口。CRC32C 实现在 dhc_util.c。
  * @author 叶国栋
  * @par 单位
  * 开源软件与实时系统教育部工程研究中心
@@ -16,96 +16,110 @@
 #ifndef DHC_UTIL_H
 #define DHC_UTIL_H
 
+#include <assert.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stddef.h>
-#include <zstd/mem.h>
-
-#if defined(__GNUC__)
-#define LIKELY(x) (__builtin_expect((x), 1))
-#define UNLIKELY(x) (__builtin_expect((x), 0))
-#else
-#define LIKELY(x) (x)
-#define UNLIKELY(x) (x)
+#ifdef _MSC_VER
+#  include <intrin.h>
 #endif
 
-/* ============================ ctz_u32 ============================ */
-/* val == 0 时返回 32 */
-MEM_STATIC unsigned ctz_u32(U32 val)
+/* 字节缓冲允许任意对齐。直接编译源码时也默认走 memcpy。 */
+#ifndef MEM_FORCE_MEMORY_ACCESS
+#  define MEM_FORCE_MEMORY_ACCESS 0
+#endif
+#include "../../../third_party/zstd/mem.h"
+
+/* 只有工作区和直方图使用本机字序。格式字段必须显式指定字序。 */
+static inline uint16_t dhc_read_native16(const void *p) { return MEM_read16(p); }
+static inline uint64_t dhc_read_native64(const void *p) { return MEM_read64(p); }
+static inline void dhc_write_native16(void *p, uint16_t v) { MEM_write16(p, v); }
+
+static inline uint32_t dhc_read_le32(const void *p) { return MEM_readLE32(p); }
+static inline uint64_t dhc_read_le64(const void *p) { return MEM_readLE64(p); }
+static inline void dhc_write_le32(void *p, uint32_t v) { MEM_writeLE32(p, v); }
+static inline void dhc_write_le64(void *p, uint64_t v) { MEM_writeLE64(p, v); }
+
+static inline uint32_t dhc_read_be32(const void *p) { return MEM_readBE32(p); }
+static inline uint64_t dhc_read_be64(const void *p) { return MEM_readBE64(p); }
+static inline void dhc_write_be32(void *p, uint32_t v) { MEM_writeBE32(p, v); }
+static inline void dhc_write_be64(void *p, uint64_t v) { MEM_writeBE64(p, v); }
+
+#if defined(__GNUC__)
+#  define DHC_LIKELY(x) (__builtin_expect((x), 1))
+#  define DHC_UNLIKELY(x) (__builtin_expect((x), 0))
+#else
+#  define DHC_LIKELY(x) (x)
+#  define DHC_UNLIKELY(x) (x)
+#endif
+
+/* 最高置位从 0 编号，只接受非零输入。clz 和 ctz 对零返回位宽。
+ * 测试可定义 DHC_FORCE_PORTABLE_BITS 以覆盖纯 C 分支。 */
+static inline unsigned dhc_highbit32(uint32_t x)
 {
-#   if defined(_MSC_VER)                              /* Visual */
-    unsigned long r = 0;
-    return _BitScanForward(&r, val) ? (unsigned)r : 32;
-#   elif defined(__GNUC__) && (__GNUC__ >= 3)         /* GCC / Clang */
-#     if defined(__has_builtin)
-#       if __has_builtin(__builtin_ctzg)
-    return (unsigned)__builtin_ctzg(val, 32);         /* 现代 GCC/Clang: 内建带默认值 */
-#       else
-    return val ? (unsigned)__builtin_ctz(val) : 32;
-#       endif
-#     else
-    return val ? (unsigned)__builtin_ctz(val) : 32;
-#     endif
-#   elif defined(__ICCARM__)                          /* IAR ARM */
-    return val ? (unsigned)(31 - __CLZ(val & (0U - val))) : 32;
-#   else                                              /* Software: De Bruijn */
-    if (val == 0) return 32;
-    {
-        static const unsigned DeBruijnCtz32[32] = {
-             0,  1, 28,  2, 29, 14, 24,  3, 30, 22, 20, 15, 25, 17,  4,  8,
-            31, 27, 13, 23, 21, 19, 16,  7, 26, 12, 18,  6, 11,  5, 10,  9
-        };
-        return DeBruijnCtz32[((U32)((val & (0U - val)) * 0x077CB531U)) >> 27];
-    }
-#   endif
+    assert(x != 0);
+#if !defined(DHC_FORCE_PORTABLE_BITS) && defined(_MSC_VER)
+    unsigned long bit;
+    return _BitScanReverse(&bit, x) ? (unsigned)bit : 0;
+#elif !defined(DHC_FORCE_PORTABLE_BITS) && defined(__GNUC__) && UINT_MAX == UINT32_MAX
+    return 31u - (unsigned)__builtin_clz(x);
+#else
+    unsigned bit = 0;
+    if (x >> 16) { bit += 16; x >>= 16; }
+    if (x >> 8)  { bit += 8;  x >>= 8; }
+    if (x >> 4)  { bit += 4;  x >>= 4; }
+    if (x >> 2)  { bit += 2;  x >>= 2; }
+    return bit + (x >> 1);
+#endif
 }
 
-/* ============================ ctz_u64 ============================ */
-/* val == 0 时返回 64 */
-MEM_STATIC unsigned ctz_u64(U64 val)
+static inline unsigned dhc_clz32(uint32_t x)
 {
-#   if defined(_MSC_VER)
-#     if defined(_M_AMD64) || defined(_M_ARM64) || defined(_M_X64)   /* 64-bit MSVC */
-    unsigned long r = 0;
-    return _BitScanForward64(&r, val) ? (unsigned)r : 64;
-#     else                                            /* 32-bit MSVC: 拆两半 */
-    unsigned long r = 0;
-    U32 lo = (U32)val;
-    if (lo != 0)
-        return _BitScanForward(&r, lo) ? (unsigned)r : 32;      /* lo 非 0 必命中 */
-    return _BitScanForward(&r, (U32)(val >> 32)) ? (unsigned)r + 32 : 64;
-#     endif
-#   elif defined(__GNUC__) && (__GNUC__ >= 3)         /* GCC / Clang */
-#     if defined(__has_builtin)
-#       if __has_builtin(__builtin_ctzg)
-    return (unsigned)__builtin_ctzg(val, 64);
-#       else
-    return val ? (unsigned)__builtin_ctzll(val) : 64;
-#       endif
-#     else
-    return val ? (unsigned)__builtin_ctzll(val) : 64;
-#     endif
-#   elif defined(__ICCARM__)                          /* IAR ARM */
-    {
-        U32 lo = (U32)val;
-        if (lo != 0)
-            return (unsigned)(31 - __CLZ(lo & (0U - lo)));
-        {
-            U32 hi = (U32)(val >> 32);
-            return hi ? (unsigned)(63 - __CLZ(hi & (0U - hi))) : 64;
-        }
-    }
-#   else                                              /* Software: 64-bit De Bruijn */
-    if (val == 0) return 64;
-    {
-        static const unsigned DeBruijnCtz64[64] = {
-             0,  1,  2, 53,  3,  7, 54, 27,  4, 38, 41,  8, 34, 55, 48, 28,
-            62,  5, 39, 46, 44, 42, 22,  9, 24, 35, 59, 56, 49, 18, 29, 11,
-            63, 52,  6, 26, 37, 40, 33, 47, 61, 45, 43, 21, 23, 58, 17, 10,
-            51, 25, 36, 32, 60, 20, 57, 16, 50, 31, 19, 15, 30, 14, 13, 12
-        };
-        return DeBruijnCtz64[((U64)((val & (0ULL - val)) * 0x022FDD63CC95386DULL)) >> 58];
-    }
-#   endif
+    return x ? 31u - dhc_highbit32(x) : 32u;
+}
+
+static inline unsigned dhc_ctz32(uint32_t x)
+{
+#if !defined(DHC_FORCE_PORTABLE_BITS) && defined(_MSC_VER)
+    unsigned long bit;
+    return _BitScanForward(&bit, x) ? (unsigned)bit : 32;
+#elif !defined(DHC_FORCE_PORTABLE_BITS) && defined(__GNUC__) && UINT_MAX == UINT32_MAX
+    return x ? (unsigned)__builtin_ctz(x) : 32;
+#else
+    static const uint8_t DeBruijnCtz32[32] = {
+         0,  1, 28,  2, 29, 14, 24,  3, 30, 22, 20, 15, 25, 17,  4,  8,
+        31, 27, 13, 23, 21, 19, 16,  7, 26, 12, 18,  6, 11,  5, 10,  9
+    };
+    if (!x) return 32;
+    const uint32_t key = (x & (0u - x)) * 0x077CB531u;
+    return DeBruijnCtz32[key >> 27];
+#endif
+}
+
+static inline unsigned dhc_clz64(uint64_t x)
+{
+#if !defined(DHC_FORCE_PORTABLE_BITS) && defined(_MSC_VER) && (defined(_M_X64) || defined(_M_ARM64))
+    unsigned long bit;
+    return _BitScanReverse64(&bit, x) ? 63u - (unsigned)bit : 64;
+#elif !defined(DHC_FORCE_PORTABLE_BITS) && defined(__GNUC__) && ULLONG_MAX == UINT64_MAX
+    return x ? (unsigned)__builtin_clzll(x) : 64;
+#else
+    const uint32_t hi = (uint32_t)(x >> 32);
+    return hi ? dhc_clz32(hi) : 32u + dhc_clz32((uint32_t)x);
+#endif
+}
+
+static inline unsigned dhc_ctz64(uint64_t x)
+{
+#if !defined(DHC_FORCE_PORTABLE_BITS) && defined(_MSC_VER) && (defined(_M_X64) || defined(_M_ARM64))
+    unsigned long bit;
+    return _BitScanForward64(&bit, x) ? (unsigned)bit : 64;
+#elif !defined(DHC_FORCE_PORTABLE_BITS) && defined(__GNUC__) && ULLONG_MAX == UINT64_MAX
+    return x ? (unsigned)__builtin_ctzll(x) : 64;
+#else
+    const uint32_t lo = (uint32_t)x;
+    return lo ? dhc_ctz32(lo) : 32u + dhc_ctz32((uint32_t)(x >> 32));
+#endif
 }
 
 /* ===== CRC32C (Castagnoli, 硬件优先) ===== */

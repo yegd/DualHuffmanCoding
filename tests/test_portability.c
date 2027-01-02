@@ -36,8 +36,59 @@ static uint32_t checksum(const uint8_t *p, size_t n)
     return dhc_crc32c_final(dhc_crc32c_update(dhc_crc32c_init(), p, n));
 }
 
+/* Exercise both sides of bit 32, with every combination of first and last
+ * set bit. All four count functions accept zero. The high bit requires x != 0. */
+static int check_bits(void)
+{
+    if (dhc_clz32(0) != 32 || dhc_ctz32(0) != 32 ||
+        dhc_clz64(0) != 64 || dhc_ctz64(0) != 64) return 1;
+    for (unsigned hi = 0; hi < 64; ++hi) {
+        for (unsigned lo = 0; lo <= hi; ++lo) {
+            const uint64_t x = (UINT64_C(1) << hi) | (UINT64_C(1) << lo);
+            if (dhc_clz64(x) != 63 - hi || dhc_ctz64(x) != lo) return 1;
+            if (hi < 32 && (dhc_highbit32((uint32_t)x) != hi ||
+                            dhc_clz32((uint32_t)x) != 31 - hi ||
+                            dhc_ctz32((uint32_t)x) != lo)) return 1;
+        }
+    }
+    return 0;
+}
+
+static int check_memory(void)
+{
+    const uint8_t bytes[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    const uint8_t reversed[] = {8, 7, 6, 5, 4, 3, 2, 1};
+    _Alignas(8) uint8_t area[16];
+    uint16_t u16;
+    uint64_t u64;
+    memcpy(&u16, bytes, sizeof(u16));
+    memcpy(&u64, bytes, sizeof(u64));
+    for (unsigned shift = 0; shift < 8; ++shift) {
+        uint8_t *p = area + shift;
+        memcpy(p, bytes, sizeof(bytes));
+        if (dhc_read_native16(p) != u16 || dhc_read_native64(p) != u64 ||
+            dhc_read_le32(p) != 0x04030201u || dhc_read_be32(p) != 0x01020304u ||
+            dhc_read_le64(p) != UINT64_C(0x0807060504030201) ||
+            dhc_read_be64(p) != UINT64_C(0x0102030405060708)) return 1;
+        memset(area, 0, sizeof(area));
+        dhc_write_native16(p, u16);
+        if (memcmp(p, bytes, 2) || p[2]) return 1;
+        dhc_write_le32(p, 0x04030201u);
+        if (memcmp(p, bytes, 4) || p[4]) return 1;
+        dhc_write_be32(p, 0x04030201u);
+        if (memcmp(p, reversed + 4, 4) || p[4]) return 1;
+        dhc_write_le64(p, UINT64_C(0x0807060504030201));
+        if (memcmp(p, bytes, 8) || p[8]) return 1;
+        dhc_write_be64(p, UINT64_C(0x0807060504030201));
+        if (memcmp(p, reversed, 8) || p[8]) return 1;
+    }
+    return 0;
+}
+
 int main(void)
 {
+    if (check_bits()) { fprintf(stderr, "Bit scan mismatch\n"); return 1; }
+    if (check_memory()) { fprintf(stderr, "Memory access mismatch\n"); return 1; }
     for (unsigned b = 4; b <= 15; ++b) {
         const size_t bytes = dhc_block_context_size(b, N);
         const size_t csize = dhc_ctable_size(b), dsize = dhc_dtable_size(b);

@@ -18,15 +18,17 @@ SPDX-License-Identifier: MIT
 | `src/lib/core/` | 块类型选择、建模、构树、ANS 编解码 | 不解析命令行，无需基准统计结构 |
 | `src/lib/format/` | 文件头、块前缀、RAW/RLE、频率表及流长尾部 | 格式字段独立测试，不调用算法引擎 |
 | `src/lib/common/` | 线性分配器、异步 I/O、计时、CRC32C 和平台适配 | 第三方头仅在库内部可见 |
-| `third_party/zstd/` | 外部头文件与 BSD 许可 | 不引用 DHC 源码 |
+| `third_party/zstd/` | `mem.h` 和两份 BSD 许可 | 仅 [dhc_util.h](../src/lib/common/dhc_util.h) 引用 `mem.h` |
 | `third_party/FiniteStateEntropy/` | 对比基准使用的 FSE 源码 | 仅由 `benchmarks` 的独立工程链接 |
 | `tests/` | 公共 API 回归、查表模型、命令行测试、固定样本 | 通过 CTest 运行 |
 | `scripts/benchmark.py` 和 `benchmarks/` | 文件与内存块基准 | 复测步骤见[基准说明](BENCHMARKS.md) |
 
 ### 跨平台验证
 
+- 格式字段用 `dhc_read_le*`、`dhc_write_le*` 或对应的大端接口。直方图和解码工作区可以使用本机字序。默认使用 `memcpy` 处理非对齐访问。
+- `dhc_clz32/64` 和 `dhc_ctz32/64` 在输入为零时返回位宽，`dhc_highbit32` 只接受非零输入。定义 `DHC_FORCE_PORTABLE_BITS` 可以测试纯 C 位操作。
 - [位流窗口](../src/lib/core/dhc_bitstream.h)始终为 64 位。按小端载入，解码从最后一个字节的结束位向前读。短流只读实际长度，读完后按编码规则补零。频率段保留高位先行的位序。
-- 解码表以 64 位整数保存，最低字节最先输出。调用者提供的字节缓冲可从任意地址开始。内部数组由工作区切分函数对齐，默认构建通过 `memcpy` 读写未对齐的多字节数据。
+- 解码表以 64 位整数保存，最低字节最先输出。调用者提供的字节缓冲可从任意地址开始。内部数组由工作区切分函数对齐。
 - 文件长度、索引序列化长度与内存预算用 64 位计算。单次分配前检查 `PTRDIFF_MAX`。跨进程传输时只传归档、完整块或频率数据和载荷，接收端按本机查询的容量重新建表。
 - [跨平台测试](../tests/test_portability.c)按 4 到 15 位精度和 8 种起始偏移核对完整块与预计算载荷。对照值来自 `1def9c2` 的 x64 编码器。修改格式时同时检查 `format.golden` 和 `api.compatibility`。
 - [CI](../.github/workflows/ci.yml)包含 Win32、QEMU s390x 大端及严格对齐的 AArch64 和 32 位 ARM。交叉构建通过 CMake 的 `CMAKE_CROSSCOMPILING_EMULATOR` 运行目标程序，命令行脚本由原生构建覆盖。

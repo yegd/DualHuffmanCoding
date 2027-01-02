@@ -60,13 +60,16 @@ def verify_sdk(src, sdk, work, version):
     if "Lockless Inc." not in runtime or "by Lucent Technologies" not in runtime:
         raise ValueError("Missing winpthreads or MinGW-w64 CRT notices")
     notices = (docs / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
-    for name in ("bits.h", "mem.h", "bitstream.h"):
-        header = (src / "third_party/zstd" / name).read_bytes()
-        credits = [line.strip(" *") for line in header.decode().splitlines()
+    mem = src / "third_party/zstd/mem.h"
+    if hashlib.sha256(mem.read_bytes()).hexdigest() not in notices:
+        raise ValueError("Stale checksum for mem.h")
+    # Adapted portions still carry upstream notices after removing the full headers.
+    for path in (mem, src / "src/lib/common/dhc_util.h", src / "src/lib/core/dhc_bitstream.h",
+                 src / "src/lib/core/dhc_decode_engine.c"):
+        credits = [line.strip(" *") for line in path.read_text(encoding="utf-8").splitlines()
                    if "Copyright (c)" in line]
-        if (not credits or any(credit not in notices for credit in credits)
-                or hashlib.sha256(header).hexdigest() not in notices):
-            raise ValueError(f"Missing copyright or stale checksum for {name}")
+        if not credits or any(credit not in notices for credit in credits):
+            raise ValueError(f"Missing copyright for {path.name}")
     for link in re.findall(r"\]\(([^)]+)\)", notices):
         if not link.startswith("https://") and not (docs / link).is_file():
             raise ValueError(f"Broken local license link in SDK: {link}")

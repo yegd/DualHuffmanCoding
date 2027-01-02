@@ -10,9 +10,7 @@
 #include <stdint.h>
 
 #include "dhc_block_format.h"
-#include <zstd/mem.h>
-#include <zstd/bitstream.h>
-#include <zstd/bits.h>
+#include "dhc_util.h"
 
 /* ============================================================
  * Stream sizes 尾部编码 (ctz-tag + 3 等宽字段, 字节对齐)
@@ -60,7 +58,7 @@ static inline int32_t dhc_zigzag_dec(uint32_t v) {
 
 /* dhc_ss_bits: zigzag 值需要的最少位数 (0 → 0 位) */
 static inline int dhc_ss_bits(uint32_t zz) {
-    return zz == 0 ? 0 : (int)BIT_highbit32(zz) + 1;
+    return 32 - (int)dhc_clz32(zz);
 }
 
 /* dhc_blk_encode_stream_sizes: 将 4 条流大小编码为 trailer, 写到 out
@@ -148,7 +146,7 @@ static int dhc_blk_decode_stream_sizes(const uint8_t *in, int in_size,
 
     if (tag & 0x7F) {
         /* ---- 常规档: 从尾向前拼 u64, 尾字节为 LSB ---- */
-        int t = ZSTD_countTrailingZeros64(tag & 0x7Fu);
+        const unsigned t = dhc_ctz32(tag & 0x7Fu);
         int w = width_tab[t];
         nbyte = bytes_tab[t];
         if (nbyte > in_size) return -1;

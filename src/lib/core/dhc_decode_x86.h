@@ -56,9 +56,9 @@ _Static_assert(DHC_MAIN_BITS == 11 && DHC_B_MAX <= 15 &&
     if (loops > in) loops = in;                                            \
 } while (0)
 #define DHC_X86_LOAD(i)                                                    \
-    uint64_t w##i = (MEM_readLE64(ip##i) | 1ULL) << rest##i
+    uint64_t w##i = (dhc_read_le64(ip##i) | 1ULL) << rest##i
 #define DHC_X86_ADVANCE(i) do {                                            \
-    unsigned used = (unsigned)__builtin_ctzll(w##i);                       \
+    unsigned used = dhc_ctz64(w##i);                                       \
     ip##i -= used >> 3;                                                    \
     rest##i = used & 7;                                                    \
 } while (0)
@@ -67,7 +67,7 @@ _Static_assert(DHC_MAIN_BITS == 11 && DHC_B_MAX <= 15 &&
     dc[i].op = op##i;                                                      \
     dc[i].bd.ptr = ip##i;                                                  \
     dc[i].bd.bitsConsumed = rest##i;                                       \
-    dc[i].bd.bitContainer = MEM_readLE64(ip##i);                           \
+    dc[i].bd.bitContainer = dhc_read_le64(ip##i);                          \
 } while (0)
 
 static __attribute__((noinline)) void

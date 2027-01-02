@@ -11,7 +11,7 @@
 #include "dhc_file_format.h"
 #include "dhc_resource_limits.h"
 #include "dhc_temp.h"
-#include <zstd/mem.h>
+#include "dhc_util.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -125,11 +125,11 @@ static void check_large_header(void)
     h.total_size = (uint64_t)UINT32_MAX << h.block_log2;
     CHECK(dhc_hdr_calc_size(&h) == 27 + 4ULL * UINT32_MAX);
     CHECK(dhc_hdr_pack(&h, NULL, bytes, sizeof(bytes)) == 0);
-    MEM_writeLE32(bytes + 16, h.n_blocks);
+    dhc_write_le32(bytes + 16, h.n_blocks);
     bytes[26] = h.block_sizes_bits;
     const uint64_t totals[] = {h.total_size, h.total_size + 1, UINT64_MAX, UINT32_MAX - 1u};
     for (size_t i = 0; i < sizeof(totals) / sizeof(totals[0]); ++i) {
-        MEM_writeLE64(bytes + 8, totals[i]);
+        dhc_write_le64(bytes + 8, totals[i]);
         f = dhc_temp_stream();
         CHECK(f && fwrite(bytes, 1, 27, f) == 27);
         rewind(f);

@@ -58,10 +58,10 @@ jobs:
           cmake --build build/large --parallel
           python3 tests/check_large_blocks.py build/ci/library/dhc build/large/dhc
 
-      - name: Check decoder budgets
+      - name: Check decoder budgets and portable C bit operations
         if: matrix.cc == 'gcc'
         run: |
-          cmake -S . -B build/limited -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          CFLAGS=-DDHC_FORCE_PORTABLE_BITS cmake -S . -B build/limited -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DDHC_DECODE_MAX_OUTPUT_MIB=256 -DDHC_DECODE_MAX_BLOCKS=65536 \
             -DDHC_DECODE_MAX_RATIO=1024 -DDHC_MEMORY_LIMIT_MIB=64
           cmake --build build/limited --parallel

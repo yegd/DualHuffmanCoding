@@ -50,8 +50,6 @@ include(GNUInstallDirs)
 
 function(dhc_configure_target target)
     target_compile_features(${target} PRIVATE c_std_11)
-    # Byte buffers may start at any address. Use zstd's memcpy accessors.
-    target_compile_definitions(${target} PRIVATE MEM_FORCE_MEMORY_ACCESS=0)
     set_target_properties(${target} PROPERTIES C_EXTENSIONS OFF)
     if(MSVC)
         target_compile_options(${target} PRIVATE /utf-8 /W4)
@@ -93,7 +91,6 @@ target_include_directories(dhc
            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     PRIVATE src/lib src/lib/common src/lib/core src/lib/format
 )
-target_include_directories(dhc SYSTEM PRIVATE third_party)
 target_link_libraries(dhc PRIVATE Threads::Threads)
 if(DHC_ENABLE_MSVC_BMI2)
     if(NOT CMAKE_C_COMPILER_ID STREQUAL "MSVC" OR NOT MSVC_C_ARCHITECTURE_ID STREQUAL "x64")

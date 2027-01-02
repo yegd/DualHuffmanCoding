@@ -31,12 +31,12 @@ static void reference(DecStreamCtx dc[4], unsigned rounds)
         for (unsigned j = 0; j < 20; ++j) {
             DecStreamCtx *d = dc + j % 4;
             DhcDecCell c = table[d->state];
-            MEM_writeLE32(d->op, (uint32_t)c);
+            dhc_write_le32(d->op, (uint32_t)c);
             d->op += CELL_OUTLEN(c);
             d->state = CELL_NEWBASE(c);
             if (CELL_NBBITS(c)) d->state += dhc_take_top(&d->bd, CELL_NBBITS(c));
             if (j % 5 == 4)
-                CHECK(dhc_reloadDStream(&d->bd) == BIT_DStream_unfinished);
+                CHECK(dhc_reader_reload(&d->bd) == DHC_READER_ACTIVE);
         }
     }
 }
@@ -104,7 +104,7 @@ int main(void)
             d->start = (const char *)input[i];
             d->limitPtr = d->start + 8;
             d->ptr = d->start + 8 * rounds + (draw() & 7u);
-            d->bitContainer = MEM_readLE64(d->ptr);
+            d->bitContainer = dhc_read_le64(d->ptr);
             d->bitsConsumed = (trial + i) & 7u;
             a[i].state = draw() & ((1u << DHC_MAIN_BITS) - 1);
             a[i].op = expected[i] + 8;

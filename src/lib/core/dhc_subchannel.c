@@ -18,8 +18,6 @@
 #include "dhc_subchannel.h"
 #include "dhc_util.h"
 #include "dhc_platform.h"
-#include <zstd/mem.h>
-#include <zstd/bitstream.h>
 
 #include <string.h>
 #include <stdint.h>
@@ -50,8 +48,8 @@ void dhc_count_raw(const uint8_t *block, const int n_bytes, uint32_t raw[256])
 
     /* 每轮恰好消费 16 字节；条件保证两次 read64 都不越界 */
     while (ip <= iend - 16) {
-        uint64_t c0 = MEM_read64(ip);
-        uint64_t c1 = MEM_read64(ip + 8);
+        uint64_t c0 = dhc_read_native64(ip);
+        uint64_t c1 = dhc_read_native64(ip + 8);
         ip += 16;
 
         c[0][(uint8_t) c0       ]++;
@@ -86,7 +84,7 @@ void dhc_count_raw(const uint8_t *block, const int n_bytes, uint32_t raw[256])
  * quickselect 分区选择  [纯函数]
  * ============================================================ */
 
-MEM_STATIC void topk_by_raw(int *arr, int lo, int hi, int K, const uint32_t *raw)
+static inline void topk_by_raw(int *arr, int lo, int hi, int K, const uint32_t *raw)
 {
     if (K <= 0 || K >= hi - lo) return;
 
@@ -113,7 +111,7 @@ MEM_STATIC void topk_by_raw(int *arr, int lo, int hi, int K, const uint32_t *raw
     }
 }
 
-MEM_STATIC void botk_by_raw(int *arr, int lo, int hi, int K, const uint32_t *raw)
+static inline void botk_by_raw(int *arr, int lo, int hi, int K, const uint32_t *raw)
 {
     if (K <= 0 || K >= hi - lo) return;
 
@@ -153,9 +151,9 @@ MEM_STATIC void botk_by_raw(int *arr, int lo, int hi, int K, const uint32_t *raw
  *
  *  定义域 f ∈ [1, L]; 调用方负责 [1, n_levels-1] 钳制.
  * ============================================================ */
-MEM_STATIC uint16_t freq_to_level_le(const DhcTables *T, uint16_t f)
+static inline uint16_t freq_to_level_le(const DhcTables *T, uint16_t f)
 {
-    const int      s     = BIT_highbit32(f);
+    const int      s     = dhc_highbit32(f);
     const int      k     = T->lvl_kshift[s];
     const uint32_t delta = (uint32_t)f - (1u << s);
     const uint32_t idx   = ((delta * 2u >> k) + 1u) >> 1;
@@ -166,7 +164,7 @@ MEM_STATIC uint16_t freq_to_level_le(const DhcTables *T, uint16_t f)
  * [2] normalize_levels — 把 raw[256] 投影到档位空间
  * ============================================================ */
 
-MEM_STATIC void normalize_levels(const DhcTables *T, int B,
+static inline void normalize_levels(const DhcTables *T, int B,
                              const uint32_t raw[256], int n_bytes,
                              uint16_t level[256])
 {
@@ -185,7 +183,7 @@ MEM_STATIC void normalize_levels(const DhcTables *T, int B,
     if (n_bytes <= 0) return;
     const uint64_t total_raw = (unsigned)n_bytes;
     /* 长度为二次幂时用移位代替除法。 */
-    const unsigned shift = ctz_u64(total_raw);
+    const unsigned shift = dhc_ctz64(total_raw);
     const int power2 = (total_raw & (total_raw - 1)) == 0;
     uint64_t rounding = total_raw / 2;
     /* 满页每四次出现对应一个状态。至少半数字母出现且没有符号
@@ -422,19 +420,19 @@ typedef struct {
     uint32_t ell_max;            /* 格子带对齐位宽                   */
 } FseInfo;
 
-MEM_STATIC FseInfo s_fse_split(int F)
+static inline FseInfo s_fse_split(int F)
 {
     FseInfo r;
-    int b = BIT_highbit32((uint32_t)F);
+    int b = dhc_highbit32((uint32_t)F);
     r.ell_high = b + 1;
     r.ell_low  = b;
-    r.ell_max  = b - ctz_u32((uint32_t)F);
+    r.ell_max  = b - dhc_ctz32((uint32_t)F);
     r.M        = (1 << r.ell_high) - F;
     r.H        = F - r.M;
     return r;
 }
 
-MEM_STATIC int s_binary_decompose(int N, int *out)
+static inline int s_binary_decompose(int N, int *out)
 {
     int tmp[32], cnt = 0, bit = 0;
     while (N > 0) {
@@ -447,7 +445,7 @@ MEM_STATIC int s_binary_decompose(int N, int *out)
 }
 
 /* 量化排序键仅供构树阶段使用，随后会被实际码字覆盖。 */
-MEM_STATIC uint16_t s_calc_code_c(int j, int ell, uint32_t sigma, uint32_t F)
+static inline uint16_t s_calc_code_c(int j, int ell, uint32_t sigma, uint32_t F)
 {
     const uint64_t one_dot = (((1u << ell) + sigma) << 1) + 1;
     const uint64_t x = ((one_dot * (12 * one_dot - 1) - 4) << (j + 7)) / ((12 * one_dot - 1) * F);
@@ -455,7 +453,7 @@ MEM_STATIC uint16_t s_calc_code_c(int j, int ell, uint32_t sigma, uint32_t F)
     return (uint16_t)(q < 0 ? 0 : (q > 255 ? 255 : q));
 }
 
-MEM_STATIC void s_fill_sub(Sub *s, int j, int ell,
+static inline void s_fill_sub(Sub *s, int j, int ell,
                               uint32_t sigma, uint32_t F)
 {
     s->symbol = 0;
@@ -465,7 +463,7 @@ MEM_STATIC void s_fill_sub(Sub *s, int j, int ell,
     s->code_c = s_calc_code_c(j, ell, sigma, F);
 }
 
-MEM_STATIC void s_emit_subs(SubCache *cc, int N, int ell_base,
+static inline void s_emit_subs(SubCache *cc, int N, int ell_base,
                         int ell_max, uint32_t F,
                         int pos_start, int pos_dir)
 {
@@ -489,7 +487,7 @@ MEM_STATIC void s_emit_subs(SubCache *cc, int N, int ell_base,
     }
 }
 
-MEM_STATIC void s_emit_subs_rev(SubCache *cc, int N, int ell_base,
+static inline void s_emit_subs_rev(SubCache *cc, int N, int ell_base,
                             int ell_max, uint32_t F)
 {
     int js[32];
@@ -516,7 +514,7 @@ MEM_STATIC void s_emit_subs_rev(SubCache *cc, int N, int ell_base,
  * s_build_level_cache — 给某个 level 预计算 Sub 模板  [B-free]
  * ============================================================ */
 
-MEM_STATIC void s_build_level_cache(DhcTables *T, int level)
+static inline void s_build_level_cache(DhcTables *T, int level)
 {
     SubCache *cc = &T->cache[level];
 
@@ -534,7 +532,7 @@ MEM_STATIC void s_build_level_cache(DhcTables *T, int level)
         Sub *s = &cc->subs[cc->n_subs];
         s->symbol = 0;
         s->ell    = 0;
-        s->j      = (uint8_t)(BIT_highbit32((uint32_t)F));
+        s->j      = (uint8_t)(dhc_highbit32((uint32_t)F));
         s->sigma  = 0;
         s->code_c = s_calc_code_c(s->j, 0, 0, F);     /* 初始排序键 */
         cc->n_subs++;
@@ -546,7 +544,7 @@ MEM_STATIC void s_build_level_cache(DhcTables *T, int level)
             s = &cc->subs[cc->n_subs];
             s->symbol = 0;
             s->ell    = 1;
-            s->j      = (uint8_t)(BIT_highbit32((uint32_t)F) - 1);
+            s->j      = (uint8_t)(dhc_highbit32((uint32_t)F) - 1);
             s->sigma  = 1;
             s->code_c = s_calc_code_c(s->j, 1, 1, F);
             cc->n_subs++;
@@ -643,7 +641,7 @@ const DhcTables *dhc_tables_create(DhcWorkspace storage, int B)
         /* (a') 2 的幂档点 → 记录截断数 + 映射辅助表.
          * 区间端点 2^(s+1) 恒为档点, 此分支每区间末尾必命中. */
         if ((freq & (freq - 1)) == 0) {
-            const int b = BIT_highbit32(freq);
+            const int b = dhc_highbit32(freq);
             T->lvl_base[b]      = (uint16_t)lv;
             T->n_levels_at_B[b] = (uint16_t)(lv + 1);
         }
@@ -690,7 +688,7 @@ DhcStatus dhc_precision_from_levels(const DhcTables *T, const uint16_t levels[25
     if (symbols < 2) return DHC_INVALID_FORMAT;
     if (sum < (1u << DHC_B_MIN) || sum > (1u << DHC_B_MAX) || (sum & (sum - 1)))
         return DHC_INVALID_FORMAT;
-    int bits = (int)BIT_highbit32(sum);
+    int bits = (int)dhc_highbit32(sum);
     if (!T->n_levels_at_B[bits]) return DHC_RESOURCE_ERROR;
     *B = bits;
     return DHC_OK;
@@ -723,7 +721,7 @@ void dhc_normalize_counts(
 static int s_append_dominant(Sub *out, int capacity, const SubCache *cc, int B, uint8_t symbol)
 {
     const uint32_t L = 1u << B;
-    const int j = BIT_highbit32(L - cc->F);
+    const int j = dhc_highbit32(L - cc->F);
     const int width_count = (int)((2u * cc->F - L) >> j);
     int count = 0;
     for (int i = 0; i < cc->n_subs; ++i) {
@@ -786,7 +784,7 @@ int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
             present = s_present_mask(enc_bytes + base);
         }
         if (base == 256) break;
-        const int b = base + (int)ctz_u32(present);
+        const int b = base + (int)dhc_ctz32(present);
         present &= present - 1;
 #else
     for (int b = 0; b < 256; b++) {
@@ -797,7 +795,7 @@ int dhc_build_subs(const uint16_t enc_bytes[256], const DhcTables *T, int B,
         const SubCache *cc = &T->cache[enc_bytes[b]];
         if (!cc->n_subs || cc->n_subs > capacity - n_subs) return -1;
         if (transforms) {
-            int max_nbBits = B - BIT_highbit32(cc->F);
+            int max_nbBits = B - dhc_highbit32(cc->F);
             uint32_t threshold = cc->F << max_nbBits;
             transforms[b].deltaNbBits =
                 ((uint32_t)max_nbBits << 16) - threshold;

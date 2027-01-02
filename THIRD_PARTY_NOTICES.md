@@ -12,19 +12,15 @@ DHC 自有代码与文档采用 [MIT 许可](LICENSE)。随附的 Zstandard 和 
 
 ## Library and CLI · 核心库与命令行
 
-The three headers under `third_party/zstd/` are internal. No additional Zstandard or FSE library is required. The original import revisions were not recorded. The following pinned revisions are comparison baselines verified against the bundled files.
+The only third-party header used by the core is `third_party/zstd/mem.h`, included by `src/lib/common/dhc_util.h`. It provides unaligned loads and stores and byte order conversion. The original import revision is unknown. Compared with [FSE 9f30e09](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/lib/mem.h), this copy adds `<assert.h>`. No additional Zstandard or FSE library is required.
 
-这三个内部头文件无需应用另行链接 Zstandard 或 FSE。原始引入提交未记录。下表使用已逐项比对的固定上游版本，列出与本地文件的差异。
+核心库仅通过 `src/lib/common/dhc_util.h` 引用 `third_party/zstd/mem.h`，用于非对齐读写和字节序转换。引入时的提交未记录，随附版本比上方 FSE 比对版本多包含 `<assert.h>`。应用无需另行链接 Zstandard 或 FSE。
 
-| File / 文件 | Upstream / 比对版本 | Local changes / 本地差异 |
-| --- | --- | --- |
-| `bits.h` | [Zstandard 30281d8](https://github.com/facebook/zstd/blob/30281d889ff3217bd62d906d550f24c9303c651c/lib/common/bits.h) | Retains only helpers for counting leading and trailing zeros. 仅保留前导零和尾随零相关函数。 |
-| `mem.h` | [FSE 9f30e09](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/lib/mem.h) | Adds `<assert.h>`. 增加断言头文件。 |
-| `bitstream.h` | [FSE 9f30e09](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/lib/bitstream.h) | Uses `<assert.h>` and `mem.h`, returns `(size_t)-1` for four errors and drops a branch hint. 简化依赖，统一四处错误返回并去掉分支提示。 |
+SHA-256 (`third_party/zstd/mem.h`) `852ece98bcc2fefea678b1f752735f75409a655edbeba9df4ff54fbd5304b2a1`
 
-The following copyrights also cover the indicated upstream portions in DHC source files. DHC's modifications are MIT-licensed. 下列声明同时适用于所列源码中的上游部分，DHC 自有修改采用 MIT 许可。
+The following notices cover the retained code, including adaptations in DHC files. DHC's own changes use MIT. 下列声明适用于保留的上游代码及其在 DHC 源文件中的改编部分。DHC 自有修改采用 MIT 许可。
 
-- Zstandard `bits.h` and the 32-bit De Bruijn table in `src/lib/common/dhc_util.h` ([license](https://github.com/facebook/zstd/blob/30281d889ff3217bd62d906d550f24c9303c651c/LICENSE))
+- The 32-bit De Bruijn table from [Zstandard bits.h](https://github.com/facebook/zstd/blob/30281d889ff3217bd62d906d550f24c9303c651c/lib/common/bits.h) in `src/lib/common/dhc_util.h` ([license](https://github.com/facebook/zstd/blob/30281d889ff3217bd62d906d550f24c9303c651c/LICENSE))
 
       Copyright (c) Meta Platforms, Inc. and affiliates.
       All rights reserved.
@@ -34,17 +30,9 @@ The following copyrights also cover the indicated upstream portions in DHC sourc
       Copyright (c) 2016-2020, Yann Collet, Facebook, Inc.
       All rights reserved.
 
-- FSE `bitstream.h`, the bit stream operations in `src/lib/core/dhc_bitstream.h` and `dhc_reloadDStream` in `src/lib/core/dhc_decode_engine.c` ([license](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/LICENSE))
+- Adaptations of [FSE bitstream.h](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/lib/bitstream.h) in `src/lib/core/dhc_bitstream.h` and `dhc_reader_reload` in `src/lib/core/dhc_decode_engine.c` ([license](https://github.com/Cyan4973/FiniteStateEntropy/blob/9f30e0918f87bd835fa040d922a208d7b219e50b/LICENSE))
 
       Copyright (c) 2013-2020, Yann Collet, Facebook, Inc.
-
-### Bundled header checksums · 随附头文件校验值
-
-| 文件 | SHA-256 |
-| --- | --- |
-| bits.h | 942617ccaebf79b3f9e1d2c607a46fcb725af804dc116af66b5e9ce94a89a7b8 |
-| bitstream.h | cb060fa5b304b746dc9aa3011dcb032b07501bddef1d538243e3b0a264aa7d15 |
-| mem.h | 852ece98bcc2fefea678b1f752735f75409a655edbeba9df4ff54fbd5304b2a1 |
 
 ## Benchmarks and examples · 基准测试与示例
 

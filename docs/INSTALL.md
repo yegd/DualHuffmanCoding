@@ -24,7 +24,7 @@ ctest --test-dir build --output-on-failure
 
 For CMake 3.16–3.19, run `ctest --output-on-failure` from inside `build`. Multi-configuration generators use `cmake --build build --config Release` and `ctest --test-dir build -C Release`. Substitute the appropriate binary directory below.
 
-The build helpers `.\scripts\build_main.bat` and `bash scripts/build.sh` honor `BUILD_DIR` and `CONFIG`. Use a new build directory when changing generators. The C library has no Python, Doxygen or external compression library requirement.
+The build helpers `.\scripts\build_main.bat` and `bash scripts/build.sh` honor `BUILD_DIR` and `CONFIG`. Use a new build directory when changing generators. The C library has no Python, Doxygen or external compression library requirement. Its only bundled third-party header is [mem.h](../third_party/zstd/mem.h), used internally for unaligned access and byte order conversion. Applications need only the public DHC headers and library. The separate comparison project uses the FSE sources in `third_party/FiniteStateEntropy`.
 
 | CMake option | Standalone default | Purpose |
 | --- | --- | --- |

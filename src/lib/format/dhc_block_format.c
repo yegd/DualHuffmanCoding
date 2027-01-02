@@ -11,9 +11,7 @@
 #include <limits.h>
 
 #include "dhc_block_format.h"
-#include <zstd/mem.h>
-#include <zstd/bitstream.h>
-#include <zstd/bits.h>
+#include "dhc_util.h"
 
 /* ============================================================
  * 块前缀
@@ -47,14 +45,14 @@ int dhc_blk_write_prefix(uint8_t *dst, uint32_t dst_cap,
         return 1;
     }
 
-    /* 2 的幂: has_extra=0, field=sizelog (BIT_highbit32 恒返回 0..31) */
+    /* 2 的幂: has_extra=0, field=sizelog (dhc_highbit32 恒返回 0..31) */
     if ((n_bytes & (n_bytes - 1)) == 0) {
-        dst[0] = tag | (uint8_t)BIT_highbit32(n_bytes);
+        dst[0] = tag | (uint8_t)dhc_highbit32(n_bytes);
         return 1;
     }
 
     /* 一般情况: field=extra, 后跟最短小端表示 */
-    uint32_t extra = (BIT_highbit32(n_bytes) >> 3) + 1;   /* 1..4 */
+    uint32_t extra = (dhc_highbit32(n_bytes) >> 3) + 1;   /* 1..4 */
     if (dst_cap < 1 + extra) return -1;                /* 校验先于任何写入 */
     dst[0] = tag | 32 | (uint8_t)extra;
     for (uint32_t i = 0; i < extra; i++)
